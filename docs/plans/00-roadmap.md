@@ -44,7 +44,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] DB-02 Settings models & seeder — 14 section models in `services/settings_models.py` matching §3, every default imported from `seed/defaults.py` (SET-0), plus §4's 15 vocab rows; `scheduler-cli seed` prints `14 inserted / 0 existing` then `0 / 14`, and the API lifespan runs the same idempotent seeder. Strict `extra="forbid"`, the dev `owner@localhost` fallback and worker-startup seeding (deferred to WK-01 — no `worker/__main__.py` yet) are D-44.
 
 ## M2 — Engine (pure)  ← the crown jewel; do not rush  →  release `v0.3.0`
-- [ ] EN-01 Types & rule codes —
+- [x] EN-01 Types & rule codes — 38 codes and 10 categories transcribed into `rules.py` (five placement codes deliberately carry no title, i.e. the UI does not log them), every §4 dataclass in `types.py` with a tz-aware check in `__post_init__`, and `EngineInvariantError` plus the `check()` stub EN-12 fills. `mypy --strict` green on `engine/`, new tests at 100 % coverage; `Interval` sits in `types.py` and `plan`/`diff` join `engine/__init__` with EN-11/EN-13 (D-45)
 - [ ] EN-02 Time primitives & builders —
 - [ ] EN-03 Frames & office gate —
 - [ ] EN-04 Meetings, pinned, frozen —
