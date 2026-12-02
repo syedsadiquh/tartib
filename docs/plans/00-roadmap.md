@@ -40,8 +40,8 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] F-06 Conventional Commits & release-please — release-please opened its own PR on `main` and cut `v0.1.0` on 2026-11-23 (manifest, `CHANGELOG.md` and both version files bumped by the action, not by hand). `Release-As: 0.1.0` was carried by mini-PR #18 as the runbook prescribes; no commit linting ships (D-38) and scopes are areas (D-39). First tag came out `tartib-v0.1.0` — `include-component-in-tag: false` makes the next one `v0.2.0`
 
 ## M1 — Data  →  release `v0.2.0`
-- [ ] DB-01 ORM, mixins, migration 0001 —
-- [ ] DB-02 Settings models & seeder —
+- [x] DB-01 ORM, mixins, migration 0001 — 40 tables across 12 modules; `0001` hand-edited for `btree_gist`, the deferrable placement exclusion and the partial unique indexes (autogenerate misses all three). `migrate` → `downgrade base` → re-`upgrade` proven on PG 19, and the four schema guarantees run against the real migration. Timestamps split into `CreatedAtMixin`/`UpdatedAtMixin` (D-41); `user_id` on 28 user-owned tables — no server default, so a missing tenant fails loudly — with the singleton constraints made per-user, so multi-user is additive later (D-42). Landed as the stack #142–#146
+- [x] DB-02 Settings models & seeder — 14 section models in `services/settings_models.py` matching §3, every default imported from `seed/defaults.py` (SET-0), plus §4's 15 vocab rows; `scheduler-cli seed` prints `14 inserted / 0 existing` then `0 / 14`, and the API lifespan runs the same idempotent seeder. Strict `extra="forbid"`, the dev `owner@localhost` fallback and worker-startup seeding (deferred to WK-01 — no `worker/__main__.py` yet) are D-44.
 
 ## M2 — Engine (pure)  ← the crown jewel; do not rush  →  release `v0.3.0`
 - [ ] EN-01 Types & rule codes —

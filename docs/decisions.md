@@ -587,3 +587,151 @@ subject or the PR title (that half of D-34 stands). Breaking changes use
 - Merged history is **not** rewritten: the M0 commits keep their codes. Their intent is still
   readable from the roadmap, which is the authoritative package → change mapping.
 - Nothing enforces this (D-38), so it is review-enforced like the rest of the convention.
+
+## D-40 — release-please bumps `uv.lock` too; CI fails on a stale lock · PROPOSED (owner, 2026-11-26)
+
+`backend/uv.lock` records the distribution's own version in its `[[package]]` entry for
+`scheduler`. `release-please-config.json` bumped `backend/pyproject.toml` and
+`web/package.json` but not the lock, so every release left the lock one version behind: at
+`3a3cff8` (v0.1.0) pyproject said `0.1.0` while the lock still said `0.0.0`. The first local
+`uv run` afterwards rewrote it, so the drift surfaced as a dirty tree rather than as a failure.
+
+**Why no gate caught it.** The backend job installs with `uv sync --frozen`, which tolerates the
+mismatch — measured by bumping a copy's pyproject to `0.1.1` and watching `uv sync --frozen`
+exit 0 while installing `scheduler==0.1.1`. Only `uv lock --check` reports the drift.
+
+**Decision.** Two changes, both in this PR:
+1. `backend/uv.lock` is a release-please `extra-file` of type `toml` with
+   `jsonpath: $.package[?(@.name.value=='scheduler')].version`. The `.value` is required:
+   release-please's TOML parser tags every scalar, so the natural `@.name=='scheduler'` filter
+   matches nothing and silently no-ops (release-please#2455, #2561). Verified against
+   release-please's own `GenericToml` updater at 17.6.0: it rewrites exactly one line.
+2. The backend CI job runs `uv lock --check` before `uv sync --frozen`, so a stale lock fails
+   loudly instead of passing silently.
+
+**Naming.** The jsonpath uses `scheduler` because that is the distribution name in
+`pyproject.toml`; `tartib` is the package name release-please reads from the manifest. The two
+are deliberately different and the lock follows the distribution name.
+
+## D-41 — Timestamps split into `CreatedAtMixin` and `UpdatedAtMixin` · PROPOSED (DB-01)
+
+02-data-model §1 names one `TimestampMixin` carrying both `created_at` and `updated_at`. The
+tables do not agree with that: `engine_log`, `activity` and `audit_entry` are append-only and
+have no `updated_at`; `app_setting` is the reverse — it has `updated_at` and no `created_at`
+(the seeder creates the row, so the creation instant is not part of the contract).
+
+**Decision.** Two mixins, `CreatedAtMixin` and `UpdatedAtMixin`, plus `TimestampMixin` as the
+combination for tables that carry both. Each table picks the one its DDL in §2 actually lists.
+The alternative — one mixin with a nullable `updated_at` — would have hidden the difference in
+the schema and let a caller forget to set it.
+
+**Consequences.** `TimestampMixin` remains the name the plan uses, so nothing in the plan text
+had to change. `AttributionMixin` stays the same and stays applied only where §2 marks `[attr]`.
+
+## D-42 — Single-user now, tenant key in the schema from day one · PROPOSED (owner, 2026-11-26)
+
+The owner asked for the data layer to keep multi-user and multi-calendar reachable in a later
+phase. Requirements §3 still puts multi-user out of scope, so the goal is not to build it — it is
+to avoid the rewrite that a later multi-user phase would otherwise force.
+
+**What actually blocks a second user today** is not the absence of a `user_id`; it is the
+singleton assumptions: `google_account` has `CHECK (id = 1)`, `app_setting` keys on `section`
+alone, `vocab_item` is unique on `(kind, key)`, `secret` keys on `name`, `day_override` keys on
+`date`, `notification_log` dedupes globally, and `plan_run` allows one proposed run in the whole
+database. Those are the things that turn "add a user" into "migrate every table".
+
+**Decision.** Every table that belongs to a person carries `user_id uuid NOT NULL REFERENCES
+user_account(id)`, and the singleton constraints become per-user. There is deliberately **no
+server default**: an insert that forgets the tenant key fails loudly during development instead of
+quietly landing in the owner's data. DB-02 seeds one `user_account` row (`OWNER_ID`), and every
+write from then on names the user explicitly. Pure children of a user-owned row (`subtask`,
+`habit_occurrence`, `task_dependency`, `external_event`, `agent_request_log`, `calendar_watch`,
+`idempotency_key`, `job`, `scheduled_run`, `heartbeat`, `data_version`) reach the user through
+their parent and do not carry the column.
+
+**Why not nullable.** A nullable tenant key means every query must handle NULL and every future
+join has a "no owner" branch. A NOT NULL column with no default makes the single-user case exact
+and the multi-user case additive: insert the row, name the user, and no query needs a filter it
+does not want yet. The cost is that every fixture and service must pass the id — paid once, at
+development time, where a missing tenant is visible.
+
+**Consequences.**
+- 28 tables gain `user_id`; the seven singleton constraints above become composite or per-user.
+- The migration seeds nothing — `user_account` is DB-02's job — but the test fixtures insert the
+  owner row and pass `user_id=OWNER_ID` explicitly, because the FK rejects a row without it.
+- Multi-calendar was already reachable: `calendar` is one row per Google calendar and has no
+  singleton constraint. Nothing changed for it.
+- The engine stays pure: `user_id` is a column the services pass in, not something the engine
+  reads.
+
+---
+
+## D-43 — The tracker closes packages on merge to `develop`; PRs carry no milestone · PROPOSED (owner, 2026-11-26)
+
+**Problem.** GitHub only auto-closes an issue when its closing PR merges into the repository's
+**default** branch. This repo's default branch is `main`; integration happens on `develop`. So a PR
+with `Closes #31` merged into `develop` left the issue open, the board item in `Todo`, and the
+roadmap ticked — three sources disagreeing about the same package.
+
+**Second problem.** `tracker.yml` copied the linked issue's milestone onto each PR. GitHub's
+milestone progress bar counts *every* closed item carrying that milestone, PRs included, so M1 —
+Data showed 7/9 ≈ 78 % while neither of its two work packages was done. A metric that counts
+merged PRs as finished packages is worse than no metric.
+
+**Decision.** A merged PR into `develop` closes the work-package issues its body claims with
+`Closes #N` / `Fixes #N` / `Resolves #N`, with reason *completed*. `Part of #N` and plain mentions
+never close — a slice is not the package. The "Item closed" project workflow then moves the board
+item to `Done`, so Status is never set by hand. Merges into `main` are left to GitHub's own
+auto-close. PRs no longer inherit a milestone: milestones live on issues only.
+
+**Why close on merge to `develop` rather than at release.** The roadmap ticks a package when its
+work lands on `develop`, and the board is meant to mirror the roadmap. Closing at release would
+leave finished packages looking open for the whole release cycle, and the promotion PR would have
+to be generated from the release's merged PRs to carry the closing refs — more machinery for a
+worse signal. The cost is that "closed" means "merged to `develop`", not "shipped"; the release
+view is what tells you what shipped.
+
+**Consequences.**
+- `.github/workflows/tracker.yml` gains a `close-packages` job on `pull_request: closed`; the
+  `label-and-link` job skips that event.
+- `Part of #N` no longer produces a GitHub "Linked pull requests" entry — only `Closes #N` does.
+  Slices of a package stay invisible on the board by design; the package's own PR is the one that
+  links.
+- The milestone progress bar is trustworthy again: it counts issues, so it reads "packages done".
+- Do not read a milestone's percentage as project progress while a release is in flight; count the
+  roadmap's checkboxes or the board's `Done` column.
+
+---
+
+## D-44 — DB-02 settings: strict models, a dev owner email, and startup wiring · PROPOSED (DB-02)
+
+**Problem.** §3 of `02-data-model.md` fixes every field and default but not the three things an
+implementation must still decide: what a section does with an unknown key, what the seeder writes
+when `OWNER_EMAIL` is blank, and how "run the seeder at API **and worker** startup" is satisfied
+while `scheduler/worker/__main__.py` does not exist yet (WK-01 owns it).
+
+**Decision.**
+1. **Unknown keys are rejected** (`extra="forbid"` on every section and nested model). A stale key
+   in `app_setting.data` is a typo or a dropped migration; ignoring it lets the owner believe a
+   setting took effect when nothing read it. The cost is that a future field must be added to the
+   model in the same change as any stored row using it — which is what we want.
+2. **A blank `OWNER_EMAIL` seeds `owner@localhost`** and the CLI prints the email it used.
+   `APP_ENV=prod` already refuses to boot with a blank `OWNER_EMAIL` (`config.py`), so the fallback
+   can only reach a dev/test database, where it makes `make seed` work on a fresh clone with no
+   `.env`. An existing owner row is never rewritten: the summary reports the stored email.
+3. **The API lifespan runs the seeder now**; the worker's call lands with WK-01, which creates the
+   worker entry point. Wiring a `bootstrap()` nobody calls would be dead code, and `make dev-worker`
+   is already broken until that package lands.
+
+**Also fixed by this package** (validators beyond the literal spec text, all conservative — they
+reject instead of guessing): `precedence.order` must be a permutation with `backlog` last;
+`prayers` must contain each of the six names exactly once (disable a prayer, never drop it);
+`mode=fixed` requires `fixed_time` and `mode=computed` forbids it; `min_chunk_min ≤ max_chunk_min`;
+`slot_granularity_min` is a positive multiple of 5 (D-26); `earliest_block < latest_block_end`;
+`working_hours.days` covers weekdays 1–7 exactly.
+
+**Consequences.**
+- BE-05 reads sections through `SECTION_MODELS`; adding a section means adding it there once — the
+  seeder, the startup path and the read side all key off that dict.
+- A user who wants fewer prayers sets `enabled=false`; the engine can rely on six anchors.
+
