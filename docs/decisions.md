@@ -735,3 +735,39 @@ reject instead of guessing): `precedence.order` must be a permutation with `back
   seeder, the startup path and the read side all key off that dict.
 - A user who wants fewer prayers sets `enabled=false`; the engine can rely on six anchors.
 
+## D-45 — EN-01 types: where `Interval` lives, and which codes are silent · PROPOSED (EN-01)
+
+**Problem.** `02-engine-spec.md` fixes the rule table (§3) and the data types (§4–§5) but leaves four
+things to the implementation: which module owns `Interval` (§5.1 puts it with the *primitives*,
+which are EN-02, yet §4's `PlanInput.released` needs the type now), whether a zero-length interval
+is legal, where the invariant error class lives, and how "this rule is not logged" is represented.
+It also implies `engine/__init__` exports `plan` and `diff`, which do not exist until EN-11/EN-13.
+
+**Decision.**
+1. **`Interval` ships in `types.py` now**, with only the shape and its validation. The set algebra
+   (`merge`, `subtract`, `fit`, …) is EN-02's, in whatever module that package creates; `types.py`
+   re-exports whatever it needs. Doing it the other way round would mean a stub module in M2's
+   first package that only exists to satisfy an import.
+2. **`start == end` is legal, `start > end` raises.** An empty interval is the honest result of a
+   subtraction that removes everything, and code that has to special-case it is where off-by-one
+   placement bugs live. Construction is the only place the order is checked.
+3. **`EngineInvariantError` lives in `invariants.py`**, next to the `check()` that raises it. A
+   separate `errors.py` for one class would be a file every future package has to remember.
+4. **A code the UI does not log carries an empty title template**, and `is_logged` is exactly "the
+   template is non-empty". The five are `MEETING_FIXED`, `HABIT_PLACED`, `TASK_KEPT_SLOT`,
+   `TASK_PLACED_EARLIER_DAY`, `TASK_DEFERRED` — the normal-case placements that need no explaining.
+   The log still stores the code for all 38; only the rendering is empty, so a future UI can show
+   them behind a "verbose" toggle without a migration.
+5. **Naive datetimes raise `ValueError` in `__post_init__`**, not `assert` (stripped under `-O`, and
+   this is exactly the class of bug that must never reach production) and not a `ValidationError`
+   (the engine may not import pydantic — rule 4 of `AGENTS.md`).
+6. **`engine/__init__` exports the types, the rules and the error only.** `plan` and `diff` are
+   added by EN-11 and EN-13 when the modules exist; importing a name that is not there yet is how
+   a package gets written against a stub it will never fix.
+
+**Consequences.**
+- EN-02 adds the interval algebra without touching `types.py`'s validation, and can grow a dedicated
+  `timeutil.py` if it wants one — nothing outside the package imports `Interval` from a module path.
+- EN-12 fills `check()`; the signature it validates against is already pinned by a test.
+- A rename of any `RuleCode` breaks stored `log.code` rows. D-01 makes the enum the contract, so the
+  value is asserted to equal the name (`test_rule_codes_serialise_as_their_names`).
