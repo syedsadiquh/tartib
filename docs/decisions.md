@@ -700,3 +700,38 @@ view is what tells you what shipped.
 - The milestone progress bar is trustworthy again: it counts issues, so it reads "packages done".
 - Do not read a milestone's percentage as project progress while a release is in flight; count the
   roadmap's checkboxes or the board's `Done` column.
+
+---
+
+## D-44 — DB-02 settings: strict models, a dev owner email, and startup wiring · PROPOSED (DB-02)
+
+**Problem.** §3 of `02-data-model.md` fixes every field and default but not the three things an
+implementation must still decide: what a section does with an unknown key, what the seeder writes
+when `OWNER_EMAIL` is blank, and how "run the seeder at API **and worker** startup" is satisfied
+while `scheduler/worker/__main__.py` does not exist yet (WK-01 owns it).
+
+**Decision.**
+1. **Unknown keys are rejected** (`extra="forbid"` on every section and nested model). A stale key
+   in `app_setting.data` is a typo or a dropped migration; ignoring it lets the owner believe a
+   setting took effect when nothing read it. The cost is that a future field must be added to the
+   model in the same change as any stored row using it — which is what we want.
+2. **A blank `OWNER_EMAIL` seeds `owner@localhost`** and the CLI prints the email it used.
+   `APP_ENV=prod` already refuses to boot with a blank `OWNER_EMAIL` (`config.py`), so the fallback
+   can only reach a dev/test database, where it makes `make seed` work on a fresh clone with no
+   `.env`. An existing owner row is never rewritten: the summary reports the stored email.
+3. **The API lifespan runs the seeder now**; the worker's call lands with WK-01, which creates the
+   worker entry point. Wiring a `bootstrap()` nobody calls would be dead code, and `make dev-worker`
+   is already broken until that package lands.
+
+**Also fixed by this package** (validators beyond the literal spec text, all conservative — they
+reject instead of guessing): `precedence.order` must be a permutation with `backlog` last;
+`prayers` must contain each of the six names exactly once (disable a prayer, never drop it);
+`mode=fixed` requires `fixed_time` and `mode=computed` forbids it; `min_chunk_min ≤ max_chunk_min`;
+`slot_granularity_min` is a positive multiple of 5 (D-26); `earliest_block < latest_block_end`;
+`working_hours.days` covers weekdays 1–7 exactly.
+
+**Consequences.**
+- BE-05 reads sections through `SECTION_MODELS`; adding a section means adding it there once — the
+  seeder, the startup path and the read side all key off that dict.
+- A user who wants fewer prayers sets `enabled=false`; the engine can rely on six anchors.
+
