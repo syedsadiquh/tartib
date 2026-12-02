@@ -41,7 +41,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 
 ## M1 — Data  →  release `v0.2.0`
 - [x] DB-01 ORM, mixins, migration 0001 — 40 tables across 12 modules; `0001` hand-edited for `btree_gist`, the deferrable placement exclusion and the partial unique indexes (autogenerate misses all three). `migrate` → `downgrade base` → re-`upgrade` proven on PG 19, and the four schema guarantees run against the real migration. Timestamps split into `CreatedAtMixin`/`UpdatedAtMixin` (D-41); `user_id` on 28 user-owned tables — no server default, so a missing tenant fails loudly — with the singleton constraints made per-user, so multi-user is additive later (D-42). Landed as the stack #142–#146
-- [ ] DB-02 Settings models & seeder —
+- [x] DB-02 Settings models & seeder — 14 section models in `services/settings_models.py` matching §3, every default imported from `seed/defaults.py` (SET-0), plus §4's 15 vocab rows; `scheduler-cli seed` prints `14 inserted / 0 existing` then `0 / 14`, and the API lifespan runs the same idempotent seeder. Strict `extra="forbid"`, the dev `owner@localhost` fallback and worker-startup seeding (deferred to WK-01 — no `worker/__main__.py` yet) are D-44.
 
 ## M2 — Engine (pure)  ← the crown jewel; do not rush  →  release `v0.3.0`
 - [ ] EN-01 Types & rule codes —
