@@ -114,8 +114,8 @@ the next version and the generated `CHANGELOG.md`. Merging that PR creates the g
 
 - `backend/pyproject.toml` `version`, `web/package.json` `version`, `bot/pyproject.toml`: kept
   identical by release-please. Never edit them by hand.
-- `GET /api/health` → `{"status": "ok", "app_version": "0.8.1", "git_sha": "…"}`.
-  (`GET /api/version` is the **data** version for live refresh, D-29, which is a different thing.)
+- `GET /api/v1/health` → `{"status": "ok", "app_version": "0.8.1", "git_sha": "…"}`.
+  (`GET /api/v1/version` is the **data** version for live refresh, D-29, which is a different thing.)
 - Web: Settings → Account footer shows "Tartib v0.8.1 · API v0.8.1". If the web and API
   **major.minor** differ (e.g. a Vercel deploy ahead of the VPS), show a small "Update in
   progress — reload soon" banner.
@@ -141,7 +141,7 @@ changelog entry; the milestone `Release-As` flow is documented in `docs/runbook.
 
 ### F-07 — Version surfaces
 **Depends on:** F-06, BE-01, WEB-03 **Size:** S
-`GET /api/health` returns `app_version` (from package metadata) and `git_sha` (build arg
+`GET /api/v1/health` returns `app_version` (from package metadata) and `git_sha` (build arg
 `GIT_SHA`); web reads `process.env.NEXT_PUBLIC_APP_VERSION` (set from `package.json` at build)
 and shows the footer and the mismatch banner from §4.
 **Tests:** health returns the pyproject version; the banner appears when major.minor differ (MSW).

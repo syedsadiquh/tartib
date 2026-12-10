@@ -21,7 +21,7 @@ dropped task. So: **tests are written with the code, in the same package, and CI
 - `backend/tests/conftest.py` — `clock` fixture (frozen at `2026-11-27T09:00+05:30` — a Friday —
   unless overridden), `db_session`, `client` (authenticated as user), `agent_client(scopes, auto)`.
 - `backend/tests/fixtures/parser_cases.json` — shared with the web parser (WEB-14).
-- `web/e2e/seed.ts` — calls a **test-only** endpoint `POST /api/__test/seed/{scenario}` (mounted
+- `web/e2e/seed.ts` — calls a **test-only** endpoint `POST /api/v1/__test/seed/{scenario}` (mounted
   only when `APP_ENV=test`) to load named scenarios: `empty`, `typical_week`, `overload_thu`,
   `qada_day`, `agent_import`.
 
@@ -52,7 +52,7 @@ Also mandatory, from the goals:
 - **D-29** — latency test: an edit through the API reaches the fake Google calendar in < 10 s with
   the worker running; a fake push webhook leads to a re-plan in < 5 s.
 - **D-15** — pin over a meeting → no flag; pin over prayer → `PINNED_CONFLICT`; past block logs minutes.
-- **NFR-7** — perf tests: engine < 500 ms (CI), `/api/today` < 300 ms warm with `typical_week` seed.
+- **NFR-7** — perf tests: engine < 500 ms (CI), `/api/v1/today` < 300 ms warm with `typical_week` seed.
 - **FR-6** — web time tests under a foreign `TZ`; backend tests with the system tz set to UTC.
 
 ## 3. CI gates (F-05)

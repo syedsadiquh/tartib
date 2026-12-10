@@ -243,7 +243,7 @@ LLM_MODEL = "deepseek-chat"
 LLM_TIMEOUT_SEC = 20
 
 # --- google (SET-1, D-29) -------------------------------------------------------
-#: ``None`` = ``APP_BASE_URL`` + ``/api/google/callback`` (computed by the service).
+#: ``None`` = ``APP_BASE_URL`` + ``/api/v1/google/callback`` (computed by the service).
 GOOGLE_REDIRECT_URI: str | None = None
 GOOGLE_SYNC_INTERVAL_MIN = 5
 

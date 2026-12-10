@@ -119,7 +119,7 @@ Vitest + Testing Library test for its interactive behaviour.
 Folders map 1:1 to the paths below: `(auth)/login/page.tsx`, `(app)/layout.tsx` (auth guard +
 shell + providers), `(app)/today/page.tsx`, `(app)/tasks/[id]/page.tsx`,
 `(app)/settings/[section]/page.tsx`, and so on. Every `page.tsx` is a thin client component
-that renders `features/<name>`. The auth guard calls `GET /api/auth/me` client-side and redirects
+that renders `features/<name>`. The auth guard calls `GET /api/v1/auth/me` client-side and redirects
 to `/login?next=` on 401 (no server-side cookie reading needed).
 ```
 /login                      WEB-05
@@ -166,12 +166,12 @@ Code splitting is automatic per route; use `next/dynamic` for heavy widgets (Rec
 └──────────┴──────────────────────────────────────────────┴───────────────┘
 ```
 - Rail collapses to 56 px icons at < 1100 px.
-- Precedence list (FR-2) at the rail bottom, from `GET /api/settings` precedence order, each with
+- Precedence list (FR-2) at the rail bottom, from `GET /api/v1/settings` precedence order, each with
   its colour swatch; ranks relevant to the current screen are highlighted (e.g. Tasks screen
   highlights Tasks); "edit" links to `/settings/precedence`.
-- Header right: **⇄ Re-plan badge** shows `ask_count` of the proposed run (from `/api/today.plan`
+- Header right: **⇄ Re-plan badge** shows `ask_count` of the proposed run (from `/api/v1/today.plan`
   kept fresh by the live-version hook, WEB-28). Click → `?review=1`. If no
-  proposal, click runs `POST /api/plan/run` then opens review mode.
+  proposal, click runs `POST /api/v1/plan/run` then opens review mode.
 - Global shortcuts: `⌘K` palette · `⌘N`/`c` capture · `⌘R`/`r` review plan · `g t` today ·
   `g w` week · `g k` tasks · `g h` habits · `g p` prayers · `?` shortcuts help.
 
@@ -199,7 +199,7 @@ Code splitting is automatic per route; use `next/dynamic` for heavy widgets (Rec
 - QueryClient defaults: `staleTime 30s`, `refetchOnWindowFocus true`, `retry` 1 for queries, 0 for mutations.
 
 ### Time (`src/lib/time.ts`)
-- Read `settings.general.timezone` once (from `/api/auth/me` bootstrap or settings) and store in a
+- Read `settings.general.timezone` once (from `/api/v1/auth/me` bootstrap or settings) and store in a
   Zustand `useTz()`; **all** formatting and "today" calculation use `TZDate` in that tz
   (FR-6: regardless of device tz). Helpers: `fmtTime`, `fmtDay` (`Sat 22`), `fmtRange`,
   `fmtDuration`, `minutesBetween`, `isToday`, `startOfWeek(from, weekStartsOn)`.
@@ -208,7 +208,7 @@ Code splitting is automatic per route; use `next/dynamic` for heavy widgets (Rec
 ## 5. Undo (`src/lib/undo.ts`)
 ```ts
 toastUndo(label: string, undo: {token: string, expires_at: string}, onUndone?: () => void)
-// sonner toast, duration 10_000, action "Undo" → POST /api/undo/{token} → invalidate → toast "Undone"
+// sonner toast, duration 10_000, action "Undo" → POST /api/v1/undo/{token} → invalidate → toast "Undone"
 ```
 Keyboard: `⌘Z` triggers the most recent undo within its window.
 
@@ -218,7 +218,7 @@ Keyboard: `⌘Z` triggers the most recent undo within its window.
 - **Serwist** (`@serwist/next`, SW source `src/app/sw.ts`, disabled in `next dev`). Manifest in
   `src/app/manifest.ts`: name "Tartib", short "Tartib", `display: standalone`, theme `#0b0d12`,
   icons 192/512 + maskable, `start_url: /today`.
-- Precache app shell. Runtime caching: `GET /api/today|week|tasks|habits|prayers|settings` →
+- Precache app shell. Runtime caching: `GET /api/v1/today|week|tasks|habits|prayers|settings` →
   **NetworkFirst** (timeout 3 s) so the cached read-only view works offline.
 - An "Offline — showing saved view" banner when `navigator.onLine === false` or a fetch fell back to cache.
 
@@ -284,7 +284,7 @@ to tomorrow), prayers (mark prayed, move Dhuhr inside window). Typing text that 
 ### WEB-28 — Live refresh (D-29)
 **Depends on:** WEB-04, BE-27 **Size:** S
 **Files:** `api/useLiveVersion.ts`, mounted once in `app/(app)/layout.tsx`
-Poll `GET /api/version` every 5 s while `document.visibilityState === "visible"`, every 1 s for
+Poll `GET /api/v1/version` every 5 s while `document.visibilityState === "visible"`, every 1 s for
 20 s after any mutation settles, and immediately on focus or `online`. When `data_version`
 changes, invalidate `today`, `week`, `plan`, `tasks`, `habits`, `prayers`, `decisions`. When
 `ask_count` goes 0 → n, pulse the ⇄ badge. Stop polling when hidden.

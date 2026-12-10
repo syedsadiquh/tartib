@@ -771,3 +771,41 @@ It also implies `engine/__init__` exports `plan` and `diff`, which do not exist 
 - EN-12 fills `check()`; the signature it validates against is already pinned by a test.
 - A rename of any `RuleCode` breaks stored `log.code` rows. D-01 makes the enum the contract, so the
   value is asserted to equal the name (`test_rule_codes_serialise_as_their_names`).
+
+## D-46 — Every route is versioned under `/api/v1` · ACCEPTED (owner, 2026-12-06)
+
+**Problem.** The plans put every route directly under `/api` (`04-backend-api.md` §0), which leaves
+no room for a second contract: a v2 would have to overwrite v1 in place, and by then the paths are
+already stored outside the repo. Two of them are pinned by third parties — the OAuth redirect URL
+in the Google Cloud console, and the push address handed to Google when a watch channel is created
+(`events.watch.address`). Renaming either after go-live silently breaks sync until the console and
+every channel are re-registered. The Next.js rewrite, by contrast, is already a wildcard
+(`/api/:path*`), so the proxy layer costs nothing to version.
+
+**Decision.**
+1. **Every route lives under `/api/v1`.** `API_PREFIX` in `constants.py` is the only place the
+   version is spelled; routers compose it (`APIRouter(prefix=f"{API_PREFIX}/tasks")`) and no route
+   string outside `api/routers/` names a version.
+2. **`/api/docs` and `/api/openapi.json` stay unversioned** — `make gen-api`, the drift check and
+   every OpenAPI tool pin them. Generated `schema.d.ts` carries the versioned paths, so a client
+   built against the wrong version fails the typecheck rather than at runtime.
+3. **The rewrite stays `/api/:path*`**; the web client's base URL is `/api/v1`. Adding v2 later
+   needs no Vercel change.
+4. **A breaking change mounts v2 beside v1**, leaves v1 frozen for one release, then deletes its
+   router tree. Services are untouched: only the router layer differs between versions.
+5. **The two externally pinned paths move to v1 now and stay v1 forever**: `…/api/v1/google/callback`
+   (console) and `…/api/v1/google/webhook` (watch channel). When v2 ships they remain as aliases,
+   because we cannot retire an address we do not control.
+6. **No compatibility alias for the bare `/api/…` paths.** Nothing external depends on them yet; a
+   404 is the honest answer, and `test_routes_are_versioned_and_tools_are_not` pins it so a future
+   "helpful" shim cannot quietly reintroduce ambiguity.
+
+**Consequences.**
+- Every plan document that names a route was updated in the same change (04, 05, 07–12, the
+  deployment and runbook notes, and the endpoint list in `01-requirements.md` §API sketch).
+- Earlier entries in *this* file keep the paths they were written with — the log is append-only
+  history, and D-46 supersedes their URL spelling.
+- `backend/tests/api/test_health.py` now asserts the prefix comes from `API_PREFIX` and that
+  `/api/health` is gone; the web MSW fake answers `/api/v1/health` so the scaffold matches.
+- If a Google console redirect URI was ever registered under the unversioned path, add the v1 URL
+  before the next `POST /api/v1/google/connect`; `redirect_uri_mismatch` is the only failure mode.

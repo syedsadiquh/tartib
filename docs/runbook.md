@@ -64,7 +64,7 @@ the VPS past the soak window.
 
 ## Where the version appears
 
-- `GET /api/health` → `app_version` and `git_sha` (F-07).
+- `GET /api/v1/health` → `app_version` and `git_sha` (F-07).
 - Settings → Account footer: `Tartib vX.Y.Z · API vX.Y.Z`, plus an "update in
   progress" banner when web and API **major.minor** differ (F-07).
 - Docker images tagged `tartib-backend:X.Y.Z` (DP-01/DP-06).
