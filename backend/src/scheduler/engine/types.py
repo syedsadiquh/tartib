@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -50,7 +50,31 @@ class Interval:
             raise ValueError(f"Interval.end precedes start: {self.start} → {self.end}")
 
     def minutes(self) -> int:
-        return int((self.end - self.start).total_seconds() // 60)
+        return int((self.end.astimezone(UTC) - self.start.astimezone(UTC)).total_seconds() // 60)
+
+    def overlaps(self, other: Interval) -> bool:
+        """Whether the half-open intervals share any absolute time."""
+        start = self.start.astimezone(UTC)
+        end = self.end.astimezone(UTC)
+        other_start = other.start.astimezone(UTC)
+        other_end = other.end.astimezone(UTC)
+        return start < other_end and other_start < end
+
+    def contains(self, other: Interval) -> bool:
+        """Whether ``other`` is wholly inside this half-open interval."""
+        return self.start.astimezone(UTC) <= other.start.astimezone(UTC) and other.end.astimezone(
+            UTC
+        ) <= self.end.astimezone(UTC)
+
+    def intersect(self, other: Interval) -> Interval | None:
+        """Return the positive-length intersection, or ``None`` when disjoint."""
+        start = (
+            self.start if self.start.astimezone(UTC) >= other.start.astimezone(UTC) else other.start
+        )
+        end = self.end if self.end.astimezone(UTC) <= other.end.astimezone(UTC) else other.end
+        if start.astimezone(UTC) >= end.astimezone(UTC):
+            return None
+        return Interval(start, end)
 
 
 # ---------- settings projection (built by the service from AppSettings) ----------
