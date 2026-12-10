@@ -106,6 +106,6 @@ quiet hours suppress block_start but not prayer.
    insert `missed` row and alert **warn**; if the last `loud_after_consecutive_misses` expected
    runs are all missed/failed → alert **loud**. Same for `calendar_sync` (stale if last ok > 3× interval).
    Google token `revoked` → loud alert once per day.
-3. `GET /api/health/ready` (API) → 200 only if DB reachable, migrations at head, worker
+3. `GET /api/v1/health/ready` (API) → 200 only if DB reachable, migrations at head, worker
    heartbeat < 3 min old; else 503 with reasons. Caddy/Uptime checks can use it.
 **Tests:** simulated missed hours produce warn then loud; readiness 503 when heartbeat stale.

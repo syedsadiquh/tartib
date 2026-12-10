@@ -271,7 +271,7 @@ request_id?, job_id?, plan_run_id?`. Never log tokens, codes or the encryption k
 3. `clock.py`: `now() -> datetime` (UTC, tz-aware); `set_fixed(dt)` / `reset()` for tests.
 4. `db.py`: `engine = create_engine(DATABASE_URL, pool_size=5, pool_pre_ping=True)`,
    `SessionLocal`, context manager `session_scope()` (commit/rollback).
-5. `api/app.py`: FastAPI app, `GET /api/health → {"status":"ok"}`.
+5. `api/app.py`: FastAPI app, `GET /api/v1/health → {"status":"ok"}`.
 6. `test_architecture.py`: walk `src/scheduler/engine/**.py`, parse imports with `ast`, fail on any
    import outside the stdlib allow-list in §3; fail if `datetime.now`/`date.today`/`time.time`
    appears outside `clock.py`; fail if `api/routers` imports `scheduler.models` or
@@ -299,7 +299,7 @@ request_id?, job_id?, plan_run_id?`. Never log tokens, codes or the encryption k
 5. `src/app/(app)/today/page.tsx` placeholder; `/` redirects to `/today`.
 6. Add `vercel.json` only if needed (framework preset Next.js, root directory `web`).
 **Done when:** `pnpm build` and `pnpm test` succeed; `make dev-web` serves the page and
-`/api/health` reaches the local API through the rewrite.
+`/api/v1/health` reaches the local API through the rewrite.
 
 ### F-04 — Local dev stack
 **Depends on:** F-02  **Size:** S

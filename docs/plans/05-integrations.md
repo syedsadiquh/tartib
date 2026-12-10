@@ -15,7 +15,7 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 2. `secrets.get(session, name) -> str | None`: DB `secret` row (decrypted) → else env var fallback
    (`google_client_secret`→`GOOGLE_CLIENT_SECRET`, etc.).
 3. `secrets.set(session, name, value, actor)` → encrypt + upsert + audit (`after` = `"••••" + last 4`).
-4. API: `PUT /api/settings/secrets/{name} {value}` (user only), `GET /api/settings/secrets` → names + `is_set` + source (`db|env|none`). Never return values.
+4. API: `PUT /api/v1/settings/secrets/{name} {value}` (user only), `GET /api/v1/settings/secrets` → names + `is_set` + source (`db|env|none`). Never return values.
 **Tests:** round-trip; wrong key → clear error; GET never leaks value.
 
 ---
@@ -29,17 +29,17 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 **Scopes:** `https://www.googleapis.com/auth/calendar` (read+write events and list calendars),
 `openid`, `email`. (If later adding Drive pg_dump: `drive.file`.)
 **Flow:**
-1. `POST /api/google/connect` → build flow with client id (settings.google.client_id or env) and
-   secret (secrets), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/google/callback`),
+1. `POST /api/v1/google/connect` → build flow with client id (settings.google.client_id or env) and
+   secret (secrets), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/v1/google/callback`),
    `access_type=offline`, `prompt=consent`, PKCE; store `oauth_state`; return `{auth_url}`.
    The UI navigates there.
-2. `GET /api/google/callback?state&code` → verify state (≤10 min old), exchange code, read
+2. `GET /api/v1/google/callback?state&code` → verify state (≤10 min old), exchange code, read
    email from id_token, upsert `google_account` (encrypted tokens, scopes, status connected),
    audit `connect`, enqueue `discover_calendars` + `sync_calendars`, redirect to
    `/settings/google?connected=1`.
-3. `GET /api/google/status` → `{connected, email, scopes, status, token_expires_at, last_ok_at,
+3. `GET /api/v1/google/status` → `{connected, email, scopes, status, token_expires_at, last_ok_at,
    last_error, redirect_uri}` (token health, SET-1).
-4. `POST /api/google/disconnect {confirm: true}` → revoke token at Google (best effort), delete
+4. `POST /api/v1/google/disconnect {confirm: true}` → revoke token at Google (best effort), delete
    row, audit; placements keep their event ids (the user chooses to delete events separately).
 5. `get_credentials(session)` refreshes access tokens when < 5 min left; on `invalid_grant` set
    status `revoked`, raise `GoogleAuthError` → alert (WK-04) and UI banner "Re-authorize".
@@ -58,12 +58,12 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 2. First discovery only: resolve `vocab subject.meta.default_calendar` names and
    `calendars.seed_names` to ids by exact summary match (case-insensitive). Unresolved names stay
    unresolved (shown as "no calendar — unrouted" in the routing table).
-3. `GET /api/calendars` → list with routing info; `PATCH /api/calendars/{id}
+3. `GET /api/v1/calendars` → list with routing info; `PATCH /api/v1/calendars/{id}
    {label?, read_meetings?, writable?, treat_as_busy?, enabled?}` (writable requires role
    owner/writer → 422).
-4. Routing table endpoint data (mockup web/07 middle): `GET /api/calendars/routing` →
+4. Routing table endpoint data (mockup web/07 middle): `GET /api/v1/calendars/routing` →
    rows: prayers, qada, habits (from settings) + one row per subject (from vocab meta) with
-   `calendar_id|null`. Editing routes = `PATCH /api/settings/calendars` or `PATCH /api/vocab/subject/{id}`.
+   `calendar_id|null`. Editing routes = `PATCH /api/v1/settings/calendars` or `PATCH /api/v1/vocab/subject/{id}`.
 **Tests:** discovery idempotent; seed-name resolution; non-writer can't be writable.
 
 ### IN-04 — Calendar port, Google client, fake client
@@ -101,7 +101,7 @@ Factory `get_calendar_port(session)` → fake if `FAKE_GOOGLE=1`.
 ### IN-05 — Inbound sync (meetings + user edits in Google)
 **Depends on:** IN-03, IN-04 **Size:** L
 **Spec:** OFF-2, CAL-2, CAL-3, RPL-1 (calendar change trigger)
-**Files:** `services/calendar_sync.py`, route `POST /api/sync/calendar`
+**Files:** `services/calendar_sync.py`, route `POST /api/v1/sync/calendar`
 **Algorithm `sync_all(session)`** (worker job every `google.sync_interval_min`, and on demand):
 ```
 for cal in calendars where enabled and (read_meetings or writable):
@@ -282,10 +282,10 @@ sleep 0.35 s between calls; on 429 honour `Retry-After`). Record `backup_run`. R
 **Spec:** NOT-3, NOT-4, SET-12, A10
 **Files:** `services/notion_restore.py`, routes
 **Steps:**
-1. `POST /api/restore/notion {dry_run: true}` → read all three databases + settings page;
+1. `POST /api/v1/restore/notion {dry_run: true}` → read all three databases + settings page;
    build the would-be state; diff vs Postgres: per entity `create | update(fields) | unchanged |
    only_in_db`. Store in `backup_run.diff`; return summary + diff (SET-12 "dry-run diff first").
-2. `POST /api/restore/notion {dry_run: false, backup_run_id, confirm: true}` → apply in one
+2. `POST /api/v1/restore/notion {dry_run: false, backup_run_id, confirm: true}` → apply in one
    transaction: upsert tasks (same ids), subtasks, dependencies, habits (+ occurrences from the
    JSON; then `streaks.recompute`), settings import (BE-19). **Does not delete** rows that are
    only in DB unless `delete_missing=true`. Placements are not restored (they are derived):
@@ -305,7 +305,7 @@ plan produces an equivalent calendar (same blocks as before for unchanged inputs
 **Spec:** UX-8, SET-11
 **Files:** `integrations/push.py`, `api/routers/push.py`
 VAPID keys: if no env and no `secret` rows, generate once at startup (`py_vapid`) and store
-encrypted. `GET /api/push/vapid-key` → public key. `POST /api/push/test` → sends "Test notification" to all subscriptions, returns per-device result. Subscribe stores endpoint/keys; unsubscribe
+encrypted. `GET /api/v1/push/vapid-key` → public key. `POST /api/v1/push/test` → sends "Test notification" to all subscriptions, returns per-device result. Subscribe stores endpoint/keys; unsubscribe
 deletes. `send(sub, payload: {title, body, url, tag, actions?})` with TTL 300 (prayer: 900); on
 404/410 delete the subscription; increment `failures` on others (delete at 5).
 Payload `tag` lets the SW replace stale notifications (e.g. `plan-approval`).
@@ -336,7 +336,7 @@ resumable upload, deletes files older than `retention_days`.
 ### IN-13 — Email sender (magic link)
 **Depends on:** IN-01 **Size:** S
 SMTP via stdlib `smtplib` (STARTTLS) using settings/env; dev uses mailpit. If SMTP is not
-configured, `POST /api/auth/magic-link` logs "SMTP not configured — use scheduler-cli login-link".
+configured, `POST /api/v1/auth/magic-link` logs "SMTP not configured — use scheduler-cli login-link".
 
 ### IN-15 — Google push notifications (two-way, near-instant)
 **Depends on:** IN-05, BE-27 **Size:** M
@@ -345,9 +345,9 @@ configured, `POST /api/auth/magic-link` logs "SMTP not configured — use schedu
 1. `ensure_watches()` (after discovery, on calendar PATCH, and daily): for each enabled calendar
    with `read_meetings or writable`, if no active `calendar_watch` expiring > 48 h from now:
    `events.watch(calendarId, body={id: uuid4, type: "web_hook", address:
-   f"{API_PUBLIC_URL}/api/google/webhook", token: <random 32B>, params: {ttl: "604800"}})`; store
+   f"{API_PUBLIC_URL}/api/v1/google/webhook", token: <random 32B>, params: {ttl: "604800"}})`; store
    `channel_id, resource_id, token_hash, expires_at`; stop the previous channel (`channels.stop`).
-2. `POST /api/google/webhook` (public, no session): read `X-Goog-Channel-ID`,
+2. `POST /api/v1/google/webhook` (public, no session): read `X-Goog-Channel-ID`,
    `X-Goog-Channel-Token`, `X-Goog-Resource-State`. Unknown channel or token HMAC mismatch → 404
    (don't reveal anything). `sync` state → 200 only. `exists`/`not_exists` → enqueue
    `sync_calendar {calendar_id}` (dedupe `sync:<calendar_id>`, run_after now + 1 s) → 200 fast

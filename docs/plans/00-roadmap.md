@@ -34,7 +34,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 ## M0 — Foundation  →  release `v0.1.0`
 - [x] F-01 Repo hygiene & Makefile — scaffold landed in `46ef9f7`; completed here: `web/.next/` ignored, `API_ORIGIN` documented in `.env.example`, dev section added to README
 - [x] F-02 Backend skeleton & architecture guards — src layout on Python 3.15 (uv supplies it; system python is 3.9), console-script stubs and `constants.py` added per D-33, web make targets guarded per D-32; guards proven to fail on a planted `import sqlalchemy` and `datetime.now()`
-- [x] F-03 Web skeleton — Next 16.4.6 / React 19.3 / Tailwind 4.3.3 scaffolded; `/api` rewrite + security headers proven against a live uvicorn (`server: uvicorn` on `/api/health`); Vitest+MSW wired (4 tests) and `/` → `/today` verified. `make check` green with no SKIP lines — the D-32 guard retired itself as designed. Dropped `cacheComponents`/`partialPrefetching`/`next/font` from the scaffold (D-36)
+- [x] F-03 Web skeleton — Next 16.4.6 / React 19.3 / Tailwind 4.3.3 scaffolded; `/api` rewrite + security headers proven against a live uvicorn (`server: uvicorn` on `/api/v1/health`); Vitest+MSW wired (4 tests) and `/` → `/today` verified. `make check` green with no SKIP lines — the D-32 guard retired itself as designed. Dropped `cacheComponents`/`partialPrefetching`/`next/font` from the scaffold (D-36)
 - [x] F-04 Local dev stack — compose + `initdb/01-test-db.sql` had already landed in the scaffold and were untested; verified here end-to-end on Docker 29.8: PG 19 healthy on `:5433`, both `tartib` and `tartib_test` accept the app's own psycopg driver, mailpit answers 200 on `:8025`, and `PG_VERSION` sits under `/var/lib/postgresql/19`, proving the 18+ mount path. `psql` is not installed on this host, so the check used psycopg instead of the CLI the plan names. No code changes were needed
 - [x] F-05 CI — four jobs in `.github/workflows/ci.yml`; green on PR #16 (`backend` 26 s, `web` 39 s, `openapi drift` 34 s, `e2e` skipped on a branch PR as designed). Dormant gates print `SKIP … (owned by …)` in the real logs, not just in the plan (D-37). First run failed because `uv sync` ran at the repo root instead of `backend/` — fixed in `8bfbced`; the coverage floor is the measured 20.66 % until M3
 - [x] F-06 Conventional Commits & release-please — release-please opened its own PR on `main` and cut `v0.1.0` on 2026-11-23 (manifest, `CHANGELOG.md` and both version files bumped by the action, not by hand). `Release-As: 0.1.0` was carried by mini-PR #18 as the runbook prescribes; no commit linting ships (D-38) and scopes are areas (D-39). First tag came out `tartib-v0.1.0` — `include-component-in-tag: false` makes the next one `v0.2.0`
@@ -63,6 +63,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
 - [ ] WK-01 Job queue (needed early: every mutation enqueues a replan) —
 - [ ] BE-01 App factory & errors —
+- [ ] BE-28 API route versioning (D-46) —
 - [ ] BE-02 Actor, activity, audit —
 - [ ] BE-05 Settings read service —
 - [ ] BE-06 Undo & idempotency —

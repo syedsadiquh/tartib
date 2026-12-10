@@ -600,28 +600,28 @@ engine_log   id, ts, rule, subject, effect, undoable
 ## 20. API surface (minimum)
 
 ```
-GET    /api/today
-GET    /api/week?from=
-GET    /api/tasks?state=
-POST   /api/tasks                 capture (NL or structured)
-PATCH  /api/tasks/:id
-POST   /api/tasks/:id/progress
-POST   /api/tasks/:id/defer
-POST   /api/tasks/bulk            parse / preview / commit
-GET    /api/habits
-POST   /api/habits
-PATCH  /api/habits/:id
-POST   /api/habits/:id/skip       {scope: today | until, until?}
-POST   /api/habits/:id/reactivate
-GET    /api/prayers?date=
-POST   /api/prayers/:id/prayed
-GET    /api/plan/diff             dry run
-POST   /api/plan/apply            {accept: [changes]}
-GET    /api/log                   engine log, filterable
-GET    /api/insights?range=
-POST   /api/sync/calendar
-POST   /api/backup/notion
-POST   /api/restore/notion        {snapshot, dry_run}
+GET    /api/v1/today
+GET    /api/v1/week?from=
+GET    /api/v1/tasks?state=
+POST   /api/v1/tasks                 capture (NL or structured)
+PATCH  /api/v1/tasks/:id
+POST   /api/v1/tasks/:id/progress
+POST   /api/v1/tasks/:id/defer
+POST   /api/v1/tasks/bulk            parse / preview / commit
+GET    /api/v1/habits
+POST   /api/v1/habits
+PATCH  /api/v1/habits/:id
+POST   /api/v1/habits/:id/skip       {scope: today | until, until?}
+POST   /api/v1/habits/:id/reactivate
+GET    /api/v1/prayers?date=
+POST   /api/v1/prayers/:id/prayed
+GET    /api/v1/plan/diff             dry run
+POST   /api/v1/plan/apply            {accept: [changes]}
+GET    /api/v1/log                   engine log, filterable
+GET    /api/v1/insights?range=
+POST   /api/v1/sync/calendar
+POST   /api/v1/backup/notion
+POST   /api/v1/restore/notion        {snapshot, dry_run}
 ```
 
 ---
