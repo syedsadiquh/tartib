@@ -1016,7 +1016,11 @@ chosen when it yields the fit), never below min, and no shrink without a deadlin
 
 ### EN-11 — Planner orchestration & precedence
 **Depends on:** EN-10 **Size:** M
-**Files:** `engine/planner.py`, `engine/flags.py`, `engine/why.py`
+**Files:** `engine/planner.py`, `engine/flags.py`, `engine/why.py`, `engine/__init__.py`
+**API:** `plan(inp)` runs frozen placements first, then configured precedence phases, assembles
+deterministically sorted output and explanations, checks invariants, and returns `PlanOutput`.
+Office hours stay a rank-sensitive constraint; pinned conflicts are reported against higher
+non-meeting occupancy. Flags are unique by rule and subject.
 **Tests:** pinned overlapping a prayer → `PINNED_CONFLICT` and both present; A9 (pinned Tue
 21:00 never appears in output blocks, its minutes reduce the task's need — no duplicate chunk);
 default order end-to-end day; **reordered** precedence (habits above prayers) → a

@@ -12,6 +12,7 @@ EN-13 — and are re-exported here then, so callers only ever import
 from __future__ import annotations
 
 from scheduler.engine.invariants import EngineInvariantError
+from scheduler.engine.planner import plan
 from scheduler.engine.rules import (
     RULES,
     Category,
@@ -75,6 +76,7 @@ __all__ = [
     "category_of",
     "format_title",
     "is_logged",
+    "plan",
     "rule",
     "title_template",
 ]
