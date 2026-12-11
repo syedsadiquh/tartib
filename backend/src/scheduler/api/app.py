@@ -2,6 +2,9 @@
 
 Startup seeds the defaults that are missing (DB-02); routers arrive with BE-01, which
 also puts the Alembic head check in front of the seeding.
+
+Every route is mounted under ``API_PREFIX`` (D-46). ``/api/docs`` and ``/api/openapi.json``
+stay outside it because tooling pins them.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from scheduler import __version__
+from scheduler.constants import API_PREFIX
 from scheduler.seed.seeder import seed_on_startup
 
 logger = logging.getLogger(__name__)
@@ -34,7 +38,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    @app.get("/api/health", tags=["meta"])
+    @app.get(f"{API_PREFIX}/health", tags=["meta"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
 

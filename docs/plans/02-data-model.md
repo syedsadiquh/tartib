@@ -812,7 +812,7 @@ class LlmSettings(BaseModel):              # "llm" — CAP-7
 
 class GoogleSettings(BaseModel):           # "google" — SET-1
     client_id: str | None = None           # secret goes in `secret` table
-    redirect_uri: str | None = None        # None = APP_BASE_URL + /api/google/callback
+    redirect_uri: str | None = None        # None = APP_BASE_URL + /api/v1/google/callback
     sync_interval_min: int = 5             # D-29: fallback polling; push webhooks are primary
 
 class MonitoringSettings(BaseModel):       # "monitoring" — NFR-3/4

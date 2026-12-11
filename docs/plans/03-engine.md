@@ -31,8 +31,8 @@ Allowed imports in `engine/` (enforced by F-02's architecture test): `__future__
 | Module | Contents |
 |---|---|
 | `rules.py` | `RuleCode` enum, `Category` enum, rule → category map, human templates |
-| `types.py` | all input/output dataclasses (§4) |
-| `timeutil.py` | `Interval`, `IntervalSet`, rounding, local-day helpers (§5) |
+| `types.py` | all input/output dataclasses (§4), `Interval` (§5.1; D-45) |
+| `timeutil.py` | `IntervalSet`, rounding, local-day helpers (§5.2, §5.4) |
 | `frames.py` | day frames, office intervals, window days (§6.1) |
 | `occupancy.py` | `Occupancy` — the board everything is placed on (§5.3) |
 | `prayers.py` | prayer placement, shifting, qada stacking (§6.3) |
@@ -324,7 +324,26 @@ class PlanOutput:
     tasks: tuple[TaskResult, ...]
     habits: tuple[HabitResult, ...]
     prayers: tuple[PrayerResult, ...]
+
+@dataclass(frozen=True)
+class Change:
+    id: str
+    kind: str                            # create|move|resize|delete
+    group_key: str
+    ref_type: str; ref_id: UUID
+    placement_id: UUID | None
+    block_kind: str; title: str
+    from_interval: Interval | None; to_interval: Interval | None
+    cross_day: bool; delta_min: int
+    rule: RuleCode; reason: str
+    why: tuple[str, ...]
+    classification: str                  # safe|ask
+    requires: tuple[str, ...]
+    meta: Mapping[str, Any]
 ```
+
+`Change` is the pure engine value returned by `diff()`; the service serializes its intervals into
+the `from` and `to` objects shown in §8.3 (D-52, PROPOSED).
 
 ---
 
@@ -939,23 +958,34 @@ the planner can call it from day one.
 ### EN-03 — Frames & office gate
 **Depends on:** EN-02 **Size:** S
 **Files:** `engine/frames.py`
+**API (D-47):** `build_frames(inp: PlanInput) -> DayFrames`; `DayFrames` carries ordered
+`(date, Interval)` frame pairs, ordered `(date, Interval | None)` office pairs, local window days,
+and rounded window bounds. `task_allowed(inp, frames, day, effort_key) -> IntervalSet` clips the
+day frame to `now_ceil` and subtracts office time only when `office_hours` precedes `tasks` and the
+effort is not allowed during office hours. An unknown effort key is treated as office-disallowed.
 **Tests:** day override extends `latest_block_end`; Saturday has no office; window has exactly `planning_window_days` days; `task_allowed` for High excludes 10:00–18:30 on Mon, not on Sat.
 
 ### EN-04 — Meetings, pinned, frozen
 **Depends on:** EN-03 **Size:** S
-**Files:** `engine/fixed.py`
+**Files:** `engine/fixed.py`, `engine/state.py` (minimum shared work state required by §6.11)
+**API (D-48, PROPOSED):** `State(inp)` owns computed frames, occupancy, flags and log for one
+run. `place_meetings(st)`, `place_pinned(st)` and `place_frozen(st)` populate occupancy;
+`place_fixed(st, blocks, rank_key, conflict_code)` handles deterministically ordered meetings or
+pinned blocks. Meeting string IDs map to stable UUID5 values for `Occupied.ref` and `Flag` fields.
 **Tests:** unit-level only (call `place_fixed` directly on a State): conflicts are detected
 against pre-placed occupancy; `PINNED_LEFT_ALONE` logged once per block. The end-to-end pinned
 tests (pinned vs prayer conflict, A9) live in EN-11 / EN-15.
 
 ### EN-05 — Prayers & qada
 **Depends on:** EN-04 **Size:** M
-**Files:** `engine/prayers.py`
+**Files:** `engine/prayers.py`, `engine/state.py`, `engine/occupancy.py`
+**API:** `place_prayers(st)` processes prayers into `State.planned_blocks`, `prayer_results`, occupancy, flags and log. Existing pending qada inputs are queued after Isha and never placed before `now_ceil`.
 **Tests:** every bullet in §6.3 "Acceptance checks" + A1 + A2 (window fully booked → qada after Isha, dashed via block_kind `qada`) + drift flag + Jummah day (no Dhuhr in input).
 
 ### EN-06 — Habits
 **Depends on:** EN-05 **Size:** M
-**Files:** `engine/habits.py`
+**Files:** `engine/habits.py`, `engine/state.py`
+**API:** `place_habits(st)` places active occurrences into `State.planned_blocks`, occupancy, `habit_results`, flags and log. D-49 (PROPOSED): `not_after <= not_before` is an empty same-day window and flags `HABIT_NO_ROOM`.
 **Tests:** ideal placement; ideal slot taken by meeting → nearest slot (`HABIT_MOVED`); literal
 pressure → `HABIT_FIT_COMPRESSED` with exact length; hard habit can't fit → `HABIT_NO_ROOM`;
 skipped occurrence → no block; weekly habit only on its weekday; `active_from` respected;
@@ -964,17 +994,20 @@ window passed today → no block today.
 ### EN-07 — Chunking
 **Depends on:** EN-02 **Size:** S
 **Files:** `engine/chunking.py`
+**API:** `next_chunk(needed, usable, *, minimum, maximum, granularity, behaviour, units)` selects one grid-aligned chunk; `merge_units(units, minimum)` coalesces subtask weights in order.
 **Tests:** the table in §6.7 + `merge_units` cases ([15,15,15] m=30 → [30,15]→[45]; [45] → [45]; [10] → [10]).
 
 ### EN-08 — Ordering & dependencies
 **Depends on:** EN-01 **Size:** S
-**Files:** `engine/ordering.py`
+**Files:** `engine/ordering.py`, `engine/state.py`
+**API:** `order_tasks(st)` records ineligible outcomes/flags/log, then returns eligible tasks in stable topological order.
 **Tests:** gate table §6.6; previously_flagged first; null deadline last; topo order with a chain
 A→B→C where C has the earliest deadline (C still after B after A); cycle → blocked.
 
 ### EN-09 — Task slot search (no shrink)
 **Depends on:** EN-06, EN-07, EN-08 **Size:** L
-**Files:** `engine/tasks.py`
+**Files:** `engine/tasks.py`, `engine/state.py`, `engine/occupancy.py`, `engine/fixed.py`
+**API:** `place_tasks(st)` applies dependency completion times and previous-slot hints, then searches grid-aligned free intervals with effort buffers and post-deadline overflow. D-50 (PROPOSED): occupancy retains an optional source placement ID for pinned-block diagnostics.
 **Tests:**
 - High task on a weekday never lands in 10:00–18:30.
 - Buffer: High chunk 18:30–20:00 then next chunk not before 20:15.
@@ -991,13 +1024,22 @@ A→B→C where C has the earliest deadline (C still after B after A); cycle →
 
 ### EN-10 — Minimal shrink
 **Depends on:** EN-09 **Size:** M
-**Files:** `engine/shrink.py`
+**Files:** `engine/shrink.py`, `engine/tasks.py`
+**API:** Task search first uses ordinary free time. If work remains and the task has a deadline,
+`shrink_for()` evaluates eligible placed compressible habits in the task window, chooses the
+largest resulting chunk with the smallest shrink (tail breaks an exact tie), then updates the
+habit block/result and task occupancy/log. Hard habits are reported when removing them would open
+a task slot. Flags retain pre-shrink availability and report shrink-gained minutes.
 **Tests:** A3, A4, hard habit, head-vs-tail choice (free time before the habit → head shrink
-chosen when it needs less), never below min (property), shrink only when deadline exists.
+chosen when it yields the fit), never below min, and no shrink without a deadline.
 
 ### EN-11 — Planner orchestration & precedence
 **Depends on:** EN-10 **Size:** M
-**Files:** `engine/planner.py`, `engine/flags.py`, `engine/why.py`
+**Files:** `engine/planner.py`, `engine/flags.py`, `engine/why.py`, `engine/__init__.py`
+**API:** `plan(inp)` runs frozen placements first, then configured precedence phases, assembles
+deterministically sorted output and explanations, checks invariants, and returns `PlanOutput`.
+Office hours stay a rank-sensitive constraint; pinned conflicts are reported against higher
+non-meeting occupancy. Flags are unique by rule and subject.
 **Tests:** pinned overlapping a prayer → `PINNED_CONFLICT` and both present; A9 (pinned Tue
 21:00 never appears in output blocks, its minutes reduce the task's need — no duplicate chunk);
 default order end-to-end day; **reordered** precedence (habits above prayers) → a
@@ -1007,11 +1049,21 @@ may enter office hours; settings with non-default buffers/min chunk are honoured
 ### EN-12 — Invariant checker
 **Depends on:** EN-11 **Size:** S
 **Files:** `engine/invariants.py`
+**API:** `check(out, inp)` validates output overlaps and rank exceptions, protected task blocks,
+chunk limits, effort gates, deadlines/overflow, habit bounds, qada timing, grid alignment, task
+result completeness, and `now_ceil`. It raises `EngineInvariantError` with stable `INV_*` codes
+per D-51 (PROPOSED).
+**Codes:** Stable `INV_*` codes name the violated guarantee (D-51, PROPOSED); separate codes
+identify output overlap, protected overlaps, pinned precedence, chunk size, office gate, deadline,
+habit length, qada ordering, grid alignment, task-result completeness, and past starts.
 **Tests:** hand-craft a broken output for each invariant → raises with the right code.
 
 ### EN-13 — Diff, classification, requires
 **Depends on:** EN-11 **Size:** M
-**Files:** `engine/diff.py`, `engine/classify.py`
+**Files:** `engine/diff.py`, `engine/classify.py`, `engine/types.py`, `engine/__init__.py`
+**API:** `diff(current, out, inp)` pairs current and planned blocks by sorted group key, removes
+exact matches, computes deterministic IDs and transitive `requires`, and classifies each change
+after closure. `Change` is a frozen value with optional source/target intervals (D-52, PROPOSED).
 **Tests:** exact match → no change; same-day move safe; cross-day move ask; habit resize safe;
 create inside a released interval for a flagged task (A5 after a skip) → safe; create into free time ≥ 60 min ahead → safe; create starting in 30 min → ask; create that needs a
 habit shrink → ask; create for a flagged task → ask; `auto_apply_creates="never"` → ask; delete after task done → safe
@@ -1020,15 +1072,20 @@ habit shrink → ask; create for a flagged task → ask; `auto_apply_creates="ne
 ### EN-14 — What-if
 **Depends on:** EN-13 **Size:** S
 **Files:** `engine/whatif.py`
+**API:** `what_if(base_inp, base_out, mutate)` runs one counterfactual plan and returns placed-minute
+deltas, each task's earliest new chunk, cleared/added flags, freed intervals, and a concise summary.
 **Tests:** A5 — from A4's state, skipping the habit occurrence makes the 30m remainder
 placeable and the flag disappear; result reports the new chunk start.
 
 ### EN-15 — Acceptance & property suite
 **Depends on:** EN-14 **Size:** M
-**Files:** `tests/engine/test_acceptance.py`, `tests/engine/test_properties.py`, `tests/engine/test_perf.py`
+**Files:** `engine/timeutil.py`, `engine/tasks.py`, `tests/engine/test_acceptance.py`,
+`tests/engine/test_properties.py`, `tests/engine/test_perf.py`
 **Steps:** one test per scenario A1–A5, A9 (A6–A8, A10 are service-level, see 11-testing.md).
 Hypothesis strategies generate random days (0–6 meetings, 0–5 habits, 0–12 tasks with random
 estimates/deadlines/efforts). Properties: invariants never raise; `plan` is deterministic (two
 calls equal); idempotence; habit lengths within bounds; total placed + short == need for each
-placed/partial task.
+placed/partial task, using the partial flag's before-deadline totals when D-24 overflow chunks
+are scheduled. `IntervalSet` normalizes each input batch in one sort, and task placement reuses
+the free interval it just searched instead of rebuilding occupancy for a second validation pass.
 **Done when:** coverage of `engine/` ≥ 95 %, perf test < 500 ms.

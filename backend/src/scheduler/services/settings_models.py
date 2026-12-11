@@ -282,7 +282,7 @@ class GoogleSettings(SettingsSection):
     """Section ``google`` — SET-1. The client secret lives in the ``secret`` table."""
 
     client_id: str | None = None
-    #: None = APP_BASE_URL + /api/google/callback (resolved by the caller, not here).
+    #: None = APP_BASE_URL + /api/v1/google/callback (resolved by the caller, not here).
     redirect_uri: str | None = D.GOOGLE_REDIRECT_URI
     sync_interval_min: int = Field(default=D.GOOGLE_SYNC_INTERVAL_MIN, ge=1)  # D-29
 

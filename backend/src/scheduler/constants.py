@@ -28,3 +28,7 @@ JOB_POLL_INTERVAL_SEC = 1
 
 #: Outbound calendar write attempts before the change is rolled back (IN-06).
 CALENDAR_WRITE_ATTEMPTS = 2
+
+#: Every route is mounted under this prefix (D-46). Routers compose it; nothing else
+#: spells a version. ``/api/docs`` and ``/api/openapi.json`` stay outside it on purpose.
+API_PREFIX = "/api/v1"

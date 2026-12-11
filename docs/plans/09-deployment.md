@@ -120,7 +120,7 @@ Web security headers (CSP etc.) are set in `web/next.config.ts`.
    `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`.
 6. `docker compose exec api scheduler-cli login-link` → open the link → onboarding.
 7. Google Cloud Console: OAuth client (Web), authorised redirect
-   `https://tartib.vercel.app/api/google/callback` (the **Vercel** host — the request reaches the
+   `https://tartib.vercel.app/api/v1/google/callback` (the **Vercel** host — the request reaches the
    API through the rewrite); publish the consent screen to **Production** (Testing
    mode refresh tokens expire after 7 days — the cause of the old `invalid_grant` failures).
    Paste client id/secret in Settings → Google → Connect.
@@ -128,7 +128,7 @@ Web security headers (CSP etc.) are set in `web/next.config.ts`.
    paste ping URL in Settings → Backup/Monitoring.
 
 ### DP-06 — Deploy script
-`deploy/scripts/deploy.sh` (run from laptop): `ssh deploy@host 'cd /opt/tartib && git pull --ff-only && docker compose --env-file .env -f deploy/docker-compose.yml up -d --build && docker image prune -f'`, then curl `/api/health/ready` until 200 (60 s) else print logs. Migrations run in the api container start command.
+`deploy/scripts/deploy.sh` (run from laptop): `ssh deploy@host 'cd /opt/tartib && git pull --ff-only && docker compose --env-file .env -f deploy/docker-compose.yml up -d --build && docker image prune -f'`, then curl `/api/v1/health/ready` until 200 (60 s) else print logs. Migrations run in the api container start command.
 Optional later: GitHub Actions builds images to GHCR and the server only pulls (saves CPU on the box).
 
 **Release-based deploys (from v0.8.0):** `deploy.sh <tag>` checks out an exact `vX.Y.Z` tag
@@ -161,7 +161,7 @@ restore from Notion (Settings → Backup → Dry run → Apply) · restore from 
    passkey RP id, OAuth redirect, links in emails/pushes all use it).
 4. Preview deployments: they hit the same production API, so **disable** "Preview deployments"
    for safety, or point previews at a separate staging API.
-5. Check after deploy: `https://tartib.vercel.app/api/health/ready` → 200 through the rewrite; log in;
+5. Check after deploy: `https://tartib.vercel.app/api/v1/health/ready` → 200 through the rewrite; log in;
    the PWA install prompt appears on the phone; a push notification arrives.
 6. Note for the runbook: the web app can be re-deployed (git push) without touching the VPS, and
    vice versa. API changes that break the DTOs must ship API-first and be backward compatible

@@ -17,11 +17,11 @@ Env: `DISCORD_BOT_TOKEN`, `DISCORD_ALLOWED_USER_ID` (only this user may command)
 ### BOT-02 — Commands
 | Message | Action |
 |---|---|
-| `add 2h DBMS before fri` / `add <anything>` | `POST /api/capture/parse` → `POST /api/tasks` with the draft; reply with the parsed chips and gates ("saved to inbox — needs a calendar") |
-| `next` / `what's next` | `GET /api/today` → current block + next 3 + next prayer |
+| `add 2h DBMS before fri` / `add <anything>` | `POST /api/v1/capture/parse` → `POST /api/v1/tasks` with the draft; reply with the parsed chips and gates ("saved to inbox — needs a calendar") |
+| `next` / `what's next` | `GET /api/v1/today` → current block + next 3 + next prayer |
 | `today` | compact agenda |
-| `done <task prefix>` | find task by title prefix (`GET /api/tasks?q=`) → `POST /api/tasks/{id}/state {done}` |
-| `plan` | `GET /api/plan/current` summary + link to `/today?review=1` |
+| `done <task prefix>` | find task by title prefix (`GET /api/v1/tasks?q=`) → `POST /api/v1/tasks/{id}/state {done}` |
+| `plan` | `GET /api/v1/plan/current` summary + link to `/today?review=1` |
 | `skip <habit>` | reply with deep link (see above) |
 | `help` | list |
 Ignore all messages from other users/channels (DM only). Reply errors in one line.

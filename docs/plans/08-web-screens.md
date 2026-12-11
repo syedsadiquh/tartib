@@ -13,14 +13,14 @@ Shared building blocks used by many screens (build them in WEB-10 and reuse):
 - `Timeline` — vertical day timeline with hour labels, absolute-positioned blocks (1 px = 1 min ×
   scale), "now" line, prayer pills, dashed qada.
 - `BlockDrawer` — opens for any block: title, chips, *Why it landed here* (from `placement.meta.why`),
-  history (`/api/activity`), actions per kind (Pin time / Split… / Skip / Done / Unpin).
+  history (`/api/v1/activity`), actions per kind (Pin time / Split… / Skip / Done / Unpin).
 
 ---
 
 ### WEB-10 — Today
 **Depends on:** WEB-03, BE-17, BE-15, BE-11 **Size:** L
 **Spec:** UX-1, OVL-3 badge, PRY next prayer, mockups web/01 (left), web/03 (middle), mobile/01 (Today)
-**Data:** `GET /api/today?proposals=true` (`qk.today()`), refetch every 60 s and on focus; `now` line ticks locally each minute. Proposal ghosts are drawn on the timeline (WEB-20).
+**Data:** `GET /api/v1/today?proposals=true` (`qk.today()`), refetch every 60 s and on focus; `now` line ticks locally each minute. Proposal ghosts are drawn on the timeline (WEB-20).
 **Desktop layout:**
 - Header: "Today" · `Sat 23 Nov · 3h 25m left · 1 habit needs you` · view switch `Day | Week | List` · ⇄ Re-plan (n).
 - Stat strip (4 tiles): Planned · Done · Left · Slack (mono numbers, Done in `--ok`).
@@ -38,10 +38,10 @@ Shared building blocks used by many screens (build them in WEB-10 and reuse):
 - Compact agenda list of remaining blocks (time column + card), prayers as gold outline pills, qada dashed.
 - FAB `+` → capture.
 **Interactions:**
-- Tick habit → optimistic, `POST /api/habits/{id}/log {done:true}`, undo toast.
+- Tick habit → optimistic, `POST /api/v1/habits/{id}/log {done:true}`, undo toast.
 - Skip habit (tap pill) → `POST …/skip {scope:"today"}`; toast shows consequence from response
   ("Skipped Gym today · 18:30 opened for W2D2" + Undo). Long-press → skip-until sheet (WEB-18).
-- `+15m` → `POST /api/placements/{id}/progress {minutes:15}`.
+- `+15m` → `POST /api/v1/placements/{id}/progress {minutes:15}`.
 - Click any block → `BlockDrawer`. Drag is **not** available on Today (only Week) to avoid accidental pins.
 **States:** empty day → EmptyState with "Add a task" and "Import from calendar" (onboarding link);
 offline → cached view + banner; flags → red dot on header.
@@ -50,7 +50,7 @@ offline → cached view + banner; flags → red dot on header.
 ### WEB-11 — Week (desktop grid)
 **Depends on:** WEB-10, BE-15 **Size:** L
 **Spec:** ENG-3 pin-on-move, A9, mockup web/05, interaction budget #7 ("dragging pins it — no extra save")
-**Data:** `GET /api/week?from=&proposals=true` (`qk.week(from)`); prev/next week arrows; "This week". Proposal ghosts overlay the grid (WEB-20).
+**Data:** `GET /api/v1/week?from=&proposals=true` (`qk.week(from)`); prev/next week arrows; "This week". Proposal ghosts overlay the grid (WEB-20).
 **Layout:** 7 columns (Mon→Sun or settings week start), hour gutter, header row per day:
 `Sat 22 · 2h 45m done`, deadline count, overload badge "FLAGGED: 1h 30m short". Office hours
 shaded band per weekday; day frame outside earliest/latest greyed. Blocks positioned by time.
@@ -58,14 +58,14 @@ shaded band per weekday; day frame outside earliest/latest greyed. Blocks positi
 - Draggable: task chunks and habits (engine or pinned). **Not** draggable: meetings, prayers, qada.
 - Snap to slot granularity (from settings). While dragging, show ghost + time label; invalid drop
   zones (over a meeting/prayer/qada) are tinted red and drop is refused.
-- On drop → `POST /api/placements/{id}/move {start,end}` → block becomes pinned (pin badge), undo
+- On drop → `POST /api/v1/placements/{id}/move {start,end}` → block becomes pinned (pin badge), undo
   toast "Pinned W2D2 to Tue 21:00 · Undo". The engine re-plan that follows appears as the ⇄ badge
   count — the user reviews any knock-on moves in the sheet (nothing else moves silently).
 - Resize handle (bottom edge) on task chunks → same endpoint with new end (pins).
 - **Over a meeting is allowed** (D-15): dropping onto a meeting shows a hatched "over meeting"
   overlay and succeeds; dropping onto a prayer or qada is refused.
 - **Unscheduled tray** (collapsible, left of the grid): inbox/flagged tasks with remaining
-  minutes. Dragging one onto the grid → `POST /api/placements {task_id, start, end}` (default
+  minutes. Dragging one onto the grid → `POST /api/v1/placements {task_id, start, end}` (default
   length = min(remaining, max chunk); resizable after). It is created pinned.
 - **Past slots are allowed** (D-15): dropping a task or habit onto a time that has already ended
   means "I worked on this then". The confirmation toast says "Logged 45m on W2D2 (during Standup)"
@@ -85,7 +85,7 @@ Sticky "OVERLOAD" footer card when any day is flagged → `/decisions`.
 ### WEB-13 — Tasks list
 **Depends on:** WEB-03, BE-07, BE-09 **Size:** L
 **Spec:** TSK-*, AGT-7, AGT-8, mockups web/01 (middle), web/09 (right), mobile/01 Tasks
-**Data:** `GET /api/tasks?…` (`qk.tasks(filters)`); counts from response.
+**Data:** `GET /api/v1/tasks?…` (`qk.tasks(filters)`); counts from response.
 **Desktop:** header "Tasks · 6 in inbox · 4 scheduled · 2 overdue · 14 in backlog", buttons
 `+ New task` and `⇪ Bulk import`. Tabs: `All · Inbox · Scheduled · Overdue · Flagged · Backlog ·
 Done · By agent · Auto-approved · Created by me` (AGT-8). Search box (`/` focuses).
@@ -107,10 +107,10 @@ swipe left calls state backlog with undo.
 Opened by FAB / ⌘N / `c` / palette. Desktop: centered sheet 560 px; mobile: bottom sheet.
 **Single input line on top** (placeholder "2h DBMS revision before friday, high"). As the user
 types, the **local** parser (a TS port of the deterministic rules, `features/capture/parse.ts`,
-reading vocab + inference settings from `/api/settings`) fills **chips** live: Est · Priority ·
+reading vocab + inference settings from `/api/v1/settings`) fills **chips** live: Est · Priority ·
 Deadline · Subject · Calendar · Effort. **No network call while typing** (CAP-5, CAP-7).
 An explicit "✦ Parse with AI" button (only shown when `llm.enabled`) calls
-`POST /api/capture/parse {use_llm:true}`; its result fills the **same chips/fields** (CAP-8),
+`POST /api/v1/capture/parse {use_llm:true}`; its result fills the **same chips/fields** (CAP-8),
 fields it changed get a subtle "AI" underline.
 **Manual form parsing, no AI (D-19):** the Estimate field accepts `1h30`, `1h 30m`, `90m`,
 `1.5h`; the Deadline field accepts `fri`, `tomorrow`, `tomorrow 5pm`, `next week`, `25 nov`
@@ -141,14 +141,14 @@ Sections:
 3. **Properties** (editable, save on change): Effort, Estimate, Logged, Deadline, Split, Min chunk, Depends on (✓ when done), Buffer after (read-only, from effort), Calendar, Subject.
 4. **Why it landed here** — bullets from the next block's `meta.why`.
 5. **What blocked here** — when flagged: the flag detail ("Thu 18:30 held by Gym. Gym would compress to its 60m minimum and still not free enough…").
-6. **History** — `/api/activity` list ("Today 09:41 — engine → Sat 18:00", "Yesterday — you moved it to Sat 20:00 (pinned)").
+6. **History** — `/api/v1/activity` list ("Today 09:41 — engine → Sat 18:00", "Yesterday — you moved it to Sat 20:00 (pinned)").
 Footer actions: **Pin time** (opens time picker → move endpoint) · **Split…** (edit subtasks) · **Skip** (state skipped, undo) · Done.
 
 ### WEB-16 — Bulk import & review table
 **Depends on:** WEB-13, BE-22 **Size:** L
 **Spec:** CAP-3, UX-10, AGT-11, mockup web/08, wireframe 06
 Step 1 (sheet): textarea "Paste a syllabus, list or chat dump" + live preview of the first lines;
-"Parse" → `POST /api/tasks/bulk {mode:"parse"}` → navigate `/tasks/import/:batchId`.
+"Parse" → `POST /api/v1/tasks/bulk {mode:"parse"}` → navigate `/tasks/import/:batchId`.
 Step 2 (page): header "Review import · 18 tasks parsed · check Est, Priority and Calendar before
 committing", source tag (e.g. "from agent: assistant-bot · pasted syllabus"), stat strip `PARSED · COMPLETE ·
 MISSING EST · NO CALENDAR · WILL SCHEDULE · WILL FLAG`.
@@ -190,7 +190,7 @@ stay in Insights. Nothing is marked missed." (UX-3, HAB-11).
 **Spec:** HAB-6, HAB-8, HAB-8a, HAB-10, HAB-12, A6, A7, mockups mobile/02–04
 - **Skip (tap):** immediate; toast with consequence + Undo.
 - **Skip until… (long-press / ⌥ in palette):** sheet with quick picks (Tomorrow · End of week ·
-  Next week · Pick date) → on pick, call `GET /api/habits/{id}/skip-preview?until=` and show the
+  Next week · Pick date) → on pick, call `GET /api/v1/habits/{id}/skip-preview?until=` and show the
   **consequence block before confirming**: "3 occurrences fall in this span — this will end your
   14-day streak on Thu 26." (red when `will_end_streak`). Button label changes to "Skip and end
   streak" in that case. Plus freed-time line from what-if.
@@ -228,7 +228,7 @@ as hollow dashed **ghost blocks** (style in 07-web-foundation §1). Nothing is a
 (desktop) or Today/Week agenda (mobile), scrolled to the first change.
 
 **Always-on overlay (WEB-10/11/12 render it):**
-- Data: `proposals` from `GET /api/today?proposals=true` / `GET /api/week?…&proposals=true`.
+- Data: `proposals` from `GET /api/v1/today?proposals=true` / `GET /api/v1/week?…&proposals=true`.
 - Ghost at `to`; faded original at `from` + connector for moves/resizes; struck-through original for deletes.
 - Header chip `Proposals ●` toggles the overlay (default on, remembered in localStorage).
 - Auto-applied blocks (D-14) are normal blocks with the **AUTO** marker; Today's notices show
@@ -246,16 +246,16 @@ as hollow dashed **ghost blocks** (style in 07-web-foundation §1). Nothing is a
 toggle, `n` not now, `l` later date, arrow keys move between ghosts):
 - **Accept** (checkbox state; default checked — accept-all stays the default, interaction budget #5).
   Unchecking a change that others `require` unchecks them too ("also unchecks 1 dependent change").
-- **Not now** → `POST /api/plan/reject {plan_run_id, change_ids:[id]}` (suppressed 24 h); ghost fades out with undo toast.
+- **Not now** → `POST /api/v1/plan/reject {plan_run_id, change_ids:[id]}` (suppressed 24 h); ghost fades out with undo toast.
 - **Later date** (task changes only) → picker *Tomorrow · Next week · Pick date* →
-  `POST /api/tasks/{id}/defer {until, replan_now:true}` → overlay refreshes from the returned run;
+  `POST /api/v1/tasks/{id}/defer {until, replan_now:true}` → overlay refreshes from the returned run;
   toast "W1D5 moved to Mon — new slot proposed" + Undo.
 - **Drag the ghost** to another slot (snaps to grid; refused over meetings/prayers/qada) → stored as
   an override for that change and auto-accepted; ghost shows a pin badge ("will be pinned").
 - **Open** → BlockDrawer with full *why* bullets.
 
 **Apply:** `Apply n changes` → **ConfirmDialog** (hard confirm #1, UX-3) with a one-line summary
-per calendar ("Tasks & Todos: 1 new, 1 moved · Prayers: 1 shifted") → `POST /api/plan/apply
+per calendar ("Tasks & Todos: 1 new, 1 moved · Prayers: 1 shifted") → `POST /api/v1/plan/apply
 {accept, overrides, confirm:true}`; ghosts turn solid in place (optimistic, reverted on error);
 success toast "Applied · Google Calendar updated"; failure panel "Google write failed — nothing
 was changed (rolled back). Retry" (RPL-5); 409 `PLAN_STALE` → refetch, "The plan changed while you
@@ -275,7 +275,7 @@ toggle persists; qada and ghost are visually distinct (snapshot).
 **Depends on:** WEB-20, BE-16 **Size:** L
 **Spec:** OVL-1..3, D-21, mockup web/03 (right), wireframe 08
 Route `/decisions`; badge count in rail and Today header.
-Sections (from `GET /api/decisions`):
+Sections (from `GET /api/v1/decisions`):
 1. **Overload** cards: title (`cybersec — W2D4: IDOR practice` + FLAGGED), numbers line
    ("needs 3h 30m · 1h 00m available · shrink gave 2h · **30m short**"), chips (High · due Thu ·
    Gym Thu → min 60m · short 30m). **Levers** (loaded lazily from `/levers`): each lever row shows
@@ -320,7 +320,7 @@ Layout: left section nav grouped **Connections** (Google account, Precedence) ·
 (Calendars, Working hours, Block rules, Prayers, Habit defaults, Task defaults, Vocabularies) ·
 **System** (Notifications, Monitoring, Backup & restore, Agent access, Account & security, Audit log).
 Header shows "✓ All changes saved live" / "Saving…" / "Couldn't save — retry".
-Every field saves on change via `PATCH /api/settings/{section}` (single field) with version.
+Every field saves on change via `PATCH /api/v1/settings/{section}` (single field) with version.
 Each section has **Reset to defaults** at the bottom (confirm, SET-15).
 - **a. Google account** (SET-1): connected card (email, "Calendar read/write · N
   calendars found"), status CONNECTED/EXPIRED, Re-authorize, Disconnect (confirm), granted
@@ -341,7 +341,7 @@ Each section has **Reset to defaults** at the bottom (confirm, SET-15).
   effort level, slot granularity, earliest/latest defaults), Behaviour (auto-apply safe moves,
   auto-apply creates, ask before cross-day moves, prayer edge guard, max qada per day, streak
   break after, shrink = minimal (read-only), placement order). Info banner "These are the only
-  numbers the engine has…". **Danger zone:** "Recompute the whole calendar" (confirm; `POST /api/plan/run {drop_hints:true}`,
+  numbers the engine has…". **Danger zone:** "Recompute the whole calendar" (confirm; `POST /api/v1/plan/run {drop_hints:true}`,
   then opens the review sheet — still nothing is written until Apply).
 - **f. Prayers** (SET-6): per-prayer rows (enabled, fixed/computed, time, duration, window
   offsets shown as absolute times, edge, notify lead) + Jummah overrides Friday, method, madhab,
@@ -359,7 +359,7 @@ Each section has **Reset to defaults** at the bottom (confirm, SET-15).
   updates / unchanged / only in DB) → **Apply restore** (confirm). Settings export/import JSON
   (SET-16) with dry-run diff.
 - **Monitoring** (NFR-3/4): Healthchecks ping URL and Discord alert webhook (secrets, write-only,
-  via `PUT /api/settings/secrets/{name}`), grace minutes, loud-after-N-misses, last heartbeat and
+  via `PUT /api/v1/settings/secrets/{name}`), grace minutes, loud-after-N-misses, last heartbeat and
   last hourly run status, "Send test alert".
 - **Account & security** (SET-13): passkeys list (add/remove), sessions list (revoke), theme,
   display name.
@@ -384,7 +384,7 @@ AUTO when applied without asking."
 **Depends on:** WEB-08, IN-10, WK-04 **Size:** M
 Settings → Notifications "Enable on this device" → `Notification.requestPermission()` →
 `registration.pushManager.subscribe({userVisibleOnly:true, applicationServerKey})` →
-`POST /api/push/subscribe`. iOS: show "Add to Home Screen first" hint when not standalone.
+`POST /api/v1/push/subscribe`. iOS: show "Add to Home Screen first" hint when not standalone.
 SW `push` handler shows notification with tag/actions; `notificationclick`: `done` / `skip`
 actions call the API directly (`fetch` with `credentials: "include"` **and header
 `X-Requested-With: tartib`**, or the CSRF check returns 403) then focus/open the app; default click opens payload

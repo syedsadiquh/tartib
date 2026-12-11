@@ -735,3 +735,166 @@ reject instead of guessing): `precedence.order` must be a permutation with `back
   seeder, the startup path and the read side all key off that dict.
 - A user who wants fewer prayers sets `enabled=false`; the engine can rely on six anchors.
 
+## D-45 — EN-01 types: where `Interval` lives, and which codes are silent · PROPOSED (EN-01)
+
+**Problem.** `02-engine-spec.md` fixes the rule table (§3) and the data types (§4–§5) but leaves four
+things to the implementation: which module owns `Interval` (§5.1 puts it with the *primitives*,
+which are EN-02, yet §4's `PlanInput.released` needs the type now), whether a zero-length interval
+is legal, where the invariant error class lives, and how "this rule is not logged" is represented.
+It also implies `engine/__init__` exports `plan` and `diff`, which do not exist until EN-11/EN-13.
+
+**Decision.**
+1. **`Interval` ships in `types.py` now**, with only the shape and its validation. The set algebra
+   (`merge`, `subtract`, `fit`, …) is EN-02's, in whatever module that package creates; `types.py`
+   re-exports whatever it needs. Doing it the other way round would mean a stub module in M2's
+   first package that only exists to satisfy an import.
+2. **`start == end` is legal, `start > end` raises.** An empty interval is the honest result of a
+   subtraction that removes everything, and code that has to special-case it is where off-by-one
+   placement bugs live. Construction is the only place the order is checked.
+3. **`EngineInvariantError` lives in `invariants.py`**, next to the `check()` that raises it. A
+   separate `errors.py` for one class would be a file every future package has to remember.
+4. **A code the UI does not log carries an empty title template**, and `is_logged` is exactly "the
+   template is non-empty". The five are `MEETING_FIXED`, `HABIT_PLACED`, `TASK_KEPT_SLOT`,
+   `TASK_PLACED_EARLIER_DAY`, `TASK_DEFERRED` — the normal-case placements that need no explaining.
+   The log still stores the code for all 38; only the rendering is empty, so a future UI can show
+   them behind a "verbose" toggle without a migration.
+5. **Naive datetimes raise `ValueError` in `__post_init__`**, not `assert` (stripped under `-O`, and
+   this is exactly the class of bug that must never reach production) and not a `ValidationError`
+   (the engine may not import pydantic — rule 4 of `AGENTS.md`).
+6. **`engine/__init__` exports the types, the rules and the error only.** `plan` and `diff` are
+   added by EN-11 and EN-13 when the modules exist; importing a name that is not there yet is how
+   a package gets written against a stub it will never fix.
+
+**Consequences.**
+- EN-02 adds the interval algebra without touching `types.py`'s validation, and can grow a dedicated
+  `timeutil.py` if it wants one — nothing outside the package imports `Interval` from a module path.
+- EN-12 fills `check()`; the signature it validates against is already pinned by a test.
+- A rename of any `RuleCode` breaks stored `log.code` rows. D-01 makes the enum the contract, so the
+  value is asserted to equal the name (`test_rule_codes_serialise_as_their_names`).
+
+## D-46 — Every route is versioned under `/api/v1` · ACCEPTED (owner, 2026-12-06)
+
+**Problem.** The plans put every route directly under `/api` (`04-backend-api.md` §0), which leaves
+no room for a second contract: a v2 would have to overwrite v1 in place, and by then the paths are
+already stored outside the repo. Two of them are pinned by third parties — the OAuth redirect URL
+in the Google Cloud console, and the push address handed to Google when a watch channel is created
+(`events.watch.address`). Renaming either after go-live silently breaks sync until the console and
+every channel are re-registered. The Next.js rewrite, by contrast, is already a wildcard
+(`/api/:path*`), so the proxy layer costs nothing to version.
+
+**Decision.**
+1. **Every route lives under `/api/v1`.** `API_PREFIX` in `constants.py` is the only place the
+   version is spelled; routers compose it (`APIRouter(prefix=f"{API_PREFIX}/tasks")`) and no route
+   string outside `api/routers/` names a version.
+2. **`/api/docs` and `/api/openapi.json` stay unversioned** — `make gen-api`, the drift check and
+   every OpenAPI tool pin them. Generated `schema.d.ts` carries the versioned paths, so a client
+   built against the wrong version fails the typecheck rather than at runtime.
+3. **The rewrite stays `/api/:path*`**; the web client's base URL is `/api/v1`. Adding v2 later
+   needs no Vercel change.
+4. **A breaking change mounts v2 beside v1**, leaves v1 frozen for one release, then deletes its
+   router tree. Services are untouched: only the router layer differs between versions.
+5. **The two externally pinned paths move to v1 now and stay v1 forever**: `…/api/v1/google/callback`
+   (console) and `…/api/v1/google/webhook` (watch channel). When v2 ships they remain as aliases,
+   because we cannot retire an address we do not control.
+6. **No compatibility alias for the bare `/api/…` paths.** Nothing external depends on them yet; a
+   404 is the honest answer, and `test_routes_are_versioned_and_tools_are_not` pins it so a future
+   "helpful" shim cannot quietly reintroduce ambiguity.
+
+**Consequences.**
+- Every plan document that names a route was updated in the same change (04, 05, 07–12, the
+  deployment and runbook notes, and the endpoint list in `01-requirements.md` §API sketch).
+- Earlier entries in *this* file keep the paths they were written with — the log is append-only
+  history, and D-46 supersedes their URL spelling.
+- `backend/tests/api/test_health.py` now asserts the prefix comes from `API_PREFIX` and that
+  `/api/health` is gone; the web MSW fake answers `/api/v1/health` so the scaffold matches.
+- If a Google console redirect URI was ever registered under the unversioned path, add the v1 URL
+  before the next `POST /api/v1/google/connect`; `redirect_uri_mismatch` is the only failure mode.
+
+## D-47 — Frame helper API · ACCEPTED (owner, 2026-12-11; merged with EN-03 PR #170)
+
+**Problem.** The EN-03 plan specifies the frame calculations and `task_allowed` behavior, but not
+the Python return type or callable signatures for `frames.py`.
+
+**Decision.** `build_frames(inp)` returns a frozen `DayFrames` value containing the
+planning dates, ordered tuples of per-date frame and optional office intervals, and the rounded
+window bounds. The tuple representation keeps the result immutable using only the engine's
+allowed standard-library imports.
+`task_allowed(inp, frames, day, effort_key)` returns an `IntervalSet`, clipped to the frame and
+`window_start`, with the office interval subtracted only when `office_hours` precedes `tasks` and
+the effort is not allowed during office hours. An unrecognized effort key is treated as not
+office-allowed, preserving the office exclusion.
+
+**Consequences.** This keeps the helper pure and lets later placement phases reuse one computed
+set of frames. The EN-03 implementation and tests follow this API.
+
+## D-48 — EN-04 work state and meeting references · PROPOSED (EN-04)
+
+**Problem.** The planner pseudocode constructs `State(inp)`, and the EN-04 tests call `place_fixed`
+on a State, but no module or fields for that shared work state are specified. `Meeting.id` is a
+string, while `Occupied.ref` and `Flag.subject_id` require UUIDs.
+
+**Proposed decision.** Add the smallest shared mutable `State` in `engine/state.py` with input,
+computed frames, occupancy, flags, log, and the set of pinned placement IDs already logged in this
+run. Normalize each meeting ID to a UUID5 using a fixed namespace before storing it in occupancy
+or a flag. Keep the original meeting ID unchanged in `PlanInput`.
+
+**Consequences.** The state is internal to a single pure plan run and does not change persisted or
+HTTP identifiers. Later packages may extend it when their phases need more work lists.
+
+## D-49 — Habit windows do not cross midnight · PROPOSED (EN-06)
+
+**Problem.** The EN-06 pseudocode constructs a same-date interval from `not_before` and `not_after`,
+but does not define what to do when `not_after` is earlier than or equal to `not_before`.
+
+**Proposed decision.** Treat that window as empty for this occurrence, place no habit block, and
+raise `HABIT_NO_ROOM`. Do not silently interpret the end as the following date.
+
+**Consequences.** The engine follows the plan's same-day window model until overnight habits are
+explicitly specified. The occurrence remains visible through a flag for the owner to correct.
+
+## D-50 — Preserve fixed placement IDs in occupancy · PROPOSED (EN-09)
+
+**Problem.** Task search must explain `TASK_BLOCKED_PINNED` using pinned placement IDs, while
+dependency and prayer logic also need the fixed block's `ref_type` and `ref_id`. `Occupied.ref`
+can hold only the latter pair.
+
+**Proposed decision.** Keep the current reference pair and add an optional internal
+`Occupied.placement_id`; fixed pinned/frozen blocks populate it, while meetings and engine-created
+blocks leave it empty. Use it only when reporting pinned placement blockers.
+
+**Consequences.** Diagnostics can identify the user-moved placement without changing the
+`FixedBlock`, `PlanInput`, persisted identifiers, or HTTP contracts.
+
+## D-51 — Invariant error-code names · PROPOSED (EN-12)
+
+**Problem.** Engine §7 lists the guarantees that `check()` must enforce but does not name the
+codes carried by `EngineInvariantError`. The EN-12 issue requires a distinct, testable code for
+each failure without defining the vocabulary.
+
+**Proposed decision.** Use stable `INV_*` codes that name the violated guarantee, including
+`INV_BLOCK_OVERLAP`, `INV_TASK_PROTECTED_OVERLAP`, `INV_PINNED_PRECEDENCE`,
+`INV_TASK_CHUNK_TOO_SHORT`, `INV_OFFICE_GATE`, `INV_TASK_AFTER_DEADLINE`,
+`INV_OVERFLOW_BEFORE_DEADLINE`, `INV_HABIT_LENGTH`, `INV_QADA_BEFORE_ISHA`,
+`INV_BLOCK_OFF_GRID`, `INV_TASK_RESULT_MISSING`, and `INV_BLOCK_IN_PAST`. Separate overlap
+contexts such as frozen blocks and duplicate task results retain their own `INV_*` codes.
+
+**Consequences.** Callers and tests can identify the broken guarantee without parsing error text.
+These codes are internal diagnostics; they do not alter persisted data or API contracts.
+
+## D-52 — Diff value shape and classification inputs · PROPOSED (EN-13)
+
+**Problem.** Engine §8 defines the serialized Change fields and ID digest but does not add a
+`Change` dataclass to §4. It also leaves `delta_min` behavior for create/delete rows implicit.
+The pure engine input has no task-origin field; D-14 instead says non-approved agent tasks never
+reach diff classification.
+
+**Proposed decision.** Define a frozen `Change` in `types.py` with the §8.3 fields and optional
+`Interval` values for `from` and `to`. Compute IDs as `c_` plus the first 12 hex digits of SHA-1
+over `kind|group_key|from|to`, where each interval is the pair of its ISO start/end values and a
+missing interval is empty. For `delta_min`, use target-minus-source start for moves, length delta
+for resizes, positive duration for creates, and negative duration for deletes. Diff classification
+assumes the service has filtered out agent-created tasks that lack auto-approval, as D-14 requires.
+
+**Consequences.** IDs and delta values are deterministic for the same typed input. The dataclass
+is an engine return type, while API serialization can map the intervals to the `from` and `to`
+objects in §8.3.
