@@ -22,6 +22,7 @@ class Occupied:
     rank_key: str
     ref: tuple[str, UUID]
     title: str
+    placement_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.buffer_after_min < 0:
@@ -33,6 +34,11 @@ class Occupancy:
 
     def __init__(self) -> None:
         self._items: list[Occupied] = []
+
+    @property
+    def items(self) -> tuple[Occupied, ...]:
+        """Return an immutable snapshot of source occupancy in deterministic order."""
+        return tuple(self._items)
 
     def add(self, occupied: Occupied) -> None:
         self._items.append(occupied)

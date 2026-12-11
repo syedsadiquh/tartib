@@ -810,12 +810,12 @@ every channel are re-registered. The Next.js rewrite, by contrast, is already a 
 - If a Google console redirect URI was ever registered under the unversioned path, add the v1 URL
   before the next `POST /api/v1/google/connect`; `redirect_uri_mismatch` is the only failure mode.
 
-## D-47 — Frame helper API · PROPOSED (EN-03)
+## D-47 — Frame helper API · ACCEPTED (owner, 2026-12-11; merged with EN-03 PR #170)
 
 **Problem.** The EN-03 plan specifies the frame calculations and `task_allowed` behavior, but not
 the Python return type or callable signatures for `frames.py`.
 
-**Proposed decision.** `build_frames(inp)` returns a frozen `DayFrames` value containing the
+**Decision.** `build_frames(inp)` returns a frozen `DayFrames` value containing the
 planning dates, ordered tuples of per-date frame and optional office intervals, and the rounded
 window bounds. The tuple representation keeps the result immutable using only the engine's
 allowed standard-library imports.
@@ -825,5 +825,76 @@ the effort is not allowed during office hours. An unrecognized effort key is tre
 office-allowed, preserving the office exclusion.
 
 **Consequences.** This keeps the helper pure and lets later placement phases reuse one computed
-set of frames. Confirm or revise the API before EN-03 merges; the implementation and tests currently
-follow this proposal.
+set of frames. The EN-03 implementation and tests follow this API.
+
+## D-48 — EN-04 work state and meeting references · PROPOSED (EN-04)
+
+**Problem.** The planner pseudocode constructs `State(inp)`, and the EN-04 tests call `place_fixed`
+on a State, but no module or fields for that shared work state are specified. `Meeting.id` is a
+string, while `Occupied.ref` and `Flag.subject_id` require UUIDs.
+
+**Proposed decision.** Add the smallest shared mutable `State` in `engine/state.py` with input,
+computed frames, occupancy, flags, log, and the set of pinned placement IDs already logged in this
+run. Normalize each meeting ID to a UUID5 using a fixed namespace before storing it in occupancy
+or a flag. Keep the original meeting ID unchanged in `PlanInput`.
+
+**Consequences.** The state is internal to a single pure plan run and does not change persisted or
+HTTP identifiers. Later packages may extend it when their phases need more work lists.
+
+## D-49 — Habit windows do not cross midnight · PROPOSED (EN-06)
+
+**Problem.** The EN-06 pseudocode constructs a same-date interval from `not_before` and `not_after`,
+but does not define what to do when `not_after` is earlier than or equal to `not_before`.
+
+**Proposed decision.** Treat that window as empty for this occurrence, place no habit block, and
+raise `HABIT_NO_ROOM`. Do not silently interpret the end as the following date.
+
+**Consequences.** The engine follows the plan's same-day window model until overnight habits are
+explicitly specified. The occurrence remains visible through a flag for the owner to correct.
+
+## D-50 — Preserve fixed placement IDs in occupancy · PROPOSED (EN-09)
+
+**Problem.** Task search must explain `TASK_BLOCKED_PINNED` using pinned placement IDs, while
+dependency and prayer logic also need the fixed block's `ref_type` and `ref_id`. `Occupied.ref`
+can hold only the latter pair.
+
+**Proposed decision.** Keep the current reference pair and add an optional internal
+`Occupied.placement_id`; fixed pinned/frozen blocks populate it, while meetings and engine-created
+blocks leave it empty. Use it only when reporting pinned placement blockers.
+
+**Consequences.** Diagnostics can identify the user-moved placement without changing the
+`FixedBlock`, `PlanInput`, persisted identifiers, or HTTP contracts.
+
+## D-51 — Invariant error-code names · PROPOSED (EN-12)
+
+**Problem.** Engine §7 lists the guarantees that `check()` must enforce but does not name the
+codes carried by `EngineInvariantError`. The EN-12 issue requires a distinct, testable code for
+each failure without defining the vocabulary.
+
+**Proposed decision.** Use stable `INV_*` codes that name the violated guarantee, including
+`INV_BLOCK_OVERLAP`, `INV_TASK_PROTECTED_OVERLAP`, `INV_PINNED_PRECEDENCE`,
+`INV_TASK_CHUNK_TOO_SHORT`, `INV_OFFICE_GATE`, `INV_TASK_AFTER_DEADLINE`,
+`INV_OVERFLOW_BEFORE_DEADLINE`, `INV_HABIT_LENGTH`, `INV_QADA_BEFORE_ISHA`,
+`INV_BLOCK_OFF_GRID`, `INV_TASK_RESULT_MISSING`, and `INV_BLOCK_IN_PAST`. Separate overlap
+contexts such as frozen blocks and duplicate task results retain their own `INV_*` codes.
+
+**Consequences.** Callers and tests can identify the broken guarantee without parsing error text.
+These codes are internal diagnostics; they do not alter persisted data or API contracts.
+
+## D-52 — Diff value shape and classification inputs · PROPOSED (EN-13)
+
+**Problem.** Engine §8 defines the serialized Change fields and ID digest but does not add a
+`Change` dataclass to §4. It also leaves `delta_min` behavior for create/delete rows implicit.
+The pure engine input has no task-origin field; D-14 instead says non-approved agent tasks never
+reach diff classification.
+
+**Proposed decision.** Define a frozen `Change` in `types.py` with the §8.3 fields and optional
+`Interval` values for `from` and `to`. Compute IDs as `c_` plus the first 12 hex digits of SHA-1
+over `kind|group_key|from|to`, where each interval is the pair of its ISO start/end values and a
+missing interval is empty. For `delta_min`, use target-minus-source start for moves, length delta
+for resizes, positive duration for creates, and negative duration for deletes. Diff classification
+assumes the service has filtered out agent-created tasks that lack auto-approval, as D-14 requires.
+
+**Consequences.** IDs and delta values are deterministic for the same typed input. The dataclass
+is an engine return type, while API serialization can map the intervals to the `from` and `to`
+objects in §8.3.
