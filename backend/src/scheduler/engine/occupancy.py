@@ -67,13 +67,15 @@ class Occupancy:
 
     def blocked(self) -> IntervalSet:
         """Return the merged union of each block and its configured trailing buffer."""
-        result = IntervalSet()
-        for item in self._items:
-            end = (
-                item.interval.end.astimezone(UTC) + timedelta(minutes=item.buffer_after_min)
-            ).astimezone(item.interval.end.tzinfo)
-            result.add(Interval(item.interval.start, end))
-        return result
+        return IntervalSet(
+            Interval(
+                item.interval.start,
+                (
+                    item.interval.end.astimezone(UTC) + timedelta(minutes=item.buffer_after_min)
+                ).astimezone(item.interval.end.tzinfo),
+            )
+            for item in self._items
+        )
 
     def overlapping(self, interval: Interval) -> list[Occupied]:
         """Return source blocks whose actual spans overlap ``interval``."""
