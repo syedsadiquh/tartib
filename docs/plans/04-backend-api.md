@@ -170,12 +170,13 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
 
 ### BE-02 — Actor context, attribution, activity & audit writers
 **Depends on:** BE-01 **Size:** S
+**Spec:** AGT-6, D-54
 **Files:** `services/actor.py`, `services/activity.py`, `services/audit.py`
 **Steps:**
 1. `ActorContext` dataclass (`actor`, `auto_approved`, `token_id`, `is_agent` property).
-2. `activity.record(session, actor, entity_type, entity_id, kind, summary, data)`.
-3. `audit.record(session, actor, area, action, before, after)`.
-4. Helper `stamp(obj, actor, created=False)` sets the attribution columns.
+2. `activity.record(actor, session, entity_type, entity_id, kind, summary, data)`.
+3. `audit.record(actor, session, area, action, before, after)`.
+4. Helper `stamp(actor, obj, created=False)` sets the attribution columns.
 **Tests:** stamp on create vs update; agent actor string format.
 
 ### BE-03 — Sessions & magic link

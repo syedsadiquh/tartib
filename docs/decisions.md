@@ -913,3 +913,16 @@ not as a second client base path. WEB-04 owns the client implementation.
 **Consequences.** The Next.js wildcard rewrite continues to proxy versioned requests without
 duplicating the prefix. The OpenAPI schema remains the canonical path source; v2 can be added as
 a parallel path tree without changing the client origin.
+
+## D-54 — Actor context is the first argument to mutating service helpers · PROPOSED (BE-02)
+
+**Problem.** The BE-02 plan listed `session` before `ActorContext` for activity, audit and
+attribution helpers, while the repository rule requires every mutating service to receive the
+actor context first.
+
+**Proposed decision.** Put `ActorContext` first in `activity.record`, `audit.record` and
+`stamp`, followed by the session or target object. Keep the actor visible at every call site so
+attribution cannot be omitted while constructing a write.
+
+**Consequences.** BE-02's service signatures differ from the original argument order in the plan;
+later packages must use the actor-first signatures.
