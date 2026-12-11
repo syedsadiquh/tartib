@@ -48,6 +48,7 @@ from scheduler.engine.types import (
     TaskIn,
     TaskResult,
 )
+from scheduler.engine.whatif import TaskGain, WhatIfResult, what_if
 
 __all__ = [
     "RULES",
@@ -76,6 +77,8 @@ __all__ = [
     "RuleCode",
     "TaskIn",
     "TaskResult",
+    "TaskGain",
+    "WhatIfResult",
     "category_of",
     "diff",
     "format_title",
@@ -83,4 +86,5 @@ __all__ = [
     "plan",
     "rule",
     "title_template",
+    "what_if",
 ]

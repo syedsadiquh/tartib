@@ -1072,6 +1072,8 @@ habit shrink → ask; create for a flagged task → ask; `auto_apply_creates="ne
 ### EN-14 — What-if
 **Depends on:** EN-13 **Size:** S
 **Files:** `engine/whatif.py`
+**API:** `what_if(base_inp, base_out, mutate)` runs one counterfactual plan and returns placed-minute
+deltas, each task's earliest new chunk, cleared/added flags, freed intervals, and a concise summary.
 **Tests:** A5 — from A4's state, skipping the habit occurrence makes the 30m remainder
 placeable and the flag disappear; result reports the new chunk start.
 
