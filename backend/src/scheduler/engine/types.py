@@ -396,3 +396,27 @@ class PlanOutput:
     tasks: tuple[TaskResult, ...]
     habits: tuple[HabitResult, ...]
     prayers: tuple[PrayerResult, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    """One stable diff decision between the current calendar and the new plan."""
+
+    id: str
+    kind: str  # create|move|resize|delete
+    group_key: str
+    ref_type: str
+    ref_id: UUID
+    placement_id: UUID | None
+    block_kind: str
+    title: str
+    from_interval: Interval | None
+    to_interval: Interval | None
+    cross_day: bool
+    delta_min: int
+    rule: RuleCode
+    reason: str
+    why: tuple[str, ...]
+    classification: str  # safe|ask
+    requires: tuple[str, ...]
+    meta: Mapping[str, Any]

@@ -47,18 +47,18 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-01 Types & rule codes — 38 codes and 10 categories transcribed into `rules.py` (five placement codes deliberately carry no title, i.e. the UI does not log them), every §4 dataclass in `types.py` with a tz-aware check in `__post_init__`, and `EngineInvariantError` plus the `check()` stub EN-12 fills. `mypy --strict` green on `engine/`, new tests at 100 % coverage; `Interval` sits in `types.py` and `plan`/`diff` join `engine/__init__` with EN-11/EN-13 (D-45)
 - [x] EN-02 Time primitives & builders — interval algebra, DST-aware local grid rounding, occupancy tracking, and seeded-default input builders; 100 % `timeutil.py` line coverage and CI green on PR #169
 - [x] EN-03 Frames & office gate — added `frames.py` for day overrides, planning windows and the precedence-aware office gate, with four regression tests; D-47 accepted on PR #170. `make check` green (2026-12-11)
-- [ ] EN-04 Meetings, pinned, frozen —
-- [ ] EN-05 Prayers & qada —
-- [ ] EN-06 Habits —
-- [ ] EN-07 Chunking —
-- [ ] EN-08 Ordering & dependencies —
-- [ ] EN-09 Task slot search —
-- [ ] EN-10 Minimal shrink —
-- [ ] EN-11 Planner orchestration & precedence —
-- [ ] EN-12 Invariant checker —
-- [ ] EN-13 Diff, classification, requires —
-- [ ] EN-14 What-if —
-- [ ] EN-15 Acceptance & property suite —
+- [x] EN-04 Meetings, pinned, frozen — added `State` plus deterministic meeting/pinned/frozen occupancy and conflict logging; D-48 records the minimal state/meeting-ID mapping proposal. 5 package tests, 98% fixed-module coverage, and `make check` green (2026-12-11)
+- [x] EN-05 Prayers & qada — added deterministic preferred placement, protected-core shifts with meeting transition gaps, qada stacking/caps, drift flags, and late-night pending-qada placement. `prayers.py` has 100% line coverage; `make check` green (196 backend, 4 web tests; 2026-12-11)
+- [x] EN-06 Habits — added ordered weekly occurrence placement, nearest ideal-time moves, grid-rounded compression, no-room flags, and fixed/completed occurrence protection; D-49 records same-day window handling when `not_after <= not_before`. 12 package tests, 100% module coverage, `make check` green (208 backend, 4 web tests; 2026-12-11)
+- [x] EN-07 Chunking — added grid-aligned atomic/auto/subtask chunk selection and ordered small-unit merging, including D-25’s whole-small-task rule. 18 package cases, 100% module coverage, `make check` green (226 backend, 4 web tests; 2026-12-11)
+- [x] EN-08 Ordering & dependencies — added first-hit task eligibility gates and stable Kahn ordering by flagged/deadline/priority/creation/id, with dependency-chain propagation and cycle blocking. 8 package tests, 99% module coverage, `make check` green (234 backend, 4 web tests; 2026-12-11)
+- [x] EN-09 Task slot search — added buffered grid search with hint retention, pinned/frozen work accounting, dependency ready-times, partial and atomic outcomes, and D-24 overflow. D-50 records placement-ID diagnostics for pinned blockers. 25 package tests, 97% module coverage, `make check` green (259 backend, 4 web tests; 2026-12-11)
+- [x] EN-10 Minimal shrink — added deadline-only minimal habit shrinking with head/tail evaluation, hard-habit blocker logs, floor protection, and task flag metrics; A3/A4 paths and edge cases pass.
+- [x] EN-11 Planner orchestration & precedence — added public `plan()` with configured phase order, stable output and flags, and conditional task explanations; pinned/prayer, A9, precedence reorder, office gate, and non-default settings cases pass.
+- [x] EN-12 Invariant checker — enforce the nine §7 guarantees with stable error codes for overlap, rank, chunk, office, deadline, habit, qada, grid, task-result, and time-window violations; 13 malformed-output cases pass, and D-51 proposes the diagnostic code vocabulary.
+- [x] EN-13 Diff, classification, requires — added exact-match removal, stable grouped pairing/IDs, D-14 safety classes, and transitive requires closure; 16 focused cases cover all decision classes and plan-to-current idempotence. D-52 records the proposed Change representation and delta rules.
+- [x] EN-14 What-if — added pure counterfactual planning with task placement deltas, new chunk starts, flag changes, and freed intervals; A5 skip payoff and unchanged-plan cases pass, and `make check` is green (2026-12-11)
+- [x] EN-15 Acceptance & property suite — added A1–A5/A9 acceptance coverage, Hypothesis determinism/idempotence/bounds/completeness properties, and the 60-task/8-habit/30-meeting benchmark; optimized interval normalization and task slot validation. Engine coverage is 96 %, perf stays under 500 ms, and `make check` is green (2026-12-11)
 
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
 - [ ] WK-01 Job queue (needed early: every mutation enqueues a replan) —
