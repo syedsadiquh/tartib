@@ -965,7 +965,8 @@ tests (pinned vs prayer conflict, A9) live in EN-11 / EN-15.
 
 ### EN-06 — Habits
 **Depends on:** EN-05 **Size:** M
-**Files:** `engine/habits.py`
+**Files:** `engine/habits.py`, `engine/state.py`
+**API:** `place_habits(st)` places active occurrences into `State.planned_blocks`, occupancy, `habit_results`, flags and log. D-49 (PROPOSED): `not_after <= not_before` is an empty same-day window and flags `HABIT_NO_ROOM`.
 **Tests:** ideal placement; ideal slot taken by meeting → nearest slot (`HABIT_MOVED`); literal
 pressure → `HABIT_FIT_COMPRESSED` with exact length; hard habit can't fit → `HABIT_NO_ROOM`;
 skipped occurrence → no block; weekly habit only on its weekday; `active_from` respected;

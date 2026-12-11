@@ -7,7 +7,14 @@ from uuid import UUID
 
 from scheduler.engine.frames import DayFrames, build_frames
 from scheduler.engine.occupancy import Occupancy
-from scheduler.engine.types import Flag, LogEntry, PlanInput, PlannedBlock, PrayerResult
+from scheduler.engine.types import (
+    Flag,
+    HabitResult,
+    LogEntry,
+    PlanInput,
+    PlannedBlock,
+    PrayerResult,
+)
 
 
 @dataclass(slots=True)
@@ -21,6 +28,7 @@ class State:
     log: list[LogEntry] = field(default_factory=list)
     planned_blocks: list[PlannedBlock] = field(default_factory=list)
     prayer_results: list[PrayerResult] = field(default_factory=list)
+    habit_results: list[HabitResult] = field(default_factory=list)
     logged_pinned_ids: set[UUID] = field(default_factory=set)
 
     def __post_init__(self) -> None:

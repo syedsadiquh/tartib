@@ -840,3 +840,14 @@ or a flag. Keep the original meeting ID unchanged in `PlanInput`.
 
 **Consequences.** The state is internal to a single pure plan run and does not change persisted or
 HTTP identifiers. Later packages may extend it when their phases need more work lists.
+
+## D-49 — Habit windows do not cross midnight · PROPOSED (EN-06)
+
+**Problem.** The EN-06 pseudocode constructs a same-date interval from `not_before` and `not_after`,
+but does not define what to do when `not_after` is earlier than or equal to `not_before`.
+
+**Proposed decision.** Treat that window as empty for this occurrence, place no habit block, and
+raise `HABIT_NO_ROOM`. Do not silently interpret the end as the following date.
+
+**Consequences.** The engine follows the plan's same-day window model until overnight habits are
+explicitly specified. The occurrence remains visible through a flag for the owner to correct.
