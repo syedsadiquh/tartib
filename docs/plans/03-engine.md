@@ -959,7 +959,8 @@ tests (pinned vs prayer conflict, A9) live in EN-11 / EN-15.
 
 ### EN-05 — Prayers & qada
 **Depends on:** EN-04 **Size:** M
-**Files:** `engine/prayers.py`
+**Files:** `engine/prayers.py`, `engine/state.py`, `engine/occupancy.py`
+**API:** `place_prayers(st)` processes prayers into `State.planned_blocks`, `prayer_results`, occupancy, flags and log. Existing pending qada inputs are queued after Isha and never placed before `now_ceil`.
 **Tests:** every bullet in §6.3 "Acceptance checks" + A1 + A2 (window fully booked → qada after Isha, dashed via block_kind `qada`) + drift flag + Jummah day (no Dhuhr in input).
 
 ### EN-06 — Habits

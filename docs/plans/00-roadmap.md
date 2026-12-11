@@ -48,7 +48,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-02 Time primitives & builders — interval algebra, DST-aware local grid rounding, occupancy tracking, and seeded-default input builders; 100 % `timeutil.py` line coverage and CI green on PR #169
 - [x] EN-03 Frames & office gate — added `frames.py` for day overrides, planning windows and the precedence-aware office gate, with four regression tests; D-47 accepted on PR #170. `make check` green (2026-12-11)
 - [x] EN-04 Meetings, pinned, frozen — added `State` plus deterministic meeting/pinned/frozen occupancy and conflict logging; D-48 records the minimal state/meeting-ID mapping proposal. 5 package tests, 98% fixed-module coverage, and `make check` green (2026-12-11)
-- [ ] EN-05 Prayers & qada —
+- [x] EN-05 Prayers & qada — added deterministic preferred placement, protected-core shifts with meeting transition gaps, qada stacking/caps, drift flags, and late-night pending-qada placement. `prayers.py` has 100% line coverage; `make check` green (196 backend, 4 web tests; 2026-12-11)
 - [ ] EN-06 Habits —
 - [ ] EN-07 Chunking —
 - [ ] EN-08 Ordering & dependencies —

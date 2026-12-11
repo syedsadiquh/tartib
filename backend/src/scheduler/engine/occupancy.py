@@ -34,6 +34,11 @@ class Occupancy:
     def __init__(self) -> None:
         self._items: list[Occupied] = []
 
+    @property
+    def items(self) -> tuple[Occupied, ...]:
+        """Return an immutable snapshot of source occupancy in deterministic order."""
+        return tuple(self._items)
+
     def add(self, occupied: Occupied) -> None:
         self._items.append(occupied)
         self._items.sort(
