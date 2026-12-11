@@ -65,7 +65,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] BE-01 App factory & errors — the health-only factory lacked startup validation, error handlers and request context; added migration gating, structured IDs, and generated OpenAPI/Swagger docs with tested 400 schemas
 - [x] BE-28 API route versioning (D-46) — versioned paths, unversioned docs, wildcard rewrite and MSW coverage were already in place; audited them, clarified WEB-04 base composition in proposed D-53, and `make check` is green
 - [x] BE-02 Actor, activity, audit — the plan put sessions before attribution context; D-54 records actor-first calls, implemented for activity, audit and stamping with AGT-6 tests
-- [ ] BE-05 Settings read service —
+- [x] BE-05 Settings read service — no validated reader or engine projection existed; added section-aware validation, session memoization and full projection from stored settings/vocabulary, with `make check` green
 - [ ] BE-06 Undo & idempotency —
 - [ ] IN-01 Crypto & secrets —
 - [ ] IN-13 Email sender —
