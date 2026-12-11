@@ -58,7 +58,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-12 Invariant checker — enforce the nine §7 guarantees with stable error codes for overlap, rank, chunk, office, deadline, habit, qada, grid, task-result, and time-window violations; 13 malformed-output cases pass, and D-51 proposes the diagnostic code vocabulary.
 - [x] EN-13 Diff, classification, requires — added exact-match removal, stable grouped pairing/IDs, D-14 safety classes, and transitive requires closure; 16 focused cases cover all decision classes and plan-to-current idempotence. D-52 records the proposed Change representation and delta rules.
 - [x] EN-14 What-if — added pure counterfactual planning with task placement deltas, new chunk starts, flag changes, and freed intervals; A5 skip payoff and unchanged-plan cases pass, and `make check` is green (2026-12-11)
-- [ ] EN-15 Acceptance & property suite —
+- [x] EN-15 Acceptance & property suite — added A1–A5/A9 acceptance coverage, Hypothesis determinism/idempotence/bounds/completeness properties, and the 60-task/8-habit/30-meeting benchmark; optimized interval normalization and task slot validation. Engine coverage is 96 %, perf stays under 500 ms, and `make check` is green (2026-12-11)
 
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
 - [ ] WK-01 Job queue (needed early: every mutation enqueues a replan) —

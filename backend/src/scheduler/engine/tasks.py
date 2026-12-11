@@ -201,6 +201,7 @@ def _valid_slot(
     earliest: datetime,
     latest: datetime,
     buffer_min: int,
+    available: Interval | None = None,
 ) -> bool:
     if interval.start.astimezone(UTC) < earliest.astimezone(UTC) or interval.end.astimezone(
         UTC
@@ -216,8 +217,11 @@ def _valid_slot(
         st.inp.settings.tz,
     ).astimezone(UTC) != interval.end.astimezone(UTC):
         return False
-    free = _free_intervals(st, task, day, earliest, latest)
-    if not any(available.contains(interval) for available in free.iter()):
+    if available is None:
+        free = _free_intervals(st, task, day, earliest, latest)
+        if not any(candidate.contains(interval) for candidate in free.iter()):
+            return False
+    elif not available.contains(interval):
         return False
     if buffer_min:
         buffer_interval = Interval(interval.end, _add_minutes(interval.end, buffer_min))
@@ -301,10 +305,11 @@ def _place_interval(
     *,
     overflow: bool,
     rule: RuleCode,
+    available: Interval | None = None,
 ) -> bool:
     buffer_min = _buffer(st, task)
     day = local_date(interval.start, st.inp.settings.tz)
-    if not _valid_slot(st, task, day, interval, earliest, latest, buffer_min):
+    if not _valid_slot(st, task, day, interval, earliest, latest, buffer_min, available):
         return False
     _record_chunk(st, task, interval, buffer_min, rule, overflow=overflow)
     return True
@@ -417,6 +422,7 @@ def _search(
                         < local_date(task.deadline, settings.tz)
                         else RuleCode.TASK_PLACED
                     ),
+                    available=interval,
                 ):
                     continue
                 needed -= chunk

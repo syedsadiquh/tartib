@@ -1079,10 +1079,13 @@ placeable and the flag disappear; result reports the new chunk start.
 
 ### EN-15 — Acceptance & property suite
 **Depends on:** EN-14 **Size:** M
-**Files:** `tests/engine/test_acceptance.py`, `tests/engine/test_properties.py`, `tests/engine/test_perf.py`
+**Files:** `engine/timeutil.py`, `engine/tasks.py`, `tests/engine/test_acceptance.py`,
+`tests/engine/test_properties.py`, `tests/engine/test_perf.py`
 **Steps:** one test per scenario A1–A5, A9 (A6–A8, A10 are service-level, see 11-testing.md).
 Hypothesis strategies generate random days (0–6 meetings, 0–5 habits, 0–12 tasks with random
 estimates/deadlines/efforts). Properties: invariants never raise; `plan` is deterministic (two
 calls equal); idempotence; habit lengths within bounds; total placed + short == need for each
-placed/partial task.
+placed/partial task, using the partial flag's before-deadline totals when D-24 overflow chunks
+are scheduled. `IntervalSet` normalizes each input batch in one sort, and task placement reuses
+the free interval it just searched instead of rebuilding occupancy for a second validation pass.
 **Done when:** coverage of `engine/` ≥ 95 %, perf test < 500 ms.

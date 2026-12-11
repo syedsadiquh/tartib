@@ -33,30 +33,34 @@ class IntervalSet:
     """A mutable, chronological union of non-empty, merged intervals."""
 
     def __init__(self, intervals: Iterable[Interval] = ()) -> None:
-        self._intervals: list[Interval] = []
-        for interval in intervals:
-            self.add(interval)
+        self._intervals = self._merge(interval for interval in intervals)
+
+    @staticmethod
+    def _merge(intervals: Iterable[Interval]) -> list[Interval]:
+        ordered = sorted(
+            (
+                (start, end, interval)
+                for interval in intervals
+                if (start := _instant(interval.start)) < (end := _instant(interval.end))
+            ),
+            key=lambda item: (item[0], item[1]),
+        )
+        merged: list[Interval] = []
+        merged_ends: list[datetime] = []
+        for start, end, current in ordered:
+            if not merged or start > merged_ends[-1]:
+                merged.append(current)
+                merged_ends.append(end)
+                continue
+            if end > merged_ends[-1]:
+                previous = merged[-1]
+                merged[-1] = Interval(previous.start, current.end)
+                merged_ends[-1] = end
+        return merged
 
     def add(self, interval: Interval) -> IntervalSet:
         """Add an interval, merging overlaps and adjacency, and return this set."""
-        if _instant(interval.start) == _instant(interval.end):
-            return self
-
-        ordered = sorted(
-            (*self._intervals, interval),
-            key=lambda item: (_instant(item.start), _instant(item.end)),
-        )
-        merged: list[Interval] = []
-        for current in ordered:
-            if not merged or _instant(current.start) > _instant(merged[-1].end):
-                merged.append(current)
-                continue
-
-            previous = merged[-1]
-            end = previous.end if _instant(previous.end) >= _instant(current.end) else current.end
-            merged[-1] = Interval(previous.start, end)
-
-        self._intervals = merged
+        self._intervals = self._merge((*self._intervals, interval))
         return self
 
     def subtract(self, interval: Interval) -> IntervalSet:
