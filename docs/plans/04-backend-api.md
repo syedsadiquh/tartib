@@ -150,7 +150,8 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
 
 ### BE-01 — App factory, error handling, request ids
 **Depends on:** DB-02 **Size:** S
-**Files:** `api/app.py`, `api/errors.py`, `api/middleware.py`
+**Files:** `api/app.py`, `api/errors.py`, `api/middleware.py`, `tests/api/test_app.py`, generated
+`web/src/api/openapi.json` and `web/src/api/schema.d.ts`
 **Steps:**
 1. `create_app()` registers routers under `API_PREFIX` (`/api/v1`, D-46), middleware, exception
    handlers. Startup: check Alembic head (`alembic.runtime` compare) → refuse to start if DB is
@@ -159,7 +160,13 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
    `Unprocessable`, `Forbidden`. Handler renders the JSON error shape (01-architecture §4).
    Pydantic `RequestValidationError` → 400 `VALIDATION_ERROR`.
 3. Middleware: `X-Request-Id` (generate if absent), structured access log, timing.
-**Tests:** unknown route → 404 JSON shape; validation error shape; request id echoed.
+4. Document every route with an OpenAPI tag, summary, description, response model and documented
+   error responses. Keep Swagger UI at `/api/docs` and the generated schema at
+   `/api/openapi.json`; `make gen-api` updates the checked-in JSON spec and TypeScript types.
+   Validation errors use HTTP 400 in both runtime responses and OpenAPI (not FastAPI's default
+   422 response).
+**Tests:** unknown route → 404 JSON shape; validation error shape; request id echoed; OpenAPI
+   contains route summaries, descriptions, response schemas, request-id headers and 400 errors.
 
 ### BE-02 — Actor context, attribution, activity & audit writers
 **Depends on:** BE-01 **Size:** S
