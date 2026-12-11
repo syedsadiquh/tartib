@@ -1030,6 +1030,13 @@ may enter office hours; settings with non-default buffers/min chunk are honoured
 ### EN-12 — Invariant checker
 **Depends on:** EN-11 **Size:** S
 **Files:** `engine/invariants.py`
+**API:** `check(out, inp)` validates output overlaps and rank exceptions, protected task blocks,
+chunk limits, effort gates, deadlines/overflow, habit bounds, qada timing, grid alignment, task
+result completeness, and `now_ceil`. It raises `EngineInvariantError` with stable `INV_*` codes
+per D-51 (PROPOSED).
+**Codes:** Stable `INV_*` codes name the violated guarantee (D-51, PROPOSED); separate codes
+identify output overlap, protected overlaps, pinned precedence, chunk size, office gate, deadline,
+habit length, qada ordering, grid alignment, task-result completeness, and past starts.
 **Tests:** hand-craft a broken output for each invariant → raises with the right code.
 
 ### EN-13 — Diff, classification, requires

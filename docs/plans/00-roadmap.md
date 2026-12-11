@@ -55,7 +55,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-09 Task slot search — added buffered grid search with hint retention, pinned/frozen work accounting, dependency ready-times, partial and atomic outcomes, and D-24 overflow. D-50 records placement-ID diagnostics for pinned blockers. 25 package tests, 97% module coverage, `make check` green (259 backend, 4 web tests; 2026-12-11)
 - [x] EN-10 Minimal shrink — added deadline-only minimal habit shrinking with head/tail evaluation, hard-habit blocker logs, floor protection, and task flag metrics; A3/A4 paths and edge cases pass.
 - [x] EN-11 Planner orchestration & precedence — added public `plan()` with configured phase order, stable output and flags, and conditional task explanations; pinned/prayer, A9, precedence reorder, office gate, and non-default settings cases pass.
-- [ ] EN-12 Invariant checker —
+- [x] EN-12 Invariant checker — enforce the nine §7 guarantees with stable error codes for overlap, rank, chunk, office, deadline, habit, qada, grid, task-result, and time-window violations; 13 malformed-output cases pass, and D-51 proposes the diagnostic code vocabulary.
 - [ ] EN-13 Diff, classification, requires —
 - [ ] EN-14 What-if —
 - [ ] EN-15 Acceptance & property suite —

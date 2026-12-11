@@ -864,3 +864,19 @@ blocks leave it empty. Use it only when reporting pinned placement blockers.
 
 **Consequences.** Diagnostics can identify the user-moved placement without changing the
 `FixedBlock`, `PlanInput`, persisted identifiers, or HTTP contracts.
+
+## D-51 — Invariant error-code names · PROPOSED (EN-12)
+
+**Problem.** Engine §7 lists the guarantees that `check()` must enforce but does not name the
+codes carried by `EngineInvariantError`. The EN-12 issue requires a distinct, testable code for
+each failure without defining the vocabulary.
+
+**Proposed decision.** Use stable `INV_*` codes that name the violated guarantee, including
+`INV_BLOCK_OVERLAP`, `INV_TASK_PROTECTED_OVERLAP`, `INV_PINNED_PRECEDENCE`,
+`INV_TASK_CHUNK_TOO_SHORT`, `INV_OFFICE_GATE`, `INV_TASK_AFTER_DEADLINE`,
+`INV_OVERFLOW_BEFORE_DEADLINE`, `INV_HABIT_LENGTH`, `INV_QADA_BEFORE_ISHA`,
+`INV_BLOCK_OFF_GRID`, `INV_TASK_RESULT_MISSING`, and `INV_BLOCK_IN_PAST`. Separate overlap
+contexts such as frozen blocks and duplicate task results retain their own `INV_*` codes.
+
+**Consequences.** Callers and tests can identify the broken guarantee without parsing error text.
+These codes are internal diagnostics; they do not alter persisted data or API contracts.
