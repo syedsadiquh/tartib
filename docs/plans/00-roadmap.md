@@ -51,7 +51,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-05 Prayers & qada — added deterministic preferred placement, protected-core shifts with meeting transition gaps, qada stacking/caps, drift flags, and late-night pending-qada placement. `prayers.py` has 100% line coverage; `make check` green (196 backend, 4 web tests; 2026-12-11)
 - [x] EN-06 Habits — added ordered weekly occurrence placement, nearest ideal-time moves, grid-rounded compression, no-room flags, and fixed/completed occurrence protection; D-49 records same-day window handling when `not_after <= not_before`. 12 package tests, 100% module coverage, `make check` green (208 backend, 4 web tests; 2026-12-11)
 - [x] EN-07 Chunking — added grid-aligned atomic/auto/subtask chunk selection and ordered small-unit merging, including D-25’s whole-small-task rule. 18 package cases, 100% module coverage, `make check` green (226 backend, 4 web tests; 2026-12-11)
-- [ ] EN-08 Ordering & dependencies —
+- [x] EN-08 Ordering & dependencies — added first-hit task eligibility gates and stable Kahn ordering by flagged/deadline/priority/creation/id, with dependency-chain propagation and cycle blocking. 8 package tests, 99% module coverage, `make check` green (234 backend, 4 web tests; 2026-12-11)
 - [ ] EN-09 Task slot search —
 - [ ] EN-10 Minimal shrink —
 - [ ] EN-11 Planner orchestration & precedence —

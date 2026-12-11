@@ -980,7 +980,8 @@ window passed today → no block today.
 
 ### EN-08 — Ordering & dependencies
 **Depends on:** EN-01 **Size:** S
-**Files:** `engine/ordering.py`
+**Files:** `engine/ordering.py`, `engine/state.py`
+**API:** `order_tasks(st)` records ineligible outcomes/flags/log, then returns eligible tasks in stable topological order.
 **Tests:** gate table §6.6; previously_flagged first; null deadline last; topo order with a chain
 A→B→C where C has the earliest deadline (C still after B after A); cycle → blocked.
 

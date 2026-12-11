@@ -14,6 +14,7 @@ from scheduler.engine.types import (
     PlanInput,
     PlannedBlock,
     PrayerResult,
+    TaskResult,
 )
 
 
@@ -29,6 +30,7 @@ class State:
     planned_blocks: list[PlannedBlock] = field(default_factory=list)
     prayer_results: list[PrayerResult] = field(default_factory=list)
     habit_results: list[HabitResult] = field(default_factory=list)
+    task_results: list[TaskResult] = field(default_factory=list)
     logged_pinned_ids: set[UUID] = field(default_factory=set)
 
     def __post_init__(self) -> None:
