@@ -10,6 +10,7 @@ from scheduler.engine.fixed import place_frozen, place_meetings, place_pinned
 from scheduler.engine.habits import place_habits
 from scheduler.engine.prayers import place_prayers
 from scheduler.engine.rules import RuleCode
+from scheduler.engine.shrink import shrink_for
 from scheduler.engine.state import State
 from scheduler.engine.tasks import _free_intervals, place_tasks
 from scheduler.engine.types import CurrentBlock
@@ -513,3 +514,186 @@ def test_empty_task_search_bounds_return_no_free_intervals() -> None:
     free = _free_intervals(state, task, instant.date(), instant, instant)
 
     assert list(free.iter()) == []
+
+
+def test_deadline_task_minimally_shrinks_adjacent_habit_and_updates_flag() -> None:
+    builder = _builder(
+        "2026-11-27 05:00",
+        buffers_by_effort={"high": 0, "medium": 0, "low": 0},
+    )
+    builder.meeting(at("2026-11-27 05:00"), at("2026-11-27 07:00"))
+    builder.habit(
+        name="Reading",
+        weekdays=frozenset({5}),
+        ideal_min=180,
+        min_min=60,
+        not_before=time(7),
+        not_after=time(10),
+        ideal_time=time(7),
+        compressible=True,
+    )
+    task_id = _task(
+        builder,
+        remaining_min=45,
+        deadline=at("2026-11-27 10:00"),
+        effort_key="low",
+    )
+
+    state = _run(builder)
+
+    habit = next(block for block in state.planned_blocks if block.ref_type == "habit")
+    task = _task_blocks(state, task_id)[0]
+    assert (habit.start, habit.end) == (at("2026-11-27 07:00"), at("2026-11-27 09:15"))
+    assert (task.start, task.end) == (at("2026-11-27 09:15"), at("2026-11-27 10:00"))
+    shrink = next(entry for entry in state.log if entry.rule == RuleCode.HABIT_SHRUNK_FOR_TASK)
+    assert shrink.effect["gave_min"] == 45
+    assert not any(flag.subject_id == task_id for flag in state.flags)
+    assert (
+        next(result for result in state.task_results if result.task_id == task_id).status
+        == "placed"
+    )
+
+
+def test_partial_deadline_task_reports_available_time_and_shrink_gain() -> None:
+    builder = _builder(
+        "2026-11-27 05:00",
+        buffers_by_effort={"high": 0, "medium": 0, "low": 0},
+    )
+    builder.meeting(at("2026-11-27 05:00"), at("2026-11-27 07:00"))
+    builder.habit(
+        name="Reading",
+        weekdays=frozenset({5}),
+        ideal_min=180,
+        min_min=60,
+        not_before=time(7),
+        not_after=time(10),
+        ideal_time=time(7),
+        compressible=True,
+    )
+    task_id = _task(
+        builder,
+        remaining_min=210,
+        deadline=at("2026-11-27 11:00"),
+        effort_key="low",
+    )
+
+    state = _run(builder)
+
+    flag = next(flag for flag in state.flags if flag.subject_id == task_id)
+    assert flag.available_before_shrink_min == 60
+    assert flag.shrink_gained_min == 120
+    assert flag.placed_min == 180
+    assert flag.short_min == 30
+    habit = next(block for block in state.planned_blocks if block.ref_type == "habit")
+    assert (habit.end - habit.start).total_seconds() == 60 * 60
+    assert any(
+        entry.rule == RuleCode.HABIT_HELD_AT_FLOOR and entry.subject_id == habit.ref_id
+        for entry in state.log
+    )
+
+
+def test_head_shrink_is_selected_when_it_places_a_larger_chunk() -> None:
+    builder = _builder(
+        "2026-11-27 05:00",
+        buffers_by_effort={"high": 0, "medium": 0, "low": 0},
+    )
+    builder.meeting(at("2026-11-27 05:00"), at("2026-11-27 07:00"))
+    builder.meeting(at("2026-11-27 11:00"), at("2026-11-27 12:00"))
+    builder.habit(
+        name="Reading",
+        weekdays=frozenset({5}),
+        ideal_min=180,
+        min_min=60,
+        not_before=time(8),
+        not_after=time(11),
+        ideal_time=time(8),
+        compressible=True,
+    )
+    task_id = _task(
+        builder,
+        remaining_min=90,
+        deadline=at("2026-11-27 11:00"),
+        effort_key="low",
+    )
+
+    state = State(builder.build())
+    place_frozen(state)
+    place_meetings(state)
+    place_habits(state)
+    task = next(task for task in state.inp.tasks if task.id == task_id)
+    earliest = at("2026-11-27 07:00")
+    latest = at("2026-11-27 11:00")
+    remaining = shrink_for(state, task, 90, [], earliest, latest)
+
+    habit = next(block for block in state.planned_blocks if block.ref_type == "habit")
+    assert remaining == 0
+    assert (habit.start, habit.end) == (at("2026-11-27 08:30"), at("2026-11-27 11:00"))
+    assert sorted((block.start, block.end) for block in _task_blocks(state, task_id)) == [
+        (at("2026-11-27 07:00"), at("2026-11-27 08:30")),
+    ]
+    assert (
+        next(entry for entry in state.log if entry.rule == RuleCode.HABIT_SHRUNK_FOR_TASK).effect[
+            "side"
+        ]
+        == "head"
+    )
+
+
+def test_hard_habit_is_held_and_reported_as_a_blocker() -> None:
+    builder = _builder("2026-11-27 05:00")
+    builder.meeting(at("2026-11-27 05:00"), at("2026-11-27 07:00"))
+    builder.habit(
+        name="Reading",
+        weekdays=frozenset({5}),
+        ideal_min=180,
+        min_min=60,
+        not_before=time(7),
+        not_after=time(10),
+        ideal_time=time(7),
+        compressible=False,
+    )
+    task_id = _task(
+        builder,
+        remaining_min=45,
+        deadline=at("2026-11-27 10:00"),
+        effort_key="low",
+    )
+
+    state = _run(builder)
+
+    habit = next(block for block in state.planned_blocks if block.ref_type == "habit")
+    assert habit.end == at("2026-11-27 10:00")
+    assert any(
+        entry.rule == RuleCode.HABIT_HARD_NOT_COMPRESSED and entry.subject_id == habit.ref_id
+        for entry in state.log
+    )
+    assert (
+        next(result for result in state.task_results if result.task_id == task_id).status
+        == "partial"
+    )
+
+
+def test_task_without_deadline_does_not_shrink_a_habit() -> None:
+    builder = _builder("2026-11-27 05:00")
+    builder.meeting(at("2026-11-27 05:00"), at("2026-11-27 07:00"))
+    builder.habit(
+        name="Reading",
+        weekdays=frozenset({5}),
+        ideal_min=180,
+        min_min=60,
+        not_before=time(7),
+        not_after=time(10),
+        ideal_time=time(7),
+        compressible=True,
+    )
+    task_id = _task(builder, remaining_min=45, effort_key="low")
+
+    state = _run(builder)
+
+    habit = next(block for block in state.planned_blocks if block.ref_type == "habit")
+    assert habit.end == at("2026-11-27 10:00")
+    assert not any(entry.rule == RuleCode.HABIT_SHRUNK_FOR_TASK for entry in state.log)
+    assert (
+        next(result for result in state.task_results if result.task_id == task_id).status
+        == "placed"
+    )

@@ -483,6 +483,7 @@ def _flag(
     earliest: datetime,
     latest: datetime,
     available_before_shrink: int,
+    shrink_gained: int = 0,
     blocked_by: tuple[UUID, ...] = (),
 ) -> None:
     if code == RuleCode.TASK_PARTIAL_FLAGGED:
@@ -534,7 +535,7 @@ def _flag(
             needed_min=needed,
             placed_min=placed,
             available_before_shrink_min=available_before_shrink,
-            shrink_gained_min=0,
+            shrink_gained_min=shrink_gained,
             short_min=short,
             deadline=task.deadline,
             levers=tuple(levers),
@@ -601,7 +602,7 @@ def _remove_task_chunks(st: State, task: TaskIn) -> None:
 
 
 def place_tasks(st: State) -> None:
-    """Order and place eligible tasks without habit shrinking (EN-10 adds that phase)."""
+    """Order and place eligible tasks, shrinking habits only to meet deadlines."""
     ordered = order_tasks(st)
     task_by_id = {task.id: task for task in st.inp.tasks}
     settings = st.inp.settings
@@ -624,8 +625,20 @@ def place_tasks(st: State) -> None:
         if needed > 0:
             needed, units = _search(st, task, needed, units, earliest, latest, overflow=False)
             before_deadline_placed = initial_need - needed
-        shortfall = needed
         available_before_shrink = fixed_work + before_deadline_placed
+        shrink_gained = 0
+        if (
+            needed > 0
+            and task.deadline is not None
+            and earliest.astimezone(UTC) < latest.astimezone(UTC)
+        ):
+            before_shrink = needed
+            from scheduler.engine.shrink import shrink_for
+
+            needed = shrink_for(st, task, needed, units, earliest, latest)
+            shrink_gained = before_shrink - needed
+            before_deadline_placed += shrink_gained
+        shortfall = needed
         pinned_blockers: tuple[UUID, ...] = ()
         if needed > 0 and before_deadline_placed == 0:
             pinned_blockers = _has_pinned_relief(st, task, needed, units, earliest, latest)
@@ -641,6 +654,7 @@ def place_tasks(st: State) -> None:
                 earliest=earliest,
                 latest=latest,
                 available_before_shrink=fixed_work,
+                shrink_gained=shrink_gained,
             )
             _record_result(st, task, "unplaced", fixed_work, initial_need)
             continue
@@ -661,6 +675,7 @@ def place_tasks(st: State) -> None:
                 earliest=earliest,
                 latest=latest,
                 available_before_shrink=available_before_shrink,
+                shrink_gained=shrink_gained,
                 blocked_by=pinned_blockers,
             )
             if task.deadline is not None and task.deadline.astimezone(

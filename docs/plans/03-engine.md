@@ -1005,9 +1005,14 @@ A→B→C where C has the earliest deadline (C still after B after A); cycle →
 
 ### EN-10 — Minimal shrink
 **Depends on:** EN-09 **Size:** M
-**Files:** `engine/shrink.py`
+**Files:** `engine/shrink.py`, `engine/tasks.py`
+**API:** Task search first uses ordinary free time. If work remains and the task has a deadline,
+`shrink_for()` evaluates eligible placed compressible habits in the task window, chooses the
+largest resulting chunk with the smallest shrink (tail breaks an exact tie), then updates the
+habit block/result and task occupancy/log. Hard habits are reported when removing them would open
+a task slot. Flags retain pre-shrink availability and report shrink-gained minutes.
 **Tests:** A3, A4, hard habit, head-vs-tail choice (free time before the habit → head shrink
-chosen when it needs less), never below min (property), shrink only when deadline exists.
+chosen when it yields the fit), never below min, and no shrink without a deadline.
 
 ### EN-11 — Planner orchestration & precedence
 **Depends on:** EN-10 **Size:** M

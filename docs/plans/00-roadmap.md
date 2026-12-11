@@ -53,7 +53,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-07 Chunking — added grid-aligned atomic/auto/subtask chunk selection and ordered small-unit merging, including D-25’s whole-small-task rule. 18 package cases, 100% module coverage, `make check` green (226 backend, 4 web tests; 2026-12-11)
 - [x] EN-08 Ordering & dependencies — added first-hit task eligibility gates and stable Kahn ordering by flagged/deadline/priority/creation/id, with dependency-chain propagation and cycle blocking. 8 package tests, 99% module coverage, `make check` green (234 backend, 4 web tests; 2026-12-11)
 - [x] EN-09 Task slot search — added buffered grid search with hint retention, pinned/frozen work accounting, dependency ready-times, partial and atomic outcomes, and D-24 overflow. D-50 records placement-ID diagnostics for pinned blockers. 25 package tests, 97% module coverage, `make check` green (259 backend, 4 web tests; 2026-12-11)
-- [ ] EN-10 Minimal shrink —
+- [x] EN-10 Minimal shrink — added deadline-only minimal habit shrinking with head/tail evaluation, hard-habit blocker logs, floor protection, and task flag metrics; A3/A4 paths and edge cases pass.
 - [ ] EN-11 Planner orchestration & precedence —
 - [ ] EN-12 Invariant checker —
 - [ ] EN-13 Diff, classification, requires —
