@@ -939,6 +939,11 @@ the planner can call it from day one.
 ### EN-03 — Frames & office gate
 **Depends on:** EN-02 **Size:** S
 **Files:** `engine/frames.py`
+**API (D-47, PROPOSED):** `build_frames(inp: PlanInput) -> DayFrames`; `DayFrames` carries ordered
+`(date, Interval)` frame pairs, ordered `(date, Interval | None)` office pairs, local window days,
+and rounded window bounds. `task_allowed(inp, frames, day, effort_key) -> IntervalSet` clips the
+day frame to `now_ceil` and subtracts office time only when `office_hours` precedes `tasks` and the
+effort is not allowed during office hours. An unknown effort key is treated as office-disallowed.
 **Tests:** day override extends `latest_block_end`; Saturday has no office; window has exactly `planning_window_days` days; `task_allowed` for High excludes 10:00–18:30 on Mon, not on Sat.
 
 ### EN-04 — Meetings, pinned, frozen
