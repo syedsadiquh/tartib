@@ -46,7 +46,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 ## M2 — Engine (pure)  ← the crown jewel; do not rush  →  release `v0.3.0`
 - [x] EN-01 Types & rule codes — 38 codes and 10 categories transcribed into `rules.py` (five placement codes deliberately carry no title, i.e. the UI does not log them), every §4 dataclass in `types.py` with a tz-aware check in `__post_init__`, and `EngineInvariantError` plus the `check()` stub EN-12 fills. `mypy --strict` green on `engine/`, new tests at 100 % coverage; `Interval` sits in `types.py` and `plan`/`diff` join `engine/__init__` with EN-11/EN-13 (D-45)
 - [x] EN-02 Time primitives & builders — interval algebra, DST-aware local grid rounding, occupancy tracking, and seeded-default input builders; 100 % `timeutil.py` line coverage and CI green on PR #169
-- [ ] EN-03 Frames & office gate — frame helper API recorded as PROPOSED in D-47
+- [x] EN-03 Frames & office gate — added `frames.py` for day overrides, planning windows and the precedence-aware office gate, with four regression tests; D-47 records the proposed helper API. `make check` green (2026-12-11)
 - [ ] EN-04 Meetings, pinned, frozen —
 - [ ] EN-05 Prayers & qada —
 - [ ] EN-06 Habits —
