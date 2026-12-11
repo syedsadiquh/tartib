@@ -898,3 +898,18 @@ assumes the service has filtered out agent-created tasks that lack auto-approval
 **Consequences.** IDs and delta values are deterministic for the same typed input. The dataclass
 is an engine return type, while API serialization can map the intervals to the `from` and `to`
 objects in §8.3.
+
+## D-53 — Compose the web client base with versioned OpenAPI paths · PROPOSED (BE-28)
+
+**Problem.** D-46 says the web client's base is `/api/v1`, while WEB-04 uses
+`openapi-fetch` with a root base URL and generated schema paths such as `/api/v1/health`. The
+installed client builds request URLs by concatenating `baseUrl` and the schema path, so using
+both prefixes would request `/api/v1/api/v1/...`.
+
+**Proposed decision.** Keep the complete `/api/v1/...` paths in the generated OpenAPI schema and
+use `/` (same-origin root) as `openapi-fetch`'s base URL. Treat `/api/v1` as the API route prefix,
+not as a second client base path. WEB-04 owns the client implementation.
+
+**Consequences.** The Next.js wildcard rewrite continues to proxy versioned requests without
+duplicating the prefix. The OpenAPI schema remains the canonical path source; v2 can be added as
+a parallel path tree without changing the client origin.

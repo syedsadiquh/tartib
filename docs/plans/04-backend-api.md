@@ -722,14 +722,15 @@ worker running in-process (test mode), an edit reaches the fake Google calendar 
 
 ### BE-28 — API route versioning (D-46)
 **Depends on:** DB-02, F-03 **Size:** S
-**Spec:** D-46
+**Spec:** D-46, D-53
 **Files:** `constants.py`, `api/app.py`, API and MSW health tests, route references in the
 requirements, backend plans and runbook.
 **Steps:**
 1. Define `/api/v1` once in `API_PREFIX` and mount the existing health route under it. Keep
    `/api/docs` and `/api/openapi.json` unversioned; do not add a compatibility alias for `/api/*`.
 2. Version every planned API path, including the externally pinned Google callback and webhook
-   paths. Keep the Next.js rewrite wildcard and set the web client's API base to `/api/v1`.
+   paths. Keep the Next.js rewrite wildcard. WEB-04 configures the generated client base according
+   to the full paths in the OpenAPI schema (D-53).
 3. Document the v2 coexistence and retirement policy from D-46.
 **Tests:** `/api/v1/health` returns 200; `/api/health` returns 404; OpenAPI docs paths remain
 unversioned; the MSW health handler answers `/api/v1/health`.

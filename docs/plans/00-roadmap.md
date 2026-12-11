@@ -63,7 +63,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
 - [x] WK-01 Job queue (needed early: every mutation enqueues a replan) — queue service and worker entry point were absent; added debounced enqueueing, skip-locked claims, retry handling and concurrency coverage
 - [x] BE-01 App factory & errors — the health-only factory lacked startup validation, error handlers and request context; added migration gating, structured IDs, and generated OpenAPI/Swagger docs with tested 400 schemas
-- [ ] BE-28 API route versioning (D-46) —
+- [x] BE-28 API route versioning (D-46) — versioned paths, unversioned docs, wildcard rewrite and MSW coverage were already in place; audited them, clarified WEB-04 base composition in proposed D-53, and `make check` is green
 - [ ] BE-02 Actor, activity, audit —
 - [ ] BE-05 Settings read service —
 - [ ] BE-06 Undo & idempotency —
