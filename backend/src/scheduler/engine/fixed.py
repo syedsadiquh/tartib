@@ -59,7 +59,7 @@ def _title(block: FixedInput) -> str:
 def _buffer_after(st: State, block: FixedInput) -> int:
     if isinstance(block, Meeting) or block.block_kind != "task_chunk" or block.effort_key is None:
         return 0
-    return st.inp.settings.buffers_by_effort[block.effort_key]
+    return st.inp.settings.buffers_by_effort.get(block.effort_key, 0)
 
 
 def _log_pinned(st: State, block: FixedBlock) -> None:
@@ -87,6 +87,7 @@ def _add_occupancy(st: State, block: FixedInput, rank_key: str) -> None:
             rank_key=rank_key,
             ref=_ref(block),
             title=_title(block),
+            placement_id=block.placement_id if isinstance(block, FixedBlock) else None,
         )
     )
 

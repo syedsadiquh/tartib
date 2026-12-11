@@ -987,7 +987,8 @@ A→B→C where C has the earliest deadline (C still after B after A); cycle →
 
 ### EN-09 — Task slot search (no shrink)
 **Depends on:** EN-06, EN-07, EN-08 **Size:** L
-**Files:** `engine/tasks.py`
+**Files:** `engine/tasks.py`, `engine/state.py`, `engine/occupancy.py`, `engine/fixed.py`
+**API:** `place_tasks(st)` applies dependency completion times and previous-slot hints, then searches grid-aligned free intervals with effort buffers and post-deadline overflow. D-50 (PROPOSED): occupancy retains an optional source placement ID for pinned-block diagnostics.
 **Tests:**
 - High task on a weekday never lands in 10:00–18:30.
 - Buffer: High chunk 18:30–20:00 then next chunk not before 20:15.

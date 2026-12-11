@@ -851,3 +851,16 @@ raise `HABIT_NO_ROOM`. Do not silently interpret the end as the following date.
 
 **Consequences.** The engine follows the plan's same-day window model until overnight habits are
 explicitly specified. The occurrence remains visible through a flag for the owner to correct.
+
+## D-50 — Preserve fixed placement IDs in occupancy · PROPOSED (EN-09)
+
+**Problem.** Task search must explain `TASK_BLOCKED_PINNED` using pinned placement IDs, while
+dependency and prayer logic also need the fixed block's `ref_type` and `ref_id`. `Occupied.ref`
+can hold only the latter pair.
+
+**Proposed decision.** Keep the current reference pair and add an optional internal
+`Occupied.placement_id`; fixed pinned/frozen blocks populate it, while meetings and engine-created
+blocks leave it empty. Use it only when reporting pinned placement blockers.
+
+**Consequences.** Diagnostics can identify the user-moved placement without changing the
+`FixedBlock`, `PlanInput`, persisted identifiers, or HTTP contracts.
