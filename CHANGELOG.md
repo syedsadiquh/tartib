@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.3.0](https://github.com/syedsadiquh/tartib/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **api:** version API routes under /api/v1 ([f0cd855](https://github.com/syedsadiquh/tartib/commit/f0cd855c849b0dec6b9bbff01fd8d87a9f65fabe))
+* **api:** version API routes under /api/v1 ([5868ec6](https://github.com/syedsadiquh/tartib/commit/5868ec686314b580bdf7be1caa599a2404228127))
+* **engine:** add planning frames and office gate ([6673c11](https://github.com/syedsadiquh/tartib/commit/6673c1117ffcba6d68964cc771aaf7c5514ebfe4))
+* **engine:** add planning frames and office gate ([b6c22dc](https://github.com/syedsadiquh/tartib/commit/b6c22dc95c6d7f02e72c61f49c45e1ddbbfd7caf))
+* **engine:** add time primitives and test builders ([90485d8](https://github.com/syedsadiquh/tartib/commit/90485d8a33975ba61efb5addefb2acfaf9de6ee9))
+* **engine:** add time primitives and test builders ([9f6637e](https://github.com/syedsadiquh/tartib/commit/9f6637e91d73e8f2c5980fbd6eda5a3e7db8158c))
+* **engine:** deliver pure scheduling engine stack ([70b1659](https://github.com/syedsadiquh/tartib/commit/70b16593f4b7b9c8d32c857274c73bd6d3b5b07c))
+* **engine:** diff plans and classify changes ([707cf27](https://github.com/syedsadiquh/tartib/commit/707cf278266b989ca8c9da8753ef6866ff672241))
+* **engine:** enforce planning invariants ([642b4de](https://github.com/syedsadiquh/tartib/commit/642b4de27e6c4b740b853eb8d7c65e38f29074b1))
+* **engine:** orchestrate planning by configured precedence ([4a0a9e0](https://github.com/syedsadiquh/tartib/commit/4a0a9e099ac5f1cfa1884ee9f493c5dd45a2c122))
+* **engine:** order tasks by eligibility and dependencies ([5c830b1](https://github.com/syedsadiquh/tartib/commit/5c830b16e8c41d55d97d3a2034256957a64c110e))
+* **engine:** place habit occurrences ([174aa09](https://github.com/syedsadiquh/tartib/commit/174aa09d2f00521b375a355dfb7598c9b4e1ba4f))
+* **engine:** place meetings, pinned and frozen blocks ([e1dcbc4](https://github.com/syedsadiquh/tartib/commit/e1dcbc48263aba64f145cafb8388c256d4f54afd))
+* **engine:** plan data types, interval and the invariant error ([e14490c](https://github.com/syedsadiquh/tartib/commit/e14490ccd03d3f7b5bb691881a1a6f90fe649bb7))
+* **engine:** preview task gains with what-if plans ([4dde24b](https://github.com/syedsadiquh/tartib/commit/4dde24b85ee8b9c29bc34f5ec181a2a2857879a7))
+* **engine:** rule codes, categories and title templates ([953b84a](https://github.com/syedsadiquh/tartib/commit/953b84aa7300d74694b779c840156142a8d39fa0))
+* **engine:** schedule prayers and qada ([84cdbb0](https://github.com/syedsadiquh/tartib/commit/84cdbb08c6fb49c7728aaedd48a16d8aa7c3d460))
+* **engine:** search free slots for task chunks ([2c73a12](https://github.com/syedsadiquh/tartib/commit/2c73a12620e0f70a68834d05f059a5358420b1f6))
+* **engine:** shrink habits minimally for deadline tasks ([c984400](https://github.com/syedsadiquh/tartib/commit/c984400e9ce862e7ebbc93727f8621a5e503c1a2))
+* **engine:** split task work into chunks ([45d9589](https://github.com/syedsadiquh/tartib/commit/45d95898b7c80389884c3e7f16d3e791fd33ab56))
+* **engine:** types and rule codes for the planner ([52ded9a](https://github.com/syedsadiquh/tartib/commit/52ded9ae3343ddbb03400f960903699c5b970f59))
+
+
+### Performance Improvements
+
+* **engine:** batch occupancy interval merging ([43f0ca7](https://github.com/syedsadiquh/tartib/commit/43f0ca7d32a527f18d3fa7f548d1b514f498f92d))
+
+
+### Miscellaneous Chores
+
+* **release:** M2 complete ([02e1bf2](https://github.com/syedsadiquh/tartib/commit/02e1bf20620438b4d420e8a94b622d42f3bf67ee))
+
 ## [0.2.0](https://github.com/syedsadiquh/tartib/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 
