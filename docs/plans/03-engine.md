@@ -31,8 +31,8 @@ Allowed imports in `engine/` (enforced by F-02's architecture test): `__future__
 | Module | Contents |
 |---|---|
 | `rules.py` | `RuleCode` enum, `Category` enum, rule → category map, human templates |
-| `types.py` | all input/output dataclasses (§4) |
-| `timeutil.py` | `Interval`, `IntervalSet`, rounding, local-day helpers (§5) |
+| `types.py` | all input/output dataclasses (§4), `Interval` (§5.1; D-45) |
+| `timeutil.py` | `IntervalSet`, rounding, local-day helpers (§5.2, §5.4) |
 | `frames.py` | day frames, office intervals, window days (§6.1) |
 | `occupancy.py` | `Occupancy` — the board everything is placed on (§5.3) |
 | `prayers.py` | prayer placement, shifting, qada stacking (§6.3) |
