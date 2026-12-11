@@ -926,3 +926,14 @@ attribution cannot be omitted while constructing a write.
 
 **Consequences.** BE-02's service signatures differ from the original argument order in the plan;
 later packages must use the actor-first signatures.
+
+## D-55 — Undo follows the versioned API prefix · PROPOSED (BE-06)
+
+D-22 predates the API versioning decision and names `POST /api/undo/{token}`. D-46 later requires
+every application route to use `/api/v1`; the BE-06 plan and route table use the versioned path.
+
+**Proposed decision.** The undo endpoint is `POST /api/v1/undo/{token}`. This applies D-46 to
+D-22 without changing the undo token or behavior contract.
+
+**Consequences.** FastAPI's generated schema exposes only the versioned route; clients follow the
+same prefix as every other versioned API operation.

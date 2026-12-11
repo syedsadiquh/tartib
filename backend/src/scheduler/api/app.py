@@ -27,7 +27,8 @@ from scheduler.api.errors import (
     internal_error_handler,
     validation_error_handler,
 )
-from scheduler.api.middleware import RequestContextMiddleware
+from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
+from scheduler.api.routers.undo import router as undo_router
 from scheduler.constants import API_PREFIX
 from scheduler.db import engine
 from scheduler.seed.seeder import seed_on_startup
@@ -88,7 +89,9 @@ def create_app() -> FastAPI:
             "`YYYY-MM-DD`, and JSON field names use `snake_case`. Every response carries an "
             '`X-Request-Id` header. Errors use `{"error": {"code", "message", '
             '"details"}}`; request validation returns HTTP 400. The interactive reference '
-            "is available at `/api/docs`, and the machine-readable schema at `/api/openapi.json`."
+            "is available at `/api/docs`, and the machine-readable schema at `/api/openapi.json`. "
+            "Mutations accept an optional `Idempotency-Key`; keys replay the stored JSON response "
+            "for the same method and path for 48 hours."
         ),
         version=__version__,
         docs_url="/api/docs",
@@ -96,10 +99,16 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
         openapi_tags=[
             {"name": "meta", "description": "Service health and API metadata."},
+            {
+                "name": "undo",
+                "description": "Reverse recent mutations with server-stored inverse actions.",
+            },
         ],
         lifespan=lifespan,
     )
+    app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
+    app.include_router(undo_router)
 
     @app.get(
         f"{API_PREFIX}/health",
@@ -133,10 +142,35 @@ def create_app() -> FastAPI:
             tags=app.openapi_tags,
         )
         for path_item in schema["paths"].values():
-            for operation in path_item.values():
+            for method, operation in path_item.items():
                 if not isinstance(operation, dict) or "responses" not in operation:
                     continue
+                if method.lower() in {"post", "patch", "delete"}:
+                    parameters = operation.setdefault("parameters", [])
+                    if not any(
+                        parameter.get("name") == "Idempotency-Key"
+                        and parameter.get("in") == "header"
+                        for parameter in parameters
+                        if isinstance(parameter, dict)
+                    ):
+                        parameters.append(
+                            {
+                                "name": "Idempotency-Key",
+                                "in": "header",
+                                "required": False,
+                                "description": (
+                                    "Optional client key for a JSON response replay "
+                                    "within 48 hours."
+                                ),
+                                "schema": {"type": "string"},
+                            }
+                        )
                 responses = operation["responses"]
+                if method.lower() in {"post", "patch", "delete"}:
+                    responses.setdefault(
+                        "409",
+                        _error_response("The request conflicts with current state or key use."),
+                    )
                 if "422" in responses:
                     del responses["422"]
                     responses["400"] = _error_response("Request validation failed.")

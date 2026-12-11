@@ -218,12 +218,14 @@ update sign_count → create session.
 **Spec:** UX-2, NFR-8, D-22
 **Files:** `services/undo.py`, `api/routers/undo.py`, `api/middleware.py` (idempotency)
 **Steps:**
-1. `undo.register(session, actor, kind, inverse: dict, label) -> UndoOut` (token, 15 s expiry).
+1. `undo.register(actor, session, kind, inverse: dict, label) -> UndoOut` (token, 15 s expiry; actor first per D-54).
 2. A registry maps `inverse["service"]` strings to callables, e.g. `"habits.unskip"`,
    `"tasks.unprogress"`, `"tasks.undefer"`, `"tasks.set_state"`, `"placements.restore"`.
-3. `POST /api/v1/undo/{token}` → same actor, unexpired, unused → run inverse, mark used, enqueue replan.
+3. `POST /api/v1/undo/{token}` (D-46 version prefix) → same actor, unexpired, unused → run inverse, mark used, enqueue replan.
 4. Idempotency middleware: for mutating requests with `Idempotency-Key`, look up; if found,
-   return stored response; else run and store (status + body) when status < 500.
+   return stored response; reject reuse on a different method/path; else run and store (status +
+   JSON body) when status < 500. Serialize concurrent requests with the same key and keep the
+   mutation and its response record in one database transaction. Keys expire after 48 hours.
 **Tests:** undo after expiry → 410 `UNDO_EXPIRED`; idempotent replay returns identical body without double effect.
 
 ### BE-07 — Tasks CRUD + validation + gates
