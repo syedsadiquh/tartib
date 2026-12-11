@@ -809,3 +809,21 @@ every channel are re-registered. The Next.js rewrite, by contrast, is already a 
   `/api/health` is gone; the web MSW fake answers `/api/v1/health` so the scaffold matches.
 - If a Google console redirect URI was ever registered under the unversioned path, add the v1 URL
   before the next `POST /api/v1/google/connect`; `redirect_uri_mismatch` is the only failure mode.
+
+## D-47 — Frame helper API · PROPOSED (EN-03)
+
+**Problem.** The EN-03 plan specifies the frame calculations and `task_allowed` behavior, but not
+the Python return type or callable signatures for `frames.py`.
+
+**Proposed decision.** `build_frames(inp)` returns a frozen `DayFrames` value containing the
+planning dates, ordered tuples of per-date frame and optional office intervals, and the rounded
+window bounds. The tuple representation keeps the result immutable using only the engine's
+allowed standard-library imports.
+`task_allowed(inp, frames, day, effort_key)` returns an `IntervalSet`, clipped to the frame and
+`window_start`, with the office interval subtracted only when `office_hours` precedes `tasks` and
+the effort is not allowed during office hours. An unrecognized effort key is treated as not
+office-allowed, preserving the office exclusion.
+
+**Consequences.** This keeps the helper pure and lets later placement phases reuse one computed
+set of frames. Confirm or revise the API before EN-03 merges; the implementation and tests currently
+follow this proposal.
