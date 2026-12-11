@@ -324,7 +324,26 @@ class PlanOutput:
     tasks: tuple[TaskResult, ...]
     habits: tuple[HabitResult, ...]
     prayers: tuple[PrayerResult, ...]
+
+@dataclass(frozen=True)
+class Change:
+    id: str
+    kind: str                            # create|move|resize|delete
+    group_key: str
+    ref_type: str; ref_id: UUID
+    placement_id: UUID | None
+    block_kind: str; title: str
+    from_interval: Interval | None; to_interval: Interval | None
+    cross_day: bool; delta_min: int
+    rule: RuleCode; reason: str
+    why: tuple[str, ...]
+    classification: str                  # safe|ask
+    requires: tuple[str, ...]
+    meta: Mapping[str, Any]
 ```
+
+`Change` is the pure engine value returned by `diff()`; the service serializes its intervals into
+the `from` and `to` objects shown in §8.3 (D-52, PROPOSED).
 
 ---
 
@@ -1041,7 +1060,10 @@ habit length, qada ordering, grid alignment, task-result completeness, and past 
 
 ### EN-13 — Diff, classification, requires
 **Depends on:** EN-11 **Size:** M
-**Files:** `engine/diff.py`, `engine/classify.py`
+**Files:** `engine/diff.py`, `engine/classify.py`, `engine/types.py`, `engine/__init__.py`
+**API:** `diff(current, out, inp)` pairs current and planned blocks by sorted group key, removes
+exact matches, computes deterministic IDs and transitive `requires`, and classifies each change
+after closure. `Change` is a frozen value with optional source/target intervals (D-52, PROPOSED).
 **Tests:** exact match → no change; same-day move safe; cross-day move ask; habit resize safe;
 create inside a released interval for a flagged task (A5 after a skip) → safe; create into free time ≥ 60 min ahead → safe; create starting in 30 min → ask; create that needs a
 habit shrink → ask; create for a flagged task → ask; `auto_apply_creates="never"` → ask; delete after task done → safe

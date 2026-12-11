@@ -11,6 +11,7 @@ EN-13 — and are re-exported here then, so callers only ever import
 
 from __future__ import annotations
 
+from scheduler.engine.diff import diff
 from scheduler.engine.invariants import EngineInvariantError
 from scheduler.engine.planner import plan
 from scheduler.engine.rules import (
@@ -25,6 +26,7 @@ from scheduler.engine.rules import (
     title_template,
 )
 from scheduler.engine.types import (
+    Change,
     CurrentBlock,
     DayFrameRule,
     DayOverride,
@@ -50,6 +52,7 @@ from scheduler.engine.types import (
 __all__ = [
     "RULES",
     "Category",
+    "Change",
     "CurrentBlock",
     "DayFrameRule",
     "DayOverride",
@@ -74,6 +77,7 @@ __all__ = [
     "TaskIn",
     "TaskResult",
     "category_of",
+    "diff",
     "format_title",
     "is_logged",
     "plan",

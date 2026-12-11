@@ -56,7 +56,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-10 Minimal shrink — added deadline-only minimal habit shrinking with head/tail evaluation, hard-habit blocker logs, floor protection, and task flag metrics; A3/A4 paths and edge cases pass.
 - [x] EN-11 Planner orchestration & precedence — added public `plan()` with configured phase order, stable output and flags, and conditional task explanations; pinned/prayer, A9, precedence reorder, office gate, and non-default settings cases pass.
 - [x] EN-12 Invariant checker — enforce the nine §7 guarantees with stable error codes for overlap, rank, chunk, office, deadline, habit, qada, grid, task-result, and time-window violations; 13 malformed-output cases pass, and D-51 proposes the diagnostic code vocabulary.
-- [ ] EN-13 Diff, classification, requires —
+- [x] EN-13 Diff, classification, requires — added exact-match removal, stable grouped pairing/IDs, D-14 safety classes, and transitive requires closure; 16 focused cases cover all decision classes and plan-to-current idempotence. D-52 records the proposed Change representation and delta rules.
 - [ ] EN-14 What-if —
 - [ ] EN-15 Acceptance & property suite —
 

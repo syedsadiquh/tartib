@@ -880,3 +880,21 @@ contexts such as frozen blocks and duplicate task results retain their own `INV_
 
 **Consequences.** Callers and tests can identify the broken guarantee without parsing error text.
 These codes are internal diagnostics; they do not alter persisted data or API contracts.
+
+## D-52 — Diff value shape and classification inputs · PROPOSED (EN-13)
+
+**Problem.** Engine §8 defines the serialized Change fields and ID digest but does not add a
+`Change` dataclass to §4. It also leaves `delta_min` behavior for create/delete rows implicit.
+The pure engine input has no task-origin field; D-14 instead says non-approved agent tasks never
+reach diff classification.
+
+**Proposed decision.** Define a frozen `Change` in `types.py` with the §8.3 fields and optional
+`Interval` values for `from` and `to`. Compute IDs as `c_` plus the first 12 hex digits of SHA-1
+over `kind|group_key|from|to`, where each interval is the pair of its ISO start/end values and a
+missing interval is empty. For `delta_min`, use target-minus-source start for moves, length delta
+for resizes, positive duration for creates, and negative duration for deletes. Diff classification
+assumes the service has filtered out agent-created tasks that lack auto-approval, as D-14 requires.
+
+**Consequences.** IDs and delta values are deterministic for the same typed input. The dataclass
+is an engine return type, while API serialization can map the intervals to the `from` and `to`
+objects in §8.3.
