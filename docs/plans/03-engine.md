@@ -975,6 +975,7 @@ window passed today → no block today.
 ### EN-07 — Chunking
 **Depends on:** EN-02 **Size:** S
 **Files:** `engine/chunking.py`
+**API:** `next_chunk(needed, usable, *, minimum, maximum, granularity, behaviour, units)` selects one grid-aligned chunk; `merge_units(units, minimum)` coalesces subtask weights in order.
 **Tests:** the table in §6.7 + `merge_units` cases ([15,15,15] m=30 → [30,15]→[45]; [45] → [45]; [10] → [10]).
 
 ### EN-08 — Ordering & dependencies
