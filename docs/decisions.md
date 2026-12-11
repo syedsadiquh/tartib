@@ -826,3 +826,17 @@ office-allowed, preserving the office exclusion.
 
 **Consequences.** This keeps the helper pure and lets later placement phases reuse one computed
 set of frames. The EN-03 implementation and tests follow this API.
+
+## D-48 — EN-04 work state and meeting references · PROPOSED (EN-04)
+
+**Problem.** The planner pseudocode constructs `State(inp)`, and the EN-04 tests call `place_fixed`
+on a State, but no module or fields for that shared work state are specified. `Meeting.id` is a
+string, while `Occupied.ref` and `Flag.subject_id` require UUIDs.
+
+**Proposed decision.** Add the smallest shared mutable `State` in `engine/state.py` with input,
+computed frames, occupancy, flags, log, and the set of pinned placement IDs already logged in this
+run. Normalize each meeting ID to a UUID5 using a fixed namespace before storing it in occupancy
+or a flag. Keep the original meeting ID unchanged in `PlanInput`.
+
+**Consequences.** The state is internal to a single pure plan run and does not change persisted or
+HTTP identifiers. Later packages may extend it when their phases need more work lists.

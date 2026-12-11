@@ -948,7 +948,11 @@ effort is not allowed during office hours. An unknown effort key is treated as o
 
 ### EN-04 — Meetings, pinned, frozen
 **Depends on:** EN-03 **Size:** S
-**Files:** `engine/fixed.py`
+**Files:** `engine/fixed.py`, `engine/state.py` (minimum shared work state required by §6.11)
+**API (D-48, PROPOSED):** `State(inp)` owns computed frames, occupancy, flags and log for one
+run. `place_meetings(st)`, `place_pinned(st)` and `place_frozen(st)` populate occupancy;
+`place_fixed(st, blocks, rank_key, conflict_code)` handles deterministically ordered meetings or
+pinned blocks. Meeting string IDs map to stable UUID5 values for `Occupied.ref` and `Flag` fields.
 **Tests:** unit-level only (call `place_fixed` directly on a State): conflicts are detected
 against pre-placed occupancy; `PINNED_LEFT_ALONE` logged once per block. The end-to-end pinned
 tests (pinned vs prayer conflict, A9) live in EN-11 / EN-15.
