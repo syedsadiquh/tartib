@@ -61,7 +61,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-15 Acceptance & property suite — added A1–A5/A9 acceptance coverage, Hypothesis determinism/idempotence/bounds/completeness properties, and the 60-task/8-habit/30-meeting benchmark; optimized interval normalization and task slot validation. Engine coverage is 96 %, perf stays under 500 ms, and `make check` is green (2026-12-11)
 
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
-- [ ] WK-01 Job queue (needed early: every mutation enqueues a replan) —
+- [x] WK-01 Job queue (needed early: every mutation enqueues a replan) — queue service and worker entry point were absent; added debounced enqueueing, skip-locked claims, retry handling and concurrency coverage
 - [ ] BE-01 App factory & errors —
 - [ ] BE-28 API route versioning (D-46) —
 - [ ] BE-02 Actor, activity, audit —
