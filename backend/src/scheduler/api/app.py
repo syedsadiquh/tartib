@@ -30,6 +30,7 @@ from scheduler.api.errors import (
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
 from scheduler.api.routers.secrets import router as secrets_router
+from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.undo import router as undo_router
 from scheduler.constants import API_PREFIX
 from scheduler.db import engine
@@ -113,12 +114,17 @@ def create_app() -> FastAPI:
                 "name": "auth",
                 "description": "Magic-link sign-in, the current owner and active sessions.",
             },
+            {
+                "name": "tasks",
+                "description": "Capture, read and filter tasks with their capture gates.",
+            },
         ],
         lifespan=lifespan,
     )
     app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(auth_router)
+    app.include_router(tasks_router)
     app.include_router(undo_router)
     app.include_router(secrets_router)
 
@@ -184,8 +190,14 @@ def create_app() -> FastAPI:
                         _error_response("The request conflicts with current state or key use."),
                     )
                 if "422" in responses:
-                    del responses["422"]
-                    responses["400"] = _error_response("Request validation failed.")
+                    content = (responses["422"] or {}).get("content") or {}
+                    schema_ref = ((content.get("application/json") or {}).get("schema") or {}).get(
+                        "$ref", ""
+                    )
+                    if schema_ref.endswith("HTTPValidationError"):
+                        # FastAPI's automatic body-validation response; the API answers 400.
+                        del responses["422"]
+                        responses["400"] = _error_response("Request validation failed.")
                 for response in responses.values():
                     if not isinstance(response, dict):
                         continue

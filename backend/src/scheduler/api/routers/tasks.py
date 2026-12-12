@@ -1,0 +1,130 @@
+"""Task create, read and list endpoints (BE-07)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from scheduler.api.deps import get_actor, get_session
+from scheduler.api.errors import DomainError, ErrorEnvelope
+from scheduler.constants import API_PREFIX
+from scheduler.schemas.tasks import TaskIn, TaskListOut, TaskOut
+from scheduler.services import tasks as tasks_service
+from scheduler.services.actor import ActorContext
+
+router = APIRouter(prefix=f"{API_PREFIX}/tasks", tags=["tasks"])
+
+
+def _validation_error(error: tasks_service.TaskValidationError) -> DomainError:
+    return DomainError(error.code, error.message, 422, error.details)
+
+
+@router.post(
+    "",
+    response_model=TaskOut,
+    status_code=201,
+    summary="Create a task",
+    description=(
+        "Creates a task from the capture sheet or an agent. Vocabulary keys must be enabled "
+        "(422 `UNKNOWN_VOCAB`), `est_min` must sit on the slot grid (422 `NOT_ON_GRID`), subtask "
+        "weights must add up to the estimate (422 `SUBTASK_WEIGHTS_MISMATCH`) and dependencies "
+        "must exist (422 `UNKNOWN_DEPENDENCY`). A missing calendar is inferred only from the "
+        "subject's configured default; otherwise it stays unset and `missing_calendar` is "
+        "reported in `gates`. Every create records activity and enqueues a replan."
+    ),
+    responses={
+        201: {"description": "The task is stored and returned with its gates."},
+        400: {"model": ErrorEnvelope, "description": "The payload failed schema validation."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        422: {"model": ErrorEnvelope, "description": "A task rule rejected the request."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def create_task(
+    payload: TaskIn,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TaskOut:
+    """Validate and persist one task."""
+    try:
+        return tasks_service.create(actor, session, payload)
+    except tasks_service.TaskValidationError as exc:
+        raise _validation_error(exc) from exc
+
+
+@router.get(
+    "",
+    response_model=TaskListOut,
+    summary="List tasks",
+    description=(
+        "Returns tasks newest-first by the chosen sort plus the tab counters (`all`, `inbox`, "
+        "`scheduled`, `overdue`, `backlog`, `done`, `by_agent`, `auto_approved`). Archived tasks "
+        "are always excluded and completed tasks drop out after seven days. Filters: `state` "
+        "(repeatable), `flagged`, `subject`, `q` (title ILIKE), `created_by=me|agent|any`, "
+        "`agent_name`, `auto_approved`, `deadline_before`."
+    ),
+    responses={
+        400: {"model": ErrorEnvelope, "description": "A filter value was invalid."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def list_tasks(
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+    state: Annotated[list[str] | None, Query(description="Repeat for several states.")] = None,
+    flagged: bool | None = None,
+    subject: str | None = None,
+    q: str | None = None,
+    created_by: Annotated[str, Query(pattern="^(me|agent|any)$")] = "any",
+    agent_name: str | None = None,
+    auto_approved: bool | None = None,
+    deadline_before: datetime | None = None,
+    sort: Annotated[str, Query(pattern="^(deadline|created|priority)$")] = "deadline",
+) -> TaskListOut:
+    """Filter and serialise the task list with its counters."""
+    del actor
+    items, counters = tasks_service.list_tasks(
+        session,
+        states=state,
+        flagged=flagged,
+        subject=subject,
+        q=q,
+        created_by=created_by,
+        agent_name=agent_name,
+        auto_approved=auto_approved,
+        deadline_before=deadline_before,
+        sort=sort,
+    )
+    return TaskListOut(items=items, counts=counters)
+
+
+@router.get(
+    "/{task_id}",
+    response_model=TaskOut,
+    summary="Read one task",
+    description=(
+        "Returns the task with its gates, subtasks, dependency states and every active block. "
+        "Archived tasks are reported as missing."
+    ),
+    responses={
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such task exists."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def get_task(
+    task_id: UUID,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TaskOut:
+    """Return one task or 404."""
+    del actor
+    task = tasks_service.get(session, task_id)
+    if task is None:
+        raise DomainError("TASK_NOT_FOUND", f"Task {task_id} does not exist.", 404)
+    return task

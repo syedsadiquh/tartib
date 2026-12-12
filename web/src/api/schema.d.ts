@@ -248,6 +248,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tasks
+         * @description Returns tasks newest-first by the chosen sort plus the tab counters (`all`, `inbox`, `scheduled`, `overdue`, `backlog`, `done`, `by_agent`, `auto_approved`). Archived tasks are always excluded and completed tasks drop out after seven days. Filters: `state` (repeatable), `flagged`, `subject`, `q` (title ILIKE), `created_by=me|agent|any`, `agent_name`, `auto_approved`, `deadline_before`.
+         */
+        get: operations["list_tasks_api_v1_tasks_get"];
+        put?: never;
+        /**
+         * Create a task
+         * @description Creates a task from the capture sheet or an agent. Vocabulary keys must be enabled (422 `UNKNOWN_VOCAB`), `est_min` must sit on the slot grid (422 `NOT_ON_GRID`), subtask weights must add up to the estimate (422 `SUBTASK_WEIGHTS_MISMATCH`) and dependencies must exist (422 `UNKNOWN_DEPENDENCY`). A missing calendar is inferred only from the subject's configured default; otherwise it stays unset and `missing_calendar` is reported in `gates`. Every create records activity and enqueues a replan.
+         */
+        post: operations["create_task_api_v1_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one task
+         * @description Returns the task with its gates, subtasks, dependency states and every active block. Archived tasks are reported as missing.
+         */
+        get: operations["get_task_api_v1_tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/undo/{token}": {
         parameters: {
             query?: never;
@@ -345,6 +389,23 @@ export interface components {
             status: "accepted";
         };
         /**
+         * DepOut
+         * @description A dependency's identity and whether it still blocks placement.
+         */
+        DepOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** State */
+            state: string;
+            /** Fully Placed */
+            fully_placed: boolean;
+        };
+        /**
          * DisplayNameIn
          * @description The only profile field the owner can change.
          */
@@ -374,6 +435,25 @@ export interface components {
          */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * FlagOut
+         * @description Why a task could not be fully placed, mirrored from the engine's flag.
+         */
+        FlagOut: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Short Min */
+            short_min?: number | null;
+            /** Raised At */
+            raised_at?: string | null;
+            /**
+             * Levers
+             * @default []
+             */
+            levers: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -464,6 +544,66 @@ export interface components {
             name: string;
         };
         /**
+         * PlacementBrief
+         * @description One calendar block the app owns, without its Google identifiers.
+         */
+        PlacementBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Calendar Id
+             * Format: uuid
+             */
+            calendar_id: string;
+            /** Calendar Color */
+            calendar_color: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Chunk Index */
+            chunk_index?: number | null;
+            /** Chunk Count */
+            chunk_count?: number | null;
+        };
+        /**
+         * RecurrenceIn
+         * @description Template rule materialised into plain instances by the worker (D-20).
+         */
+        RecurrenceIn: {
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "daily" | "weekly";
+            /**
+             * Interval
+             * @default 1
+             */
+            interval: number;
+            /** Weekdays */
+            weekdays?: number[] | null;
+            /** Until */
+            until?: string | null;
+            /** Count */
+            count?: number | null;
+        };
+        /**
          * SecretSetIn
          * @description Write-only secret value accepted by the settings API.
          */
@@ -520,6 +660,205 @@ export interface components {
             ip: string | null;
             /** Current */
             current: boolean;
+        };
+        /**
+         * SubtaskIn
+         * @description One weighted slice of a task; weights must sum to the estimate.
+         */
+        SubtaskIn: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name: string;
+            /** Weight Min */
+            weight_min: number;
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+        };
+        /**
+         * SubtaskOut
+         * @description A subtask row, including its completion and drop state.
+         */
+        SubtaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Weight Min */
+            weight_min: number;
+            /** Sort */
+            sort: number;
+            /** Done */
+            done: boolean;
+            /** Dropped */
+            dropped: boolean;
+        };
+        /**
+         * TaskCounts
+         * @description Tab counters for `GET /api/v1/tasks`.
+         */
+        TaskCounts: {
+            /** All */
+            all: number;
+            /** Inbox */
+            inbox: number;
+            /** Scheduled */
+            scheduled: number;
+            /** Overdue */
+            overdue: number;
+            /** Backlog */
+            backlog: number;
+            /** Done */
+            done: number;
+            /** By Agent */
+            by_agent: number;
+            /** Auto Approved */
+            auto_approved: number;
+        };
+        /**
+         * TaskIn
+         * @description Everything a caller may set when creating a task.
+         */
+        TaskIn: {
+            /** Title */
+            title: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Est Min */
+            est_min?: number | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Split Key */
+            split_key?: string | null;
+            /** Subject Key */
+            subject_key?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /** Min Chunk Min */
+            min_chunk_min?: number | null;
+            /**
+             * Depends On
+             * @default []
+             */
+            depends_on: string[];
+            /**
+             * Subtasks
+             * @default []
+             */
+            subtasks: components["schemas"]["SubtaskIn"][];
+            /** Deferred Until */
+            deferred_until?: string | null;
+            recurrence?: components["schemas"]["RecurrenceIn"] | null;
+            /**
+             * State
+             * @default inbox
+             * @enum {string}
+             */
+            state: "inbox" | "backlog";
+        };
+        /**
+         * TaskListOut
+         * @description One page of tasks plus the counters the task list tabs need.
+         */
+        TaskListOut: {
+            /** Items */
+            items: components["schemas"]["TaskOut"][];
+            counts: components["schemas"]["TaskCounts"];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * TaskOut
+         * @description A task with its gates, dependencies, subtasks and current blocks.
+         */
+        TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Notes */
+            notes: string;
+            /** Est Min */
+            est_min: number | null;
+            /** Priority Key */
+            priority_key: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Effort Key */
+            effort_key: string | null;
+            /** Split Key */
+            split_key: string;
+            /** Subject Key */
+            subject_key: string | null;
+            /** Calendar Id */
+            calendar_id: string | null;
+            /** Calendar Inferred */
+            calendar_inferred: boolean;
+            /** Min Chunk Min */
+            min_chunk_min: number | null;
+            /** State */
+            state: string;
+            /** Logged Min */
+            logged_min: number;
+            /** Remaining Min */
+            remaining_min: number | null;
+            /** Deferred Until */
+            deferred_until: string | null;
+            flag: components["schemas"]["FlagOut"] | null;
+            /** Gates */
+            gates: string[];
+            /** Subtasks */
+            subtasks: components["schemas"]["SubtaskOut"][];
+            /** Depends On */
+            depends_on: components["schemas"]["DepOut"][];
+            /** Placements */
+            placements: components["schemas"]["PlacementBrief"][];
+            next_block: components["schemas"]["PlacementBrief"] | null;
+            /** Created By */
+            created_by: string;
+            /** Created Auto Approved */
+            created_auto_approved: boolean;
+            /** Updated By */
+            updated_by: string;
+            /** Updated Auto Approved */
+            updated_auto_approved: boolean;
+            /** Is Ai */
+            is_ai: boolean;
+            /** Is Auto */
+            is_auto: boolean;
+            /** Source */
+            source: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * UndoResult
@@ -1399,6 +1738,224 @@ export interface operations {
             };
             /** @description Refusing to remove the last login method. */
             409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_tasks_api_v1_tasks_get: {
+        parameters: {
+            query?: {
+                /** @description Repeat for several states. */
+                state?: string[] | null;
+                flagged?: boolean | null;
+                subject?: string | null;
+                q?: string | null;
+                created_by?: string;
+                agent_name?: string | null;
+                auto_approved?: boolean | null;
+                deadline_before?: string | null;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_task_api_v1_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskIn"];
+            };
+        };
+        responses: {
+            /** @description The task is stored and returned with its gates. */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description The payload failed schema validation. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A task rule rejected the request. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_task_api_v1_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such task exists. */
+            404: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;
