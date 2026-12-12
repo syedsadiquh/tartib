@@ -37,6 +37,7 @@ from scheduler.api.routers.plan import router as plan_router
 from scheduler.api.routers.prayers import router as prayers_router
 from scheduler.api.routers.read_models import router as read_models_router
 from scheduler.api.routers.secrets import router as secrets_router
+from scheduler.api.routers.settings import router as settings_router
 from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.undo import router as undo_router
 from scheduler.constants import API_PREFIX
@@ -151,6 +152,7 @@ def create_app() -> FastAPI:
     app.include_router(placements_router)
     app.include_router(undo_router)
     app.include_router(secrets_router)
+    app.include_router(settings_router)
 
     @app.get(
         f"{API_PREFIX}/health",
