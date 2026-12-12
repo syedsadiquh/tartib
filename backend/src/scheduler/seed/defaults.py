@@ -106,6 +106,10 @@ PRAYER_NOTIFY_LEAD_MIN = 0
 # BE-13: keep an additional week of prayer instances for post-Isha qada placement.
 PRAYER_SNAPSHOT_BUFFER_DAYS = 7
 SUPPRESSED_CHANGE_TTL_HOURS = 24
+#: BE-27: the live version treats the worker as stale after this long without a heartbeat.
+WORKER_HEARTBEAT_STALE_SEC = 120
+#: BE-27: window behind ``safe_applied_last_min`` on the live version payload.
+SAFE_APPLIED_WINDOW_SEC = 60
 
 #: IN-07: AlAdhan method names, recorded from ``GET /methods`` on 2026-12-12. Used only as the
 #: offline fallback for the settings picker — id 6 is not published by the API.

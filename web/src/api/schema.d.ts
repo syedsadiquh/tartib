@@ -248,6 +248,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List current decisions */
+        get: operations["list_decisions_api_v1_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/{task_id}/levers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview overload levers */
+        get: operations["get_task_levers_api_v1_decisions__task_id__levers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/{task_id}/lever": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply an overload lever */
+        post: operations["apply_task_lever_api_v1_decisions__task_id__lever_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/day-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List day window overrides */
+        get: operations["list_day_overrides_api_v1_day_overrides_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/day-overrides/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a day window override */
+        put: operations["put_day_override_api_v1_day_overrides__day__put"];
+        post?: never;
+        /** Clear a day window override */
+        delete: operations["delete_day_override_api_v1_day_overrides__day__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks": {
         parameters: {
             query?: never;
@@ -512,6 +598,353 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List engine decisions */
+        get: operations["get_engine_log_api_v1_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List entity activity history */
+        get: operations["get_activity_api_v1_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prayers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List prayers for a day
+         * @description Returns the enabled prayers for the local date, their preferred anchors, validity windows, active blocks, qada state and AlAdhan drift report. Missing prayer location is returned as a day flag while fixed-time prayers remain available.
+         */
+        get: operations["list_prayers_api_v1_prayers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prayers/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List prayers for a week
+         * @description Returns seven compact local-day prayer reports starting at `from` (or today).
+         */
+        get: operations["list_prayer_week_api_v1_prayers_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prayers/{prayer_id}/prayed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a prayer as prayed
+         * @description Marks the prayer done at the supplied timezone-aware instant (defaults to now), releases the remaining block from its next grid boundary, records an undo action and queues a replan. If its event is already in Google Calendar, the shared writer updates that event before the database change commits.
+         */
+        post: operations["mark_prayed_api_v1_prayers__prayer_id__prayed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prayers/{prayer_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move and complete a qada prayer
+         * @description Moves a pending qada block earlier, pins it as user-owned and marks it prayed. The shared calendar writer updates its event before the database change commits. The action is undoable and queues a replan.
+         */
+        post: operations["move_qada_api_v1_prayers__prayer_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get today's schedule */
+        get: operations["get_today_api_v1_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a week's schedule */
+        get: operations["get_week_api_v1_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply accepted plan changes
+         * @description Writes accepted changes through the calendar writer and stores them atomically.
+         */
+        post: operations["apply_plan_api_v1_plan_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the scheduler
+         * @description Builds a database snapshot and stores a proposed plan without applying changes.
+         */
+        post: operations["run_plan_api_v1_plan_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the current proposal */
+        get: operations["current_plan_api_v1_plan_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the current diff or compute one
+         * @description Returns the proposed run, creating a new manual dry run when none exists.
+         */
+        get: operations["plan_diff_api_v1_plan_diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject proposed changes
+         * @description Suppresses selected deterministic changes for 24 hours.
+         */
+        post: operations["reject_plan_api_v1_plan_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent plan runs */
+        get: operations["list_plan_runs_api_v1_plan_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placements/{placement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Placement */
+        get: operations["get_placement_api_v1_placements__placement_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Placement */
+        post: operations["create_placement_api_v1_placements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placements/{placement_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Placement */
+        post: operations["move_placement_api_v1_placements__placement_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placements/{placement_id}/unpin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpin Placement */
+        post: operations["unpin_placement_api_v1_placements__placement_id__unpin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placements/{placement_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Progress Placement */
+        post: operations["progress_placement_api_v1_placements__placement_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/undo/{token}": {
         parameters: {
             query?: never;
@@ -572,6 +1005,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read all settings */
+        get: operations["get_settings_api_v1_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a settings section */
+        patch: operations["patch_settings_api_v1_settings__section__patch"];
+        trace?: never;
+    };
+    "/api/v1/settings/{section}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset one settings section */
+        post: operations["reset_settings_api_v1_settings__section__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export settings */
+        get: operations["export_settings_api_v1_settings_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview or import settings */
+        post: operations["import_settings_api_v1_settings_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/precedence/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview a precedence order */
+        post: operations["preview_precedence_api_v1_settings_precedence_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List settings and security audit history */
+        get: operations["get_audit_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vocab/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List vocabulary options */
+        get: operations["get_vocab_api_v1_vocab__kind__get"];
+        put?: never;
+        /** Add a vocabulary option */
+        post: operations["create_vocab_api_v1_vocab__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vocab/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove or disable a vocabulary option */
+        delete: operations["delete_vocab_api_v1_vocab__kind___item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename or update a vocabulary option */
+        patch: operations["patch_vocab_api_v1_vocab__kind___item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/vocab/{kind}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set vocabulary order */
+        post: operations["reorder_vocab_api_v1_vocab__kind__reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the live data version
+         * @description Cheap polling endpoint for the open app: returns the database's schedule version, the latest plan run, the ask count of the proposed plan, how many safe changes were applied in the last minute, and whether the worker has a fresh heartbeat. The client refetches its read models when `data_version` changes.
+         */
+        get: operations["read_version_api_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -607,6 +1232,366 @@ export interface components {
              * @constant
              */
             status: "accepted";
+        };
+        /** ActivityItemOut */
+        ActivityItemOut: {
+            /** Id */
+            id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Kind */
+            kind: string;
+            /** Summary */
+            summary: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Actor */
+            actor: string;
+            /** Is Ai */
+            is_ai: boolean;
+            /** Auto Approved */
+            auto_approved: boolean;
+        };
+        /** ActivityListOut */
+        ActivityListOut: {
+            /** Items */
+            items: components["schemas"]["ActivityItemOut"][];
+        };
+        /** AuditItemOut */
+        AuditItemOut: {
+            /** Id */
+            id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Actor */
+            actor: string;
+            /** Area */
+            area: string;
+            /** Action */
+            action: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AuditListOut */
+        AuditListOut: {
+            /** Items */
+            items: components["schemas"]["AuditItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** BlockOut */
+        BlockOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "meeting" | "prayer" | "qada" | "habit" | "task_chunk" | "pinned";
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Minutes */
+            minutes: number;
+            /** Ref Type */
+            ref_type: string;
+            /**
+             * Ref Id
+             * Format: uuid
+             */
+            ref_id: string;
+            /** Calendar Color */
+            calendar_color: string;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** State */
+            state: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Compressed From */
+            compressed_from?: number | null;
+            /** Chunk Index */
+            chunk_index?: number | null;
+            /** Chunk Count */
+            chunk_count?: number | null;
+            /**
+             * Overflow
+             * @default false
+             */
+            overflow: boolean;
+            /**
+             * Why
+             * @default []
+             */
+            why: string[];
+            /**
+             * Is Ai
+             * @default false
+             */
+            is_ai: boolean;
+            /**
+             * Is Auto
+             * @default false
+             */
+            is_auto: boolean;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /** Rule */
+            rule?: string | null;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "move" | "resize" | "delete";
+            /** Group Key */
+            group_key: string;
+            /** Ref Type */
+            ref_type: string;
+            /**
+             * Ref Id
+             * Format: uuid
+             */
+            ref_id: string;
+            /** Placement Id */
+            placement_id: string | null;
+            /** Block Kind */
+            block_kind: string;
+            /** Title */
+            title: string;
+            from_interval: components["schemas"]["IntervalOut"] | null;
+            to_interval: components["schemas"]["IntervalOut"] | null;
+            /** Cross Day */
+            cross_day: boolean;
+            /** Delta Min */
+            delta_min: number;
+            /** Rule */
+            rule: string;
+            /** Reason */
+            reason: string;
+            /** Why */
+            why: string[];
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "safe" | "ask";
+            /** Requires */
+            requires: string[];
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        /** CurrentBlockOut */
+        CurrentBlockOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "meeting" | "prayer" | "qada" | "habit" | "task_chunk" | "pinned";
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Minutes */
+            minutes: number;
+            /** Ref Type */
+            ref_type: string;
+            /**
+             * Ref Id
+             * Format: uuid
+             */
+            ref_id: string;
+            /** Calendar Color */
+            calendar_color: string;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** State */
+            state: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Compressed From */
+            compressed_from?: number | null;
+            /** Chunk Index */
+            chunk_index?: number | null;
+            /** Chunk Count */
+            chunk_count?: number | null;
+            /**
+             * Overflow
+             * @default false
+             */
+            overflow: boolean;
+            /**
+             * Why
+             * @default []
+             */
+            why: string[];
+            /**
+             * Is Ai
+             * @default false
+             */
+            is_ai: boolean;
+            /**
+             * Is Auto
+             * @default false
+             */
+            is_auto: boolean;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /** Rule */
+            rule?: string | null;
+            /** Progress Min */
+            progress_min: number;
+            /** Actions */
+            actions: string[];
+        };
+        /** DayOverrideDeleteOut */
+        DayOverrideDeleteOut: {
+            /** Deleted */
+            deleted: boolean;
+            undo: components["schemas"]["UndoOut"];
+        };
+        /** DayOverrideListOut */
+        DayOverrideListOut: {
+            /** Items */
+            items: components["schemas"]["DayOverrideOut"][];
+        };
+        /** DayOverrideMutationOut */
+        DayOverrideMutationOut: {
+            override: components["schemas"]["DayOverrideOut"];
+            undo: components["schemas"]["UndoOut"];
+        };
+        /** DayOverrideOut */
+        DayOverrideOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Earliest Block */
+            earliest_block: string | null;
+            /** Latest Block End */
+            latest_block_end: string | null;
+            /** Reason */
+            reason: string;
+            /** Created By */
+            created_by: string;
+        };
+        /** DayOverridePutIn */
+        DayOverridePutIn: {
+            /** Earliest Block */
+            earliest_block?: string | null;
+            /** Latest Block End */
+            latest_block_end?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** DecisionFlagOut */
+        DecisionFlagOut: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "overload" | "needs_fields" | "blocked" | "prayer";
+            /** Code */
+            code: string;
+            /** Subject Type */
+            subject_type: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Needed Min */
+            needed_min: number | null;
+            /** Placed Min */
+            placed_min: number | null;
+            /** Short Min */
+            short_min: number | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Levers */
+            levers: string[];
+            /** Blocked By */
+            blocked_by: string[];
+        };
+        /** DecisionsOut */
+        DecisionsOut: {
+            /** Flags */
+            flags: components["schemas"]["DecisionFlagOut"][];
+            /** Import Batches Pending */
+            import_batches_pending: number;
+            /** Agent Proposals Pending */
+            agent_proposals_pending: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
         };
         /**
          * DeferIn
@@ -654,6 +1639,61 @@ export interface components {
             /** Display Name */
             display_name: string;
         };
+        /** EngineLogItemOut */
+        EngineLogItemOut: {
+            /** Id */
+            id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Rule */
+            rule: string;
+            /** Category */
+            category: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Effect */
+            effect: {
+                [key: string]: unknown;
+            };
+            /** Actor */
+            actor: string;
+            /** Is Ai */
+            is_ai: boolean;
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Undo Token */
+            undo_token?: string | null;
+        };
+        /** EngineLogListOut */
+        EngineLogListOut: {
+            /** Items */
+            items: components["schemas"]["EngineLogItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Counts By Category */
+            counts_by_category: {
+                [key: string]: number;
+            };
+        };
+        /** EngineNoticeOut */
+        EngineNoticeOut: {
+            /** Rule */
+            rule: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
         /**
          * ErrorBody
          * @description One machine-readable API error.
@@ -676,25 +1716,6 @@ export interface components {
          */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
-        };
-        /**
-         * FlagOut
-         * @description Why a task could not be fully placed, mirrored from the engine's flag.
-         */
-        FlagOut: {
-            /** Code */
-            code: string;
-            /** Detail */
-            detail: string;
-            /** Short Min */
-            short_min?: number | null;
-            /** Raised At */
-            raised_at?: string | null;
-            /**
-             * Levers
-             * @default []
-             */
-            levers: string[];
         };
         /**
          * FreedIntervalOut
@@ -858,7 +1879,7 @@ export interface components {
             compressions_this_week: number;
             /** Is Hard */
             is_hard: boolean;
-            today: components["schemas"]["HabitTodayOut"];
+            today: components["schemas"]["scheduler__schemas__habits__HabitTodayOut"];
             /**
              * Active From
              * Format: date
@@ -980,32 +2001,6 @@ export interface components {
             message: string;
         };
         /**
-         * HabitTodayOut
-         * @description Today's occurrence of a habit, with its block when the planner placed one.
-         */
-        HabitTodayOut: {
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Occurrence State */
-            occurrence_state?: ("scheduled" | "done" | "skipped" | "missed") | null;
-            /** Planned Min */
-            planned_min?: number | null;
-            /**
-             * Actual Min
-             * @default 0
-             */
-            actual_min: number;
-            /**
-             * Compressed Min
-             * @default 0
-             */
-            compressed_min: number;
-            block?: components["schemas"]["PlacementBrief"] | null;
-        };
-        /**
          * HealthResponse
          * @description Liveness response used by deployment probes.
          */
@@ -1015,6 +2010,59 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** IntervalOut */
+        IntervalOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /** LeverCandidateOut */
+        LeverCandidateOut: {
+            /**
+             * Lever
+             * @enum {string}
+             */
+            lever: "push_deadline" | "skip_habit" | "make_time" | "reduce_task";
+            /** Label */
+            label: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Effect Text */
+            effect_text: string;
+            /** Clears Flag */
+            clears_flag: boolean;
+            /** Cost Text */
+            cost_text: string;
+        };
+        /** LeverIn */
+        LeverIn: {
+            /**
+             * Lever
+             * @enum {string}
+             */
+            lever: "push_deadline" | "skip_habit" | "make_time" | "reduce_task";
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** LeverOut */
+        LeverOut: {
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            undo?: components["schemas"]["UndoOut"] | null;
         };
         /**
          * LogoutOut
@@ -1045,6 +2093,20 @@ export interface components {
             has_passkey: boolean;
             /** Google Connected */
             google_connected: boolean;
+        };
+        /** NextPrayerOut */
+        NextPrayerOut: {
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Countdown Min */
+            countdown_min: number;
+            /** Progress Pct */
+            progress_pct: number;
         };
         /**
          * PasskeyLoginIn
@@ -1088,6 +2150,82 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PlacementActionOut */
+        PlacementActionOut: {
+            block?: components["schemas"]["PlacementBlockOut"] | null;
+            undo: components["schemas"]["UndoOut"];
+        };
+        /** PlacementBlockOut */
+        PlacementBlockOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Minutes */
+            minutes: number;
+            /** Ref Type */
+            ref_type: string;
+            /**
+             * Ref Id
+             * Format: uuid
+             */
+            ref_id: string;
+            /** Calendar Color */
+            calendar_color: string;
+            /** Effort Key */
+            effort_key: string | null;
+            /** Priority Key */
+            priority_key: string | null;
+            /** State */
+            state: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Why */
+            why: string[];
+            /** Rule */
+            rule: string | null;
+            /** Compressed From */
+            compressed_from?: number | null;
+            /** Chunk Index */
+            chunk_index?: number | null;
+            /** Chunk Count */
+            chunk_count?: number | null;
+            /**
+             * Overflow
+             * @default false
+             */
+            overflow: boolean;
+            /**
+             * Is Ai
+             * @default false
+             */
+            is_ai: boolean;
+            /**
+             * Is Auto
+             * @default false
+             */
+            is_auto: boolean;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+        };
         /**
          * PlacementBrief
          * @description One calendar block the app owns, without its Google identifiers.
@@ -1126,6 +2264,255 @@ export interface components {
             /** Chunk Count */
             chunk_count?: number | null;
         };
+        /** PlacementCreateIn */
+        PlacementCreateIn: {
+            /** Task Id */
+            task_id?: string | null;
+            /** Habit Id */
+            habit_id?: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /** PlacementDetailOut */
+        PlacementDetailOut: {
+            block: components["schemas"]["PlacementBlockOut"];
+            /** History */
+            history: {
+                [key: string]: unknown;
+            }[];
+            /** Actions */
+            actions: string[];
+        };
+        /** PlacementMoveIn */
+        PlacementMoveIn: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** End */
+            end?: string | null;
+        };
+        /** PlacementProgressIn */
+        PlacementProgressIn: {
+            /**
+             * Minutes
+             * @enum {integer}
+             */
+            minutes: 15 | 30;
+        };
+        /** PlanApplyIn */
+        PlanApplyIn: {
+            /**
+             * Plan Run Id
+             * Format: uuid
+             */
+            plan_run_id: string;
+            /** Accept */
+            accept: string[];
+            /** Overrides */
+            overrides?: {
+                [key: string]: components["schemas"]["IntervalOut"];
+            };
+            /** Confirm */
+            confirm: boolean;
+        };
+        /** PlanBadgeOut */
+        PlanBadgeOut: {
+            /** Proposed Run Id */
+            proposed_run_id: string | null;
+            /** Ask Count */
+            ask_count: number;
+            /** Safe Count */
+            safe_count: number;
+        };
+        /** PlanRejectIn */
+        PlanRejectIn: {
+            /**
+             * Plan Run Id
+             * Format: uuid
+             */
+            plan_run_id: string;
+            /** Change Ids */
+            change_ids?: string[] | null;
+        };
+        /** PlanRunIn */
+        PlanRunIn: {
+            /**
+             * Drop Hints
+             * @default false
+             */
+            drop_hints: boolean;
+        };
+        /** PlanRunOut */
+        PlanRunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "proposed" | "applied" | "rejected" | "superseded" | "failed" | "empty";
+            /** Trigger */
+            trigger: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Flags */
+            flags: components["schemas"]["scheduler__schemas__plan__FlagOut"][];
+            summary: components["schemas"]["PlanSummaryOut"];
+            /**
+             * Auto Applied Count
+             * @default 0
+             */
+            auto_applied_count: number;
+            /** Error */
+            error?: string | null;
+        };
+        /** PlanRunsOut */
+        PlanRunsOut: {
+            /** Runs */
+            runs: components["schemas"]["PlanRunOut"][];
+        };
+        /** PlanSummaryOut */
+        PlanSummaryOut: {
+            /** Create */
+            create: number;
+            /** Move */
+            move: number;
+            /** Resize */
+            resize: number;
+            /** Delete */
+            delete: number;
+            /** Safe */
+            safe: number;
+            /** Ask */
+            ask: number;
+            /** Flags */
+            flags: number;
+        };
+        /** PrayerActionOut */
+        PrayerActionOut: {
+            prayer: components["schemas"]["PrayerOut"];
+            undo: components["schemas"]["UndoOut"];
+        };
+        /** PrayerBlockOut */
+        PrayerBlockOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /** PrayerDayOut */
+        PrayerDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Prayers */
+            prayers: components["schemas"]["PrayerOut"][];
+            /** Flags */
+            flags: string[];
+        };
+        /** PrayerDriftOut */
+        PrayerDriftOut: {
+            /** Source */
+            source: string | null;
+            /** Reference At */
+            reference_at: string | null;
+            /** Drift Min */
+            drift_min: number | null;
+            /** Drift Flag */
+            drift_flag: boolean;
+            /** Flags */
+            flags: string[];
+        };
+        /** PrayerMoveIn */
+        PrayerMoveIn: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** PrayerOut */
+        PrayerOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Anchor
+             * Format: date-time
+             */
+            anchor: string;
+            window: components["schemas"]["PrayerBlockOut"];
+            block: components["schemas"]["PrayerBlockOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "normal" | "shifted" | "qada" | "prayed";
+            /** Qada Index */
+            qada_index: number | null;
+            drift: components["schemas"]["PrayerDriftOut"];
+            /** Next */
+            next: boolean;
+            /** Countdown Min */
+            countdown_min: number | null;
+            /** Rule */
+            rule: string;
+        };
+        /** PrayerPrayedIn */
+        PrayerPrayedIn: {
+            /** At */
+            at?: string | null;
+        };
+        /** PrayerWeekOut */
+        PrayerWeekOut: {
+            /** Days */
+            days: components["schemas"]["PrayerDayOut"][];
+        };
+        /** PrecedencePreviewIn */
+        PrecedencePreviewIn: {
+            /** Order */
+            order: string[];
+        };
+        /** PrecedencePreviewOut */
+        PrecedencePreviewOut: {
+            /** Warnings */
+            warnings: string[];
+            changes_this_week: components["schemas"]["PlanSummaryOut"];
+            /** Sample Changes */
+            sample_changes: components["schemas"]["ChangeOut"][];
+        };
         /**
          * ProgressIn
          * @description Exactly one way to report progress: minutes, a completion, or subtasks ticked.
@@ -1137,6 +2524,54 @@ export interface components {
             done?: boolean | null;
             /** Subtask Ids */
             subtask_ids?: string[] | null;
+        };
+        /** ProposalBlockOut */
+        ProposalBlockOut: {
+            /** Change Id */
+            change_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "move" | "resize" | "delete";
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "safe" | "ask";
+            /** Title */
+            title: string;
+            /** Ref Type */
+            ref_type: string;
+            /**
+             * Ref Id
+             * Format: uuid
+             */
+            ref_id: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Block Kind */
+            block_kind: string;
+            /** Calendar Color */
+            calendar_color: string;
+            /** From Interval */
+            from_interval?: {
+                [key: string]: string;
+            } | null;
+            /** To Interval */
+            to_interval?: {
+                [key: string]: string;
+            } | null;
+            /** Rule */
+            rule: string;
+            /** Reason */
+            reason: string;
+            /** Why */
+            why: string[];
+            /** Requires */
+            requires: string[];
+            /** Actions */
+            actions: string[];
         };
         /**
          * RecurrenceIn
@@ -1217,6 +2652,106 @@ export interface components {
             ip: string | null;
             /** Current */
             current: boolean;
+        };
+        /** SettingsExportOut */
+        SettingsExportOut: {
+            /** Version */
+            version: number;
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Settings */
+            settings: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Vocab */
+            vocab: {
+                [key: string]: unknown;
+            }[];
+            /** Calendars Routing By Name */
+            calendars_routing_by_name: {
+                [key: string]: string;
+            };
+        };
+        /** SettingsImportIn */
+        SettingsImportIn: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
+        /** SettingsImportOut */
+        SettingsImportOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Sections */
+            sections: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Vocab */
+            vocab: {
+                [key: string]: number;
+            };
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Meta */
+            meta: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Json Schema */
+            json_schema: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** SettingsPatchIn */
+        SettingsPatchIn: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
+        };
+        /** SettingsResetIn */
+        SettingsResetIn: {
+            /** Confirm */
+            confirm: boolean;
+        };
+        /** SettingsSectionOut */
+        SettingsSectionOut: {
+            /** Section */
+            section: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
         };
         /**
          * StateIn
@@ -1377,6 +2912,16 @@ export interface components {
              */
             state: "inbox" | "backlog";
         };
+        /** TaskLeversOut */
+        TaskLeversOut: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Levers */
+            levers: components["schemas"]["LeverCandidateOut"][];
+        };
         /**
          * TaskListOut
          * @description One page of tasks plus the counters the task list tabs need.
@@ -1430,7 +2975,7 @@ export interface components {
             completed_at: string | null;
             /** Deferred Until */
             deferred_until: string | null;
-            flag: components["schemas"]["FlagOut"] | null;
+            flag: components["schemas"]["scheduler__schemas__common__FlagOut"] | null;
             /** Gates */
             gates: string[];
             /** Subtasks */
@@ -1503,6 +3048,46 @@ export interface components {
             /** State */
             state?: ("inbox" | "backlog") | null;
         };
+        /** TodayOut */
+        TodayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            stats: components["schemas"]["TodayStatsOut"];
+            current_block: components["schemas"]["CurrentBlockOut"] | null;
+            next_prayer: components["schemas"]["NextPrayerOut"] | null;
+            /** Timeline */
+            timeline: components["schemas"]["BlockOut"][];
+            /** Habits Today */
+            habits_today: components["schemas"]["scheduler__schemas__today__HabitTodayOut"][];
+            /** Engine Notices */
+            engine_notices: components["schemas"]["EngineNoticeOut"][];
+            /** Up Next */
+            up_next: components["schemas"]["BlockOut"][];
+            plan: components["schemas"]["PlanBadgeOut"];
+            /** Flags Count */
+            flags_count: number;
+            /** Proposals */
+            proposals: components["schemas"]["ProposalBlockOut"][];
+        };
+        /** TodayStatsOut */
+        TodayStatsOut: {
+            /** Planned Min */
+            planned_min: number;
+            /** Done Min */
+            done_min: number;
+            /** Left Min */
+            left_min: number;
+            /** Slack Min */
+            slack_min: number;
+        };
         /**
          * UndoOut
          * @description Opaque token and user-facing label for an undo action.
@@ -1538,6 +3123,232 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VersionOut
+         * @description Everything the open app needs to decide whether to refetch.
+         */
+        VersionOut: {
+            /** Data Version */
+            data_version: number;
+            /** Plan Run Id */
+            plan_run_id: string | null;
+            /** Ask Count */
+            ask_count: number;
+            /** Safe Applied Last Min */
+            safe_applied_last_min: number;
+            /** Last Plan At */
+            last_plan_at: string | null;
+            /** Worker Ok */
+            worker_ok: boolean;
+        };
+        /**
+         * VocabCreateIn
+         * @description Create a stable-key vocabulary option.
+         */
+        VocabCreateIn: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * VocabItemOut
+         * @description A stored vocabulary option.
+         */
+        VocabItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "subject" | "priority" | "effort" | "split_mode";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Sort */
+            sort: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * VocabListOut
+         * @description Ordered vocabulary options for one kind.
+         */
+        VocabListOut: {
+            /** Items */
+            items: components["schemas"]["VocabItemOut"][];
+        };
+        /**
+         * VocabPatchIn
+         * @description Rename a label or update kind-specific metadata.
+         */
+        VocabPatchIn: {
+            /** Label */
+            label?: string | null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * VocabReorderIn
+         * @description Replace the complete order for one vocabulary kind.
+         */
+        VocabReorderIn: {
+            /** Ids */
+            ids: string[];
+        };
+        /** WeekDayOut */
+        WeekDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Planned Min */
+            planned_min: number;
+            /** Done Min */
+            done_min: number;
+            /** Deadlines */
+            deadlines: number;
+            /** Overload */
+            overload: {
+                [key: string]: number;
+            } | null;
+            /** Blocks */
+            blocks: components["schemas"]["BlockOut"][];
+        };
+        /** WeekOut */
+        WeekOut: {
+            /** Days */
+            days: components["schemas"]["WeekDayOut"][];
+            /** Total Planned Min */
+            total_planned_min: number;
+            /** Proposals */
+            proposals: components["schemas"]["ProposalBlockOut"][];
+        };
+        /**
+         * FlagOut
+         * @description Why a task could not be fully placed, mirrored from the engine's flag.
+         */
+        scheduler__schemas__common__FlagOut: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Short Min */
+            short_min?: number | null;
+            /** Raised At */
+            raised_at?: string | null;
+            /**
+             * Levers
+             * @default []
+             */
+            levers: string[];
+        };
+        /**
+         * HabitTodayOut
+         * @description Today's occurrence of a habit, with its block when the planner placed one.
+         */
+        scheduler__schemas__habits__HabitTodayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Occurrence State */
+            occurrence_state?: ("scheduled" | "done" | "skipped" | "missed") | null;
+            /** Planned Min */
+            planned_min?: number | null;
+            /**
+             * Actual Min
+             * @default 0
+             */
+            actual_min: number;
+            /**
+             * Compressed Min
+             * @default 0
+             */
+            compressed_min: number;
+            block?: components["schemas"]["PlacementBrief"] | null;
+        };
+        /** FlagOut */
+        scheduler__schemas__plan__FlagOut: {
+            /** Code */
+            code: string;
+            /** Subject Type */
+            subject_type: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Needed Min */
+            needed_min: number | null;
+            /** Placed Min */
+            placed_min: number | null;
+            /** Available Before Shrink Min */
+            available_before_shrink_min: number | null;
+            /** Shrink Gained Min */
+            shrink_gained_min: number | null;
+            /** Short Min */
+            short_min: number | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Levers */
+            levers: string[];
+            /** Blocked By */
+            blocked_by: string[];
+        };
+        /** HabitTodayOut */
+        scheduler__schemas__today__HabitTodayOut: {
+            /**
+             * Habit Id
+             * Format: uuid
+             */
+            habit_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
+            /** Planned Min */
+            planned_min: number;
+            /** Actual Min */
+            actual_min: number;
+            /** Streak */
+            streak: number;
+            /** Warning */
+            warning: string | null;
         };
     };
     responses: never;
@@ -2407,6 +4218,273 @@ export interface operations {
             };
             /** @description An unexpected error occurred. */
             500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_decisions_api_v1_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionsOut"];
+                };
+            };
+        };
+    };
+    get_task_levers_api_v1_decisions__task_id__levers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskLeversOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    apply_task_lever_api_v1_decisions__task_id__lever_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeverOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Task, habit or subtask not found. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The lever is no longer available. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_day_overrides_api_v1_day_overrides_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOverrideListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_day_override_api_v1_day_overrides__day__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayOverridePutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOverrideMutationOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_day_override_api_v1_day_overrides__day__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOverrideDeleteOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No override exists for the day. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;
@@ -3943,6 +6021,1122 @@ export interface operations {
             };
         };
     };
+    get_engine_log_api_v1_log_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                rule?: string | null;
+                actor?: "user" | "agent" | "engine" | "any";
+                subject_type?: string | null;
+                subject_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLogListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_activity_api_v1_activity_get: {
+        parameters: {
+            query?: {
+                entity_type?: string | null;
+                entity_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_prayers_api_v1_prayers_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrayerDayOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Prayer times could not be validated. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_prayer_week_api_v1_prayers_week_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrayerWeekOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Prayer times could not be validated. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    mark_prayed_api_v1_prayers__prayer_id__prayed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                prayer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrayerPrayedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrayerActionOut"];
+                };
+            };
+            /** @description The timestamp must include a timezone. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No prayer has this id. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The prayer is already complete. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The supplied prayer time is in the future. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The prayer event could not be updated. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    move_qada_api_v1_prayers__prayer_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                prayer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrayerMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrayerActionOut"];
+                };
+            };
+            /** @description The start must include a timezone. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No prayer has this id. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The prayer is not a movable qada. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The new start must be earlier and cannot be in the future. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The qada event could not be updated. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_today_api_v1_today_get: {
+        parameters: {
+            query?: {
+                proposals?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_week_api_v1_week_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                proposals?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    apply_plan_api_v1_plan_apply_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The plan run does not exist. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The plan is stale or requirements conflict. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request is invalid or confirmation is missing. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Calendar write failed and rollback was attempted. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    run_plan_api_v1_plan_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The plan could not be computed. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    current_plan_api_v1_plan_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunOut"];
+                };
+            };
+            /** @description There is no active proposed plan. */
+            204: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    plan_diff_api_v1_plan_diff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The plan could not be computed. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reject_plan_api_v1_plan_reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The run or a change does not exist. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The plan is no longer proposed. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_plan_runs_api_v1_plan_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunsOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_placement_api_v1_placements__placement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                placement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementDetailOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Placement not found. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_placement_api_v1_placements_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementActionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    move_placement_api_v1_placements__placement_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                placement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementActionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    unpin_placement_api_v1_placements__placement_id__unpin_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                placement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementActionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    progress_placement_api_v1_placements__placement_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                placement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActionOut"] | components["schemas"]["HabitLogOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     undo_action_api_v1_undo__token__post: {
         parameters: {
             query?: never;
@@ -4173,6 +7367,632 @@ export interface operations {
                 };
             };
             /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    patch_settings_api_v1_settings__section__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSectionOut"];
+                };
+            };
+            /** @description Unknown settings section. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The settings version is stale. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The updated settings are invalid. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reset_settings_api_v1_settings__section__reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSectionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Explicit confirmation is required. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_settings_api_v1_settings_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsExportOut"];
+                };
+            };
+        };
+    };
+    import_settings_api_v1_settings_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsImportOut"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The import document is invalid. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_precedence_api_v1_settings_precedence_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecedencePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecedencePreviewOut"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The precedence order is invalid. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_audit_api_v1_audit_get: {
+        parameters: {
+            query?: {
+                area?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_vocab_api_v1_vocab__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_vocab_api_v1_vocab__kind__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabItemOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unsupported vocabulary kind. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Vocabulary key already exists. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_vocab_api_v1_vocab__kind___item_id__delete: {
+        parameters: {
+            query?: {
+                disable?: boolean;
+            };
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                kind: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Vocabulary option not found. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Vocabulary option is in use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_vocab_api_v1_vocab__kind___item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                kind: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabItemOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Vocabulary option not found. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reorder_vocab_api_v1_vocab__kind__reorder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabReorderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_version_api_v1_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected server error occurred. */
             500: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */

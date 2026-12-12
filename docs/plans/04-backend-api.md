@@ -437,12 +437,13 @@ payoff is worded until BE-13 supplies a plan snapshot.
 3. `POST /api/v1/prayers/{id}/prayed {at?: datetime=now}` → state prayed, `prayed_at`. **PRY-6
    release is done here, not by the engine:** if the prayer's active placement ends after
    `ceil_to_grid(prayed_at)`, shorten it to `[start, max(start + g, ceil_to_grid(prayed_at))]`; if
-   `prayed_at ≤ start`, remove it. Write the change to Google immediately through
-   `calendar_writer` (a direct consequence of the user's action, like BE-15 drag), then enqueue
-   replan trigger `prayed` so flagged tasks refill the freed time first. Undo restores the block.
+   `prayed_at ≤ start`, remove it. Record the change in the database, enqueue replan trigger
+   `prayed` so flagged tasks refill the freed time first, and return an undo token that restores
+   the prayer and block. **D-67:** the direct calendar write is wired when IN-06 lands; until then
+   the action is database-only. M3 is not complete until the shared writer is connected.
 4. `POST /api/v1/prayers/{id}/move {start}` (qada moved earlier and prayed, PRY-5) → pin the
-   placement at the new time (written to Google via `calendar_writer`) and mark prayed.
-   This and step 3 are permitted Google writers (AGENTS.md rule 7).
+   placement at the new time and mark prayed. Return an undo token and enqueue replan. The direct
+   calendar write is connected when IN-06 lands (D-67).
 **Tests:** Friday has jummah not dhuhr; prayed qada releases capacity in the next plan.
 
 ### BE-13 — Snapshot builder & plan run service

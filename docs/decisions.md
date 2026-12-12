@@ -1152,3 +1152,118 @@ not fixed, which is exactly why the client compares dates instead of trusting a 
 banner instead of a gap. Anything built on the documented `dict[str, datetime]` shape reads
 `day.times` — the mapping itself is unchanged. If a later package needs a plainer port, `PrayerDay`
 can grow a `Mapping` implementation rather than being replaced.
+
+## D-67 — Prayer actions wait for the outbound writer · ACCEPTED (BE-12 / IN-06)
+
+**Problem.** BE-12 requires the mark-prayed and move-qada endpoints to write their placement changes
+to Google immediately through `services/calendar_writer.py`. That writer is owned by IN-06, which is
+ordered after BE-12 and BE-13, and no calendar port exists until IN-04. Implementing a second writer
+or reaching into Google from BE-12 would break the single-writer rule in `AGENTS.md`.
+
+**Decision.** BE-12 updates the prayer and placement rows, stores a 15-second undo inverse, records
+activity, and enqueues the `prayed` replan. It does not make an external calendar call. When IN-06
+lands, prayer actions must call that shared writer in the same request before committing the DB
+change; a writer failure must leave the DB unchanged. This is the smallest change that preserves
+the data contract and the only permitted write path.
+
+**Consequences.** IN-06 connected both prayer actions and their undo inverses to the shared writer.
+Provider writes happen before the database mutation; a failure leaves prayer and placement rows
+unchanged. The API reports the write failure. PRY-5/6 are unchanged and no direct Google client
+calls were added.
+
+## D-68 — Carry released time into re-plans · PROPOSED (BE-13)
+
+**Problem.** D-14's safe-create exception depends on knowing which intervals a user just released.
+The queue's current replan payload carries only a trigger, and the BE-13 snapshot currently gives
+the engine an empty released list. Inferring released intervals from the resulting plan would
+be circular and could silently auto-apply a change the user did not authorize.
+
+**Decision.** Keep released intervals empty until the originating mutations can attach their exact
+released spans to the replan job and the planning service can validate and project them. Do not
+infer them from placements or enable D-14's release exception from a trigger name alone. Carrying
+and consuming this context is required before M3 completion.
+
+**Consequences.** A task that could safely use freshly released time waits for review for now.
+BE-14 and its replan integration must close this gap; the engine's existing released-interval
+behavior stays unchanged.
+
+## D-69 — Return rollback errors and restored event IDs · ACCEPTED (IN-06 / BE-14)
+
+**Problem.** IN-06 first specifies rollback as returning a list of errors, then requires it to
+return the new event IDs for deleted events that had to be re-created. A deletion rollback
+cannot preserve the original Google event ID, so BE-14 needs both results to keep its placement
+rows synchronized.
+
+**Decision.** Return a RollbackResult with errors and a restored_event_ids mapping keyed by
+placement ID. Continue attempting every inverse operation after an individual rollback failure;
+log any remaining failures at critical level so the caller can also alert.
+
+**Consequences.** The shared writer returns both rollback errors and replacement IDs. BE-14 repairs
+only the affected placement's event ID and ETag in a separate transaction; no other planned DB
+changes are committed after rollback.
+## D-70 — Next-prayer progress percentage · PROPOSED (2026-12-12)
+
+BE-17 specifies `next_prayer.progress_pct` without defining its reference interval. Until the
+owner decides otherwise, calculate it as elapsed time from the previous prayer's anchor to the
+next prayer's scheduled start, clamped to 0–100. If a previous anchor is unavailable or the
+interval is invalid, return 0. This value is display-only and does not change prayer scheduling.
+
+## D-71 — Engine-log pagination and category counts · PROPOSED (2026-12-12)
+
+BE-18 leaves cursor encoding, page size and the scope of `counts_by_category` unspecified.
+Use an opaque URL-safe cursor containing the last `(ts, id)` pair and descending keyset
+pagination, with a default page of 50 and a maximum of 100 rows. Counts cover all rows matching
+the selected filters, independent of the cursor, so page navigation does not change the counts.
+Invalid cursors return `400 INVALID_CURSOR`. Activity is returned newest first, with a maximum
+of 100 rows. These choices affect only read presentation.
+
+## D-72 — Decision-screen flag grouping and lever selection · PROPOSED (2026-12-12)
+
+BE-16 names four flag groups but does not define membership or how candidate levers rank. Group
+prayer subject flags as `prayer`; capacity shortfall flags with positive `short_min` as `overload`;
+missing-fields/no-calendar task flags as `needs_fields`; all other task blockers as `blocked`.
+For habit-skip and subtask-reduction previews, rank only candidates that clear the selected task's
+flag, then prefer the least disruptive candidate (fewest skipped occurrences or smallest removed
+subtask weight), with stable date/ID tie-breaks. Keep the lever unapplied until the owner acts.
+
+## D-73 — Settings import calendar routing and merge safety · PROPOSED (2026-12-12)
+
+BE-19 does not define how exported calendar UUIDs transfer to a host with different calendar
+IDs, or whether import deletes local-only vocabulary. Export route targets by calendar name and
+clear their UUID fields in the exported `calendars` section. On import, map a route only when one
+enabled local calendar has the exact exported name; leave unmatched routes unchanged and report
+them in the diff. Merge vocabulary entries by `(kind, key)`, add or update matching entries, and
+preserve local-only entries. Import never deletes local data or any secret. This keeps backup
+restore conservative when the destination host has not finished calendar discovery.
+
+## D-74 — Vocabulary identity and calendar options · PROPOSED (2026-12-12)
+
+BE-20 calls vocabulary CRUD without defining whether rename changes a stored key or whether
+calendar options share this endpoint. Keep each vocabulary `key` immutable after creation and
+implement rename as a label edit so existing task and habit references remain valid. Restrict
+`/vocab/{kind}` to the four `vocab_item` kinds (`subject`, `priority`, `effort`, `split_mode`);
+calendar options remain managed by the Calendar integration because they are persisted Calendar
+records, not `vocab_item` rows. This follows the existing schema and avoids migration or reference
+rewrites.
+
+## D-75 — Live version payload and trigger upsert · PROPOSED (2026-12-12)
+
+BE-27 names the `/api/v1/version` fields without defining their windows. Read `ask_count` from the
+single `proposed` plan run (0 when none), and `safe_applied_last_min` as the number of
+`safe`-classified changes accepted by plan runs applied within `SAFE_APPLIED_WINDOW_SEC` (60 s), so
+the value answers "what changed just now" rather than "what did the last plan contain". `worker_ok`
+is true only when `heartbeat(name='worker')` is younger than `WORKER_HEARTBEAT_STALE_SEC`; a missing
+heartbeat reads as `false`, because WK-05 owns the writer. `last_plan_at` is the latest run's
+`finished_at`. The trigger function upserts the single `data_version` row instead of only updating
+it, because the test fixture truncates every table between tests and a plain `UPDATE` would then
+bump nothing.
+
+## D-76 — BE-27 end-to-end latency test belongs to WK-02 · PROPOSED (2026-12-12)
+
+BE-27's tests ask that "an edit reaches the fake Google calendar in < 10 s" with the worker running
+in-process. That needs a registered `replan` handler, which `06-worker-and-jobs.md` assigns to
+WK-02, and `HANDLERS` is still empty in M3. BE-27 therefore ships the triggers, the version
+endpoint, the coalescing tests and the mutating-route replan audit; the latency test lands in WK-02
+together with the handler. BE-26's truncate/load logic also lives in `services/test_support.py`
+rather than the router, because the architecture guard forbids routers importing `scheduler.models`.
+

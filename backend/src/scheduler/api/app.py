@@ -41,6 +41,7 @@ from scheduler.api.routers.settings import router as settings_router
 from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.test_support import router as test_support_router
 from scheduler.api.routers.undo import router as undo_router
+from scheduler.api.routers.version import router as version_router
 from scheduler.api.routers.vocab import router as vocab_router
 from scheduler.config import get_env
 from scheduler.constants import API_PREFIX
@@ -157,6 +158,7 @@ def create_app() -> FastAPI:
     app.include_router(secrets_router)
     app.include_router(settings_router)
     app.include_router(vocab_router)
+    app.include_router(version_router)
     if get_env().APP_ENV == "test":
         app.include_router(test_support_router)
 

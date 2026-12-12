@@ -97,19 +97,53 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   `PRAYER_TIMES_UNAVAILABLE`, drift only for computed prayers, method-name/angle tables in
   `seed/defaults.py`; recorded fixtures, no live network in tests; D-66 records the result type and
   exception split; `make check` green (2026-12-12)
-- [ ] BE-12 Prayers service —
-- [ ] BE-13 Snapshot & plan run —
-- [ ] IN-04 Calendar port + fake —
-- [ ] IN-06 Outbound writer with rollback —
-- [ ] BE-14 Apply plan —
-- [ ] BE-15 Placements move/pin/+15m —
-- [ ] BE-17 Today & Week read models —
-- [ ] BE-18 Log & activity APIs —
-- [ ] BE-16 Decisions & day overrides —
-- [ ] BE-19 Settings write/export/import/preview —
-- [ ] BE-20 Vocabulary API —
-- [ ] BE-26 Test-only seed endpoint —
-- [ ] BE-27 Instant re-plan & live version (D-29) —
+- [x] BE-12 Prayers service — added prayer instance upserts, Jummah substitution, day/week APIs,
+  drift/location flags, prayed/qada actions, placement release, undo and replan; D-67 records the
+  calendar-writer sequencing gap, which must be closed when IN-06 lands before M3 is complete
+- [x] BE-13 Snapshot & plan run — deterministic snapshots, serialized dry runs, calendar gating,
+  flag/log persistence, 24-hour rejection suppression and plan review routes; D-65 payoff now
+  names the task a skip enables. D-68 tracks released-interval context for the apply/worker path;
+  `make check` green (469 backend, 4 web tests; 2026-12-12)
+- [x] IN-04 Calendar port + fake — added the typed CalendarPort, Google API adapter, and
+  process fake with dev calendars, sync tokens, ownership markers, pagination, 429 retries and
+  failure injection; `make check` green (476 backend, 4 web tests; 2026-12-12)
+- [x] IN-06 Outbound writer with rollback — shared retrying writer, reverse journal rollback,
+  restored event ID repair; prayer actions now use this writer and preserve DB state on write
+  failure; D-67 resolved by implementation and D-69 defines rollback result; `make check` green
+  (483 backend, 4 web tests; 2026-12-12)
+- [x] BE-14 Apply plan — transactional provider writes, reverse rollback and failed-run alerting;
+  dependency-closed partial applies, D-28 overrides, attribution, activity/log rows, safe auto-apply
+  and released-interval handoff; D-69 rollback IDs repaired in a separate transaction; `make check`
+  green (488 backend, 4 web tests; 2026-12-12)
+- [x] BE-15 Placements move/pin/+15m — move pins authoritatively through the shared writer; create,
+  unpin, detail/history and task/habit progress actions include undo; past work logs against the
+  task or occurrence, partial past spans split at the current instant; D-15 meeting overlaps stay
+  visible; A9 snapshot and prayer overlap tests pass; `make check` green (491 backend, 4 web tests;
+  2026-12-12)
+- [x] BE-17 Today & Week read models — batched timeline/meeting reads, proposed-change overlays,
+  weekday summaries and <=8-query API coverage; D-70 proposes next-prayer progress semantics;
+  `make check` green (492 backend, 4 web tests; 2026-12-12)
+- [x] BE-18 Log & activity APIs — descending `(ts,id)` keyset pagination, actor/category filters,
+  stable category counts and AI/AUTO activity markers; D-71 records cursor/count scope; `make check`
+  green (494 backend, 4 web tests; 2026-12-12)
+- [x] BE-16 Decisions & day overrides — grouped current flags, A4 counterfactuals for all four
+  levers, actor-attributed day-window CRUD and undo; D-72 proposes group/selection semantics;
+  `make check` green (497 backend, 4 web tests; 2026-12-12)
+- [x] BE-19 Settings write/export/import/preview — optimistic section writes/reset, redacted
+  backup/import, precedence what-if and audit history; D-73 preserves unmatched host routes;
+  `make check` green (500 backend, 4 web tests; 2026-12-12)
+- [x] BE-20 Vocabulary API — stable keys with editable labels, complete reorder validation,
+  in-use delete counts/disable, effort buffer updates, and audit/re-plan; D-74 records identity and
+  calendar-option semantics; `make check` green (503 backend, 4 web tests; 2026-12-12)
+- [x] BE-26 Test-only seed endpoint — `POST /__test/seed/{scenario}` wipes every table but the
+  owner row and loads one of five named scenarios, `POST /__test/clock` freezes the process clock,
+  and the router is mounted only for `APP_ENV=test`; the truncate/load logic sits in
+  `services/test_support.py` because routers may not import models (D-76)
+- [x] BE-27 Instant re-plan & live version (D-29) — migration `0002` adds the statement-level
+  `bump_data_version()` triggers on the twelve schedule tables, `GET /api/v1/version` answers from
+  one statement, replan payloads merge released intervals, and a test audits every mutating route
+  for its replan call; D-75 fixes the payload windows and D-76 defers the in-process latency test
+  to WK-02, which owns the `replan` handler
 
 ## M4 — Worker  →  release `v0.5.0`
 - [ ] WK-02 Scheduled jobs (register only jobs whose handlers exist) —

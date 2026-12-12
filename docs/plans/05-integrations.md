@@ -160,7 +160,7 @@ obstacle; user moved our event → placement pinned; 410 → full resync; orphan
 ```python
 class Journal: entries: list[JournalEntry]   # op, cal_id, event_id, before: EventBody | None
 def execute(ops: list[Op], port) -> Journal       # raises ApplyFailed(journal, op, error)
-def rollback(journal, port) -> list[str]          # returns errors that could not be undone
+def rollback(journal, port) -> RollbackResult     # errors + placement_id → restored event id
 ```
 Each op: try → on `GoogleApiError` (any) retry **once** after 1 s → on second failure raise
 `ApplyFailed`. `rollback` processes the journal in reverse: created→delete; patched→patch back to
