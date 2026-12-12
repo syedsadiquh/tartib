@@ -246,5 +246,164 @@ def test_swagger_documents_task_operations(client: TestClient) -> None:
 
     assert schema["paths"]["/api/v1/tasks"]["post"]["summary"] == "Create a task"
     assert schema["paths"]["/api/v1/tasks"]["get"]["summary"] == "List tasks"
+    assert schema["paths"]["/api/v1/tasks/{task_id}"]["patch"]["summary"] == "Edit a task"
+    assert schema["paths"]["/api/v1/tasks/{task_id}"]["delete"]["summary"] == "Delete a task"
     assert "TaskOut" in schema["components"]["schemas"]
+    assert "TaskDeleteOut" in schema["components"]["schemas"]
     assert "422" in schema["paths"]["/api/v1/tasks"]["post"]["responses"]
+
+
+def test_patch_applies_only_the_sent_fields(client: TestClient) -> None:
+    task = _create(client, title="Draft memo", est_min=60, notes="first pass")
+
+    edited = client.patch(
+        f"/api/v1/tasks/{task['id']}", json={"title": "  Final memo ", "priority_key": "high"}
+    )
+    assert edited.status_code == 200, edited.text
+    body = edited.json()
+    assert body["title"] == "Final memo"
+    assert body["priority_key"] == "high"
+    assert body["notes"] == "first pass"
+    assert body["est_min"] == 60
+    assert body["updated_by"] == "user"
+    assert "missing_priority" not in body["gates"]
+    assert body["gates"] == ["missing_calendar"]
+
+    cleared = client.patch(f"/api/v1/tasks/{task['id']}", json={"priority_key": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["priority_key"] is None
+    assert "missing_priority" in cleared.json()["gates"]
+
+
+def test_patch_rejects_an_empty_body_and_missing_task(client: TestClient) -> None:
+    task = _create(client, title="One", est_min=30)
+
+    empty = client.patch(f"/api/v1/tasks/{task['id']}", json={})
+    assert empty.status_code == 400
+    assert empty.json()["error"]["code"] == "EMPTY_PATCH"
+
+    missing = client.patch(
+        "/api/v1/tasks/11111111-1111-1111-1111-111111111111", json={"title": "Nope"}
+    )
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "TASK_NOT_FOUND"
+
+
+def test_patch_validates_vocabulary_and_the_grid(client: TestClient) -> None:
+    task = _create(client, title="Two", est_min=30)
+
+    vocab = client.patch(f"/api/v1/tasks/{task['id']}", json={"effort_key": "extreme"})
+    assert vocab.status_code == 422
+    assert vocab.json()["error"]["code"] == "UNKNOWN_VOCAB"
+
+    grid = client.patch(f"/api/v1/tasks/{task['id']}", json={"est_min": 47})
+    assert grid.status_code == 422
+    assert grid.json()["error"]["details"]["nearest"] == [45, 50]
+
+
+def test_patch_replaces_subtasks_and_keeps_ids(client: TestClient) -> None:
+    task = _create(
+        client,
+        title="Study",
+        subtasks=[
+            {"name": "Read", "weight_min": 20},
+            {"name": "Summarise", "weight_min": 25},
+        ],
+    )
+    first, second = task["subtasks"][0]["id"], task["subtasks"][1]["id"]
+
+    replaced = client.patch(
+        f"/api/v1/tasks/{task['id']}",
+        json={
+            "subtasks": [
+                {"id": first, "name": "Read twice", "weight_min": 30},
+                {"name": "Recall", "weight_min": 15},
+            ]
+        },
+    )
+    assert replaced.status_code == 200, replaced.text
+    body = replaced.json()
+    assert [item["name"] for item in body["subtasks"]] == ["Read twice", "Recall"]
+    assert body["subtasks"][0]["id"] == first
+    assert second not in [item["id"] for item in body["subtasks"]]
+    assert body["est_min"] == 45
+
+    unknown = client.patch(
+        f"/api/v1/tasks/{task['id']}",
+        json={"subtasks": [{"id": second, "name": "Ghost", "weight_min": 45}]},
+    )
+    assert unknown.status_code == 422
+    assert unknown.json()["error"]["code"] == "UNKNOWN_SUBTASK"
+
+
+def test_patch_estimate_must_still_match_subtask_weights(client: TestClient) -> None:
+    task = _create(
+        client,
+        title="Split",
+        subtasks=[{"name": "A", "weight_min": 20}, {"name": "B", "weight_min": 25}],
+    )
+
+    mismatch = client.patch(f"/api/v1/tasks/{task['id']}", json={"est_min": 60})
+    assert mismatch.status_code == 422
+    assert mismatch.json()["error"]["code"] == "SUBTASK_WEIGHTS_MISMATCH"
+
+
+def test_patch_rejects_a_dependency_cycle(client: TestClient) -> None:
+    first = _create(client, title="First", est_min=30)
+    second = _create(client, title="Second", est_min=30, depends_on=[first["id"]])
+
+    cycle = client.patch(f"/api/v1/tasks/{first['id']}", json={"depends_on": [second["id"]]})
+    assert cycle.status_code == 422
+    assert cycle.json()["error"]["code"] == "DEPENDENCY_CYCLE"
+
+    self_cycle = client.patch(f"/api/v1/tasks/{first['id']}", json={"depends_on": [first["id"]]})
+    assert self_cycle.status_code == 422
+    assert self_cycle.json()["error"]["code"] == "DEPENDENCY_CYCLE"
+
+
+def test_patch_state_machine_allows_only_inbox_and_backlog(client: TestClient, db_engine) -> None:
+    task = _create(client, title="Bucket", est_min=30)
+
+    moved = client.patch(f"/api/v1/tasks/{task['id']}", json={"state": "backlog"})
+    assert moved.status_code == 200
+    assert moved.json()["state"] == "backlog"
+    back = client.patch(f"/api/v1/tasks/{task['id']}", json={"state": "inbox"})
+    assert back.status_code == 200
+    assert back.json()["state"] == "inbox"
+
+    with sessionmaker(db_engine)() as session:
+        row = session.get(Task, UUID(task["id"]))
+        assert row is not None
+        row.state = "scheduled"
+        session.commit()
+    blocked = client.patch(f"/api/v1/tasks/{task['id']}", json={"state": "backlog"})
+    assert blocked.status_code == 422
+    assert blocked.json()["error"]["code"] == "INVALID_TRANSITION"
+
+
+def test_delete_is_soft_and_undoable(client: TestClient) -> None:
+    task = _create(client, title="Old idea", est_min=30)
+
+    deleted = client.delete(f"/api/v1/tasks/{task['id']}")
+    assert deleted.status_code == 200, deleted.text
+    body = deleted.json()
+    assert body["task_id"] == task["id"]
+    assert body["undo"]["label"] == "Deleted 'Old idea'"
+    assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 404
+    assert client.get("/api/v1/tasks").json()["counts"]["all"] == 0
+
+    restored = client.post(f"/api/v1/undo/{body['undo']['token']}")
+    assert restored.status_code == 200, restored.text
+    assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 200
+
+
+def test_only_the_user_may_delete(client: TestClient) -> None:
+    task = _create(client, title="Keep", est_min=30)
+    client.app.dependency_overrides[get_actor] = lambda: ActorContext("agent:planner")
+
+    forbidden = client.delete(f"/api/v1/tasks/{task['id']}")
+    assert forbidden.status_code == 403
+    assert forbidden.json()["error"]["code"] == "FORBIDDEN_ACTOR"
+
+    client.app.dependency_overrides[get_actor] = lambda: ActorContext("user")
+    assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 200
