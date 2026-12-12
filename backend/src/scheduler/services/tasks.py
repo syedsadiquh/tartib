@@ -601,9 +601,15 @@ def update(
 
     if "subtasks" in values and patch.subtasks is not None:
         est_sent = values.get("est_min")
-        _reconcile_estimate(task, patch.subtasks, est_sent)
-        if est_sent is not None:
-            task.est_min = est_sent
+        kept_total = sum(item.weight_min for item in patch.subtasks if not item.dropped)
+        if est_sent is None and any(item.dropped for item in patch.subtasks):
+            # Dropping scope shrinks the estimate to what is left (D-62).
+            if kept_total:
+                task.est_min = kept_total
+        else:
+            _reconcile_estimate(task, patch.subtasks, est_sent)
+            if est_sent is not None:
+                task.est_min = est_sent
         _replace_subtasks(session, task, patch.subtasks)
     elif "est_min" in values:
         kept = [
@@ -701,3 +707,103 @@ def _undo_unarchive(actor: ActorContext, session: Session, args: dict[str, Any])
 
 
 undo.register_handler("tasks.unarchive", _undo_unarchive)
+
+
+def _subtask(session: Session, task: Task, subtask_id: UUID) -> Subtask:
+    """Load one subtask of this task or explain why it is not toggleable."""
+    row = session.scalar(
+        select(Subtask).where(Subtask.id == subtask_id, Subtask.task_id == task.id)
+    )
+    if row is None:
+        raise TaskValidationError(
+            "SUBTASK_NOT_FOUND",
+            f"Subtask {subtask_id} does not belong to this task.",
+            {"subtask_id": str(subtask_id)},
+            status=404,
+        )
+    if row.dropped:
+        raise TaskValidationError(
+            "SUBTASK_DROPPED",
+            "A dropped subtask cannot be ticked.",
+            {"subtask_id": str(subtask_id)},
+        )
+    return row
+
+
+def _apply_logged(task: Task, delta: int) -> None:
+    """Move logged minutes by `delta`, never below zero or above the estimate (TSK-8)."""
+    logged = task.logged_min + delta
+    ceiling = task.est_min if task.est_min is not None else logged
+    task.logged_min = max(0, min(logged, ceiling))
+
+
+def toggle_subtask(
+    actor: ActorContext, session: Session, task_id: UUID, subtask_id: UUID
+) -> tuple[TaskOut, UndoOut] | None:
+    """Flip one subtask and move the logged minutes by its weight (BE-08, TSK-8)."""
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    settings = get_settings(session)
+    row = _subtask(session, task, subtask_id)
+    previous_done = row.done
+    previous_logged = task.logged_min
+    row.done = not previous_done
+    _apply_logged(task, row.weight_min if row.done else -row.weight_min)
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "subtask_toggled",
+        f"{'Ticked' if row.done else 'Unticked'} '{row.name}' on '{task.title}'",
+        {"subtask_id": str(row.id), "done": row.done, "logged_min": task.logged_min},
+    )
+    jobs.enqueue_replan(session, "task_change", settings.block_rules.replan_debounce_sec)
+    token = undo.register(
+        actor,
+        session,
+        "task.subtask_toggle",
+        {
+            "service": "tasks.untoggle_subtask",
+            "args": {
+                "task_id": str(task.id),
+                "subtask_id": str(row.id),
+                "done": previous_done,
+                "logged_min": previous_logged,
+            },
+        },
+        f"{'Ticked' if row.done else 'Unticked'} '{row.name}'",
+    )
+    session.flush()
+    return task_out(session, task, settings), token
+
+
+def _undo_subtask_toggle(actor: ActorContext, session: Session, args: dict[str, Any]) -> None:
+    """Undo handler: restore the subtask flag and the logged minutes it moved."""
+    task = session.scalar(
+        select(Task).where(Task.id == UUID(str(args.get("task_id"))), Task.user_id == OWNER_ID)
+    )
+    if task is None:
+        raise undo.UndoError("UNDO_UNAVAILABLE", "The toggled task no longer exists.", 409)
+    try:
+        row = _subtask(session, task, UUID(str(args.get("subtask_id"))))
+    except TaskValidationError as exc:
+        raise undo.UndoError("UNDO_UNAVAILABLE", exc.message, 409) from exc
+    row.done = bool(args.get("done"))
+    task.logged_min = int(args.get("logged_min", task.logged_min))
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "subtask_untoggled",
+        f"Reverted '{row.name}' on '{task.title}'",
+        {"subtask_id": str(row.id), "done": row.done},
+    )
+    session.flush()
+
+
+undo.register_handler("tasks.untoggle_subtask", _undo_subtask_toggle)

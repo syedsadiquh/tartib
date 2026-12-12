@@ -205,3 +205,12 @@ class TaskDeleteOut(BaseModel):
     task_id: UUID
     archived_at: datetime
     undo: UndoOut
+
+
+class SubtaskToggleOut(BaseModel):
+    """The task after one subtask toggle, plus the token that reverts it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: TaskOut
+    undo: UndoOut

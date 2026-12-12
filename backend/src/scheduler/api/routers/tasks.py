@@ -12,7 +12,14 @@ from sqlalchemy.orm import Session
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope
 from scheduler.constants import API_PREFIX
-from scheduler.schemas.tasks import TaskDeleteOut, TaskIn, TaskListOut, TaskOut, TaskPatch
+from scheduler.schemas.tasks import (
+    SubtaskToggleOut,
+    TaskDeleteOut,
+    TaskIn,
+    TaskListOut,
+    TaskOut,
+    TaskPatch,
+)
 from scheduler.services import tasks as tasks_service
 from scheduler.services.actor import ActorContext
 
@@ -204,3 +211,39 @@ def delete_task(
     task, undo_token = result
     assert task.archived_at is not None
     return TaskDeleteOut(task_id=task.id, archived_at=task.archived_at, undo=undo_token)
+
+
+@router.post(
+    "/{task_id}/subtasks/{subtask_id}/toggle",
+    response_model=SubtaskToggleOut,
+    summary="Tick or untick a subtask",
+    description=(
+        "Flips one subtask of the task and moves `logged_min` by its `weight_min`, so "
+        "`remaining_min` drops or rises by exactly that slice (TSK-8) without ever leaving "
+        "`0..est_min`. Unticking reverses the minutes. Returns the whole task for the segmented "
+        "progress bar plus a 15-second undo token for `POST /api/v1/undo/{token}`. A subtask of "
+        "another task is 404 `SUBTASK_NOT_FOUND`; a dropped one is 422 `SUBTASK_DROPPED`."
+    ),
+    responses={
+        200: {"description": "The updated task and the token that reverts the tick."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such task or subtask."},
+        422: {"model": ErrorEnvelope, "description": "The subtask cannot be ticked."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def toggle_subtask(
+    task_id: UUID,
+    subtask_id: UUID,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> SubtaskToggleOut:
+    """Flip one subtask and return the recomputed task."""
+    try:
+        result = tasks_service.toggle_subtask(actor, session, task_id, subtask_id)
+    except tasks_service.TaskValidationError as exc:
+        raise _validation_error(exc) from exc
+    if result is None:
+        raise DomainError("TASK_NOT_FOUND", f"Task {task_id} does not exist.", 404)
+    task, undo_token = result
+    return SubtaskToggleOut(task=task, undo=undo_token)
