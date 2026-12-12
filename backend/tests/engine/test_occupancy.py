@@ -76,3 +76,34 @@ def test_occupancy_remove_matches_reference_and_interval_only() -> None:
     assert occupancy.overlapping(Interval(_at(13, 0), _at(13, 10))) == [first]
     occupancy.remove(first.ref, first.interval)
     assert occupancy.overlapping(Interval(_at(13, 0), _at(13, 10))) == []
+
+
+def test_blocked_union_follows_the_next_add_and_remove() -> None:
+    """The union is memoised, so both mutations must drop it."""
+    occupancy = Occupancy()
+    first = _occupied(0, 10, index=1)
+    occupancy.add(first)
+    assert list(occupancy.blocked().iter()) == [Interval(_at(13, 0), _at(13, 10))]
+
+    second = _occupied(20, 30, index=2)
+    occupancy.add(second)
+    assert list(occupancy.blocked().iter()) == [
+        Interval(_at(13, 0), _at(13, 10)),
+        Interval(_at(13, 20), _at(13, 30)),
+    ]
+
+    occupancy.remove(second.ref, second.interval)
+    assert list(occupancy.blocked().iter()) == [Interval(_at(13, 0), _at(13, 10))]
+
+
+def test_blocked_hands_out_a_copy_the_caller_may_cut() -> None:
+    occupancy = Occupancy()
+    occupancy.add(_occupied(0, 30, index=1))
+
+    cut = occupancy.blocked().subtract(Interval(_at(13, 10), _at(13, 20)))
+
+    assert list(cut.iter()) == [
+        Interval(_at(13, 0), _at(13, 10)),
+        Interval(_at(13, 20), _at(13, 30)),
+    ]
+    assert list(occupancy.blocked().iter()) == [Interval(_at(13, 0), _at(13, 30))]
