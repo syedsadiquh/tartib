@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -11,7 +12,18 @@ from sqlalchemy.orm import Session
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope
 from scheduler.constants import API_PREFIX
-from scheduler.schemas.habits import HabitIn, HabitListOut, HabitOut, HabitPatch
+from scheduler.schemas.habits import (
+    HabitIn,
+    HabitListOut,
+    HabitLogIn,
+    HabitLogOut,
+    HabitOut,
+    HabitPatch,
+    HabitReactivateIn,
+    HabitSkipIn,
+    HabitSkipOut,
+    HabitSkipPreviewOut,
+)
 from scheduler.services import habits as habits_service
 from scheduler.services.actor import ActorContext
 
@@ -199,4 +211,162 @@ def delete_habit(
     if result is None:
         raise DomainError("HABIT_NOT_FOUND", f"Habit {habit_id} does not exist.", 404)
     habit, _consequence = result
+    return habit
+
+
+@router.post(
+    "/{habit_id}/log",
+    response_model=HabitLogOut,
+    summary="Log a habit",
+    description=(
+        "The one-tap tick: send `done: true`, or `minutes` to add time toward the floor. The "
+        "occurrence turns `done` when `actual_min` reaches `min_min` or `done` is true, which "
+        "resets the skip counter and extends the streak (HAB-7). `date` defaults to today and may "
+        "not be in the future; a partial log below the floor keeps the occurrence `scheduled` and "
+        "counts nothing. Logging an ended habit is 409 `HABIT_ENDED` — reactivate it first. "
+        "Returns the habit, the occurrence and a 15-second undo token that restores both."
+    ),
+    responses={
+        200: {"description": "The habit, the occurrence and the token that reverts the log."},
+        400: {"model": ErrorEnvelope, "description": "Send minutes, done, or both."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such habit exists."},
+        409: {"model": ErrorEnvelope, "description": "The habit has ended."},
+        422: {"model": ErrorEnvelope, "description": "The date is not loggable."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def log_habit(
+    habit_id: UUID,
+    payload: HabitLogIn,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> HabitLogOut:
+    """Record one tick or minutes against a habit occurrence."""
+    try:
+        result = habits_service.log(actor, session, habit_id, payload)
+    except habits_service.HabitValidationError as exc:
+        raise _validation_error(exc) from exc
+    if result is None:
+        raise DomainError("HABIT_NOT_FOUND", f"Habit {habit_id} does not exist.", 404)
+    habit, occurrence, token = result
+    return HabitLogOut(habit=habit, occurrence=occurrence, undo=token)
+
+
+@router.get(
+    "/{habit_id}/skip-preview",
+    response_model=HabitSkipPreviewOut,
+    summary="Preview a skip",
+    description=(
+        "HAB-8a: state the consequence before the user confirms. `until` defaults to today, so "
+        "omitting it previews skipping just today's occurrence. The response counts the "
+        "occurrences in the span, says whether the pause will end the streak and on which day, and "
+        "reports the blocks it frees plus the exact `message` the picker shows "
+        '("3 occurrences fall in this span — this will end your 14-day streak on Thu 26.").'
+    ),
+    responses={
+        200: {"description": "The span's counts, streak outcome, freed blocks and message."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such habit exists."},
+        422: {"model": ErrorEnvelope, "description": "until is earlier than today."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def preview_skip(
+    habit_id: UUID,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+    until: Annotated[
+        date | None, Query(description="Last day of the pause; defaults to today.")
+    ] = None,
+) -> HabitSkipPreviewOut:
+    """Report what a pause would cost and free, without changing anything."""
+    del actor
+    try:
+        preview = habits_service.skip_preview(session, habit_id, until)
+    except habits_service.HabitValidationError as exc:
+        raise _validation_error(exc) from exc
+    if preview is None:
+        raise DomainError("HABIT_NOT_FOUND", f"Habit {habit_id} does not exist.", 404)
+    return preview
+
+
+@router.post(
+    "/{habit_id}/skip",
+    response_model=HabitSkipOut,
+    summary="Skip a habit",
+    description=(
+        'HAB-6\'s second and third actions. `scope: "today"` skips one occurrence; '
+        '`scope: "until"` skips every still-undecided due date in `[today, until]` and stamps '
+        "them with one `skip_batch_id`. Each skip counts toward HAB-7's break, applied in date "
+        "order, and the moment the third consecutive skip lands the habit is marked `ended` and "
+        "the remaining dates are left untouched (A7, HAB-8). Returns the dates actually skipped, "
+        "the blocks freed, the consequence text and a 15-second undo token that restores the "
+        "occurrence states and the streak fields."
+    ),
+    responses={
+        200: {"description": "The habit, the skipped dates, freed blocks and the undo token."},
+        400: {"model": ErrorEnvelope, "description": "The payload failed schema validation."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such habit exists."},
+        409: {"model": ErrorEnvelope, "description": "The habit ended or nothing is left to skip."},
+        422: {"model": ErrorEnvelope, "description": "A habit rule rejected the span."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def skip_habit(
+    habit_id: UUID,
+    payload: HabitSkipIn,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> HabitSkipOut:
+    """Skip the occurrence, or every occurrence up to `until`."""
+    try:
+        result = habits_service.skip(actor, session, habit_id, payload)
+    except habits_service.HabitValidationError as exc:
+        raise _validation_error(exc) from exc
+    if result is None:
+        raise DomainError("HABIT_NOT_FOUND", f"Habit {habit_id} does not exist.", 404)
+    habit, skipped, released, consequence, token = result
+    return HabitSkipOut(
+        habit=habit,
+        skipped=skipped,
+        released=released,
+        consequence=consequence,
+        undo=token,
+    )
+
+
+@router.post(
+    "/{habit_id}/reactivate",
+    response_model=HabitOut,
+    summary="Reactivate an ended habit",
+    description=(
+        "HAB-10: an ended habit resumes with the streak restarted at 0 and the skip counter "
+        "cleared; `active_from` becomes today or tomorrow, and the previous `ended_at` is kept in "
+        "the activity log. Every past occurrence, the best streak and the compression count stay, "
+        "so Insights still shows the old history as a gap rather than a blank line. Reactivating a "
+        "habit that has not ended is 409 `NOT_ENDED`."
+    ),
+    responses={
+        200: {"description": "The habit is active again with a fresh streak."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such habit exists."},
+        409: {"model": ErrorEnvelope, "description": "The habit has not ended."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def reactivate_habit(
+    habit_id: UUID,
+    payload: HabitReactivateIn,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> HabitOut:
+    """Restart an ended habit from today or tomorrow."""
+    try:
+        habit = habits_service.reactivate(actor, session, habit_id, payload)
+    except habits_service.HabitValidationError as exc:
+        raise _validation_error(exc) from exc
+    if habit is None:
+        raise DomainError("HABIT_NOT_FOUND", f"Habit {habit_id} does not exist.", 404)
     return habit

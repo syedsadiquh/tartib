@@ -432,6 +432,86 @@ export interface paths {
         patch: operations["patch_habit_api_v1_habits__habit_id__patch"];
         trace?: never;
     };
+    "/api/v1/habits/{habit_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a habit
+         * @description The one-tap tick: send `done: true`, or `minutes` to add time toward the floor. The occurrence turns `done` when `actual_min` reaches `min_min` or `done` is true, which resets the skip counter and extends the streak (HAB-7). `date` defaults to today and may not be in the future; a partial log below the floor keeps the occurrence `scheduled` and counts nothing. Logging an ended habit is 409 `HABIT_ENDED` — reactivate it first. Returns the habit, the occurrence and a 15-second undo token that restores both.
+         */
+        post: operations["log_habit_api_v1_habits__habit_id__log_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/habits/{habit_id}/skip-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a skip
+         * @description HAB-8a: state the consequence before the user confirms. `until` defaults to today, so omitting it previews skipping just today's occurrence. The response counts the occurrences in the span, says whether the pause will end the streak and on which day, and reports the blocks it frees plus the exact `message` the picker shows ("3 occurrences fall in this span — this will end your 14-day streak on Thu 26.").
+         */
+        get: operations["preview_skip_api_v1_habits__habit_id__skip_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/habits/{habit_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip a habit
+         * @description HAB-6's second and third actions. `scope: "today"` skips one occurrence; `scope: "until"` skips every still-undecided due date in `[today, until]` and stamps them with one `skip_batch_id`. Each skip counts toward HAB-7's break, applied in date order, and the moment the third consecutive skip lands the habit is marked `ended` and the remaining dates are left untouched (A7, HAB-8). Returns the dates actually skipped, the blocks freed, the consequence text and a 15-second undo token that restores the occurrence states and the streak fields.
+         */
+        post: operations["skip_habit_api_v1_habits__habit_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/habits/{habit_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate an ended habit
+         * @description HAB-10: an ended habit resumes with the streak restarted at 0 and the skip counter cleared; `active_from` becomes today or tomorrow, and the previous `ended_at` is kept in the activity log. Every past occurrence, the best streak and the compression count stay, so Insights still shows the old history as a gap rather than a blank line. Reactivating a habit that has not ended is 409 `NOT_ENDED`.
+         */
+        post: operations["reactivate_habit_api_v1_habits__habit_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/undo/{token}": {
         parameters: {
             query?: never;
@@ -616,6 +696,22 @@ export interface components {
              */
             levers: string[];
         };
+        /**
+         * FreedIntervalOut
+         * @description A block the pause releases, reported so the UI can show the payoff (HAB-12).
+         */
+        FreedIntervalOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -662,6 +758,55 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        /**
+         * HabitLogIn
+         * @description A tick, a minutes increment, or both; the date defaults to today (HAB-5).
+         */
+        HabitLogIn: {
+            /** Minutes */
+            minutes?: number | null;
+            /** Done */
+            done?: boolean | null;
+            /** Date */
+            date?: string | null;
+        };
+        /**
+         * HabitLogOut
+         * @description The habit after a log, the occurrence touched and the token that reverts it.
+         */
+        HabitLogOut: {
+            habit: components["schemas"]["HabitOut"];
+            occurrence: components["schemas"]["HabitOccurrenceOut"];
+            undo: components["schemas"]["UndoOut"];
+        };
+        /**
+         * HabitOccurrenceOut
+         * @description One decided or scheduled occurrence with its minutes.
+         */
+        HabitOccurrenceOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "scheduled" | "done" | "skipped" | "missed";
+            /** Planned Min */
+            planned_min: number | null;
+            /** Actual Min */
+            actual_min: number;
+            /** Compressed Min */
+            compressed_min: number;
+            /** Skip Batch Id */
+            skip_batch_id: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
         };
         /**
          * HabitOut
@@ -771,6 +916,68 @@ export interface components {
             compressible?: boolean | null;
             /** Calendar Id */
             calendar_id?: string | null;
+        };
+        /**
+         * HabitReactivateIn
+         * @description Does the reactivated habit resume today or tomorrow (HAB-10)?
+         */
+        HabitReactivateIn: {
+            /**
+             * Start
+             * @default today
+             * @enum {string}
+             */
+            start: "today" | "tomorrow";
+        };
+        /**
+         * HabitSkipIn
+         * @description `today` skips one occurrence; `until` skips every due date up to that day (HAB-6).
+         */
+        HabitSkipIn: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "today" | "until";
+            /** Until */
+            until?: string | null;
+        };
+        /**
+         * HabitSkipOut
+         * @description The habit after skipping, what was skipped and freed, and the undo token.
+         */
+        HabitSkipOut: {
+            habit: components["schemas"]["HabitOut"];
+            /** Skipped */
+            skipped: string[];
+            /** Released */
+            released: components["schemas"]["FreedIntervalOut"][];
+            /** Consequence */
+            consequence: string;
+            undo: components["schemas"]["UndoOut"];
+        };
+        /**
+         * HabitSkipPreviewOut
+         * @description HAB-8a: the consequence of a pause, stated before the user confirms it.
+         */
+        HabitSkipPreviewOut: {
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Occurrences In Span */
+            occurrences_in_span: number;
+            /** Will End Streak */
+            will_end_streak: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /** Streak Now */
+            streak_now: number;
+            /** Frees */
+            frees: components["schemas"]["FreedIntervalOut"][];
+            /** Message */
+            message: string;
         };
         /**
          * HabitTodayOut
@@ -3363,6 +3570,357 @@ export interface operations {
             };
             /** @description A habit rule rejected the edit. */
             422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    log_habit_api_v1_habits__habit_id__log_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitLogIn"];
+            };
+        };
+        responses: {
+            /** @description The habit, the occurrence and the token that reverts the log. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitLogOut"];
+                };
+            };
+            /** @description Send minutes, done, or both. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The habit has ended. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The date is not loggable. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_skip_api_v1_habits__habit_id__skip_preview_get: {
+        parameters: {
+            query?: {
+                /** @description Last day of the pause; defaults to today. */
+                until?: string | null;
+            };
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The span's counts, streak outcome, freed blocks and message. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitSkipPreviewOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description until is earlier than today. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    skip_habit_api_v1_habits__habit_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitSkipIn"];
+            };
+        };
+        responses: {
+            /** @description The habit, the skipped dates, freed blocks and the undo token. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitSkipOut"];
+                };
+            };
+            /** @description The payload failed schema validation. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The habit ended or nothing is left to skip. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A habit rule rejected the span. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reactivate_habit_api_v1_habits__habit_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitReactivateIn"];
+            };
+        };
+        responses: {
+            /** @description The habit is active again with a fresh streak. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The habit has not ended. */
+            409: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;

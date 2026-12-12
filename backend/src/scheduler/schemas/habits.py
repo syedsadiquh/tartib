@@ -6,9 +6,13 @@ from datetime import date, datetime, time
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from scheduler.schemas.common import PlacementBrief
+from scheduler.schemas.undo import UndoOut
+
+#: Alias so a model field named ``date`` does not shadow the type inside its class body.
+DateValue = date
 
 
 class HabitIn(BaseModel):
@@ -138,3 +142,98 @@ class HabitListOut(BaseModel):
     ended: list[HabitOut]
     archived: list[HabitOut]
     counts: dict[str, int]
+
+
+class HabitOccurrenceOut(BaseModel):
+    """One decided or scheduled occurrence with its minutes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: DateValue
+    state: Literal["scheduled", "done", "skipped", "missed"]
+    planned_min: int | None
+    actual_min: int
+    compressed_min: int
+    skip_batch_id: UUID | None
+    decided_at: datetime | None
+    decided_by: str | None
+
+
+class HabitLogIn(BaseModel):
+    """A tick, a minutes increment, or both; the date defaults to today (HAB-5)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: int | None = Field(default=None, gt=0)
+    done: bool | None = None
+    date: DateValue | None = None
+
+
+class HabitLogOut(BaseModel):
+    """The habit after a log, the occurrence touched and the token that reverts it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    habit: HabitOut
+    occurrence: HabitOccurrenceOut
+    undo: UndoOut
+
+
+class HabitSkipIn(BaseModel):
+    """`today` skips one occurrence; `until` skips every due date up to that day (HAB-6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: Literal["today", "until"]
+    until: date | None = None
+
+    @model_validator(mode="after")
+    def _until_required(self) -> HabitSkipIn:
+        if self.scope == "until" and self.until is None:
+            raise ValueError("until is required when scope is 'until'")
+        if self.scope == "today" and self.until is not None:
+            raise ValueError("until is only valid when scope is 'until'")
+        return self
+
+
+class FreedIntervalOut(BaseModel):
+    """A block the pause releases, reported so the UI can show the payoff (HAB-12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: datetime
+    end: datetime
+
+
+class HabitSkipOut(BaseModel):
+    """The habit after skipping, what was skipped and freed, and the undo token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    habit: HabitOut
+    skipped: list[date]
+    released: list[FreedIntervalOut]
+    consequence: str
+    undo: UndoOut
+
+
+class HabitSkipPreviewOut(BaseModel):
+    """HAB-8a: the consequence of a pause, stated before the user confirms it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    until: DateValue
+    occurrences_in_span: int
+    will_end_streak: bool
+    ends_on: DateValue | None
+    streak_now: int
+    frees: list[FreedIntervalOut]
+    message: str
+
+
+class HabitReactivateIn(BaseModel):
+    """Does the reactivated habit resume today or tomorrow (HAB-10)?"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: Literal["today", "tomorrow"] = "today"
