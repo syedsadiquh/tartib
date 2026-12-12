@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
-from scheduler.engine.types import Interval
+from scheduler.engine.types import Interval, utc
 
 
 def _instant(value: datetime) -> datetime:
-    return value.astimezone(UTC)
+    return utc(value)
 
 
 def _require_aware(value: datetime, name: str) -> None:
@@ -57,6 +57,12 @@ class IntervalSet:
                 merged[-1] = Interval(previous.start, current.end)
                 merged_ends[-1] = end
         return merged
+
+    def copy(self) -> IntervalSet:
+        """Return an equal set whose own mutations leave this one untouched."""
+        clone = IntervalSet()
+        clone._intervals = list(self._intervals)
+        return clone
 
     def add(self, interval: Interval) -> IntervalSet:
         """Add an interval, merging overlaps and adjacency, and return this set."""

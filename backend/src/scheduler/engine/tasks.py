@@ -156,11 +156,13 @@ def _free_intervals(
         intersection = interval.intersect(bound)
         if intersection is not None:
             clipped.add(intersection)
-    blockers = IntervalSet(
-        _blocked_interval(item)
-        for item in st.occupancy.items
-        if not (ignore_pinned and item.rank_key == "pinned")
-    )
+    if ignore_pinned:
+        blockers = IntervalSet(
+            _blocked_interval(item) for item in st.occupancy.items if item.rank_key != "pinned"
+        )
+    else:
+        # The cached union: one build per occupancy change instead of one per day.
+        blockers = st.occupancy.blocked()
     return clipped.subtract_set(blockers)
 
 
