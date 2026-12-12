@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from scheduler.schemas.common import DepOut, FlagOut, PlacementBrief, SubtaskOut
+from scheduler.schemas.undo import UndoOut
 
 
 class RecurrenceIn(BaseModel):
@@ -81,11 +82,47 @@ class TaskIn(BaseModel):
         return value
 
 
-class TaskPatch(TaskIn):
-    """Every field optional; only the ones sent are applied."""
+class TaskPatch(BaseModel):
+    """Every field optional; only the ones sent are applied (`exclude_unset`).
 
-    title: str | None = Field(default=None, min_length=1, max_length=300)  # type: ignore[assignment]
-    state: Literal["inbox", "backlog"] | None = None  # type: ignore[assignment]
+    An explicit `null` clears a nullable field — sending `{"deadline": null}` removes the
+    deadline, while omitting `deadline` leaves it alone.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    notes: str | None = None
+    est_min: int | None = Field(default=None, gt=0)
+    priority_key: str | None = None
+    deadline: datetime | None = None
+    effort_key: str | None = None
+    split_key: str | None = None
+    subject_key: str | None = None
+    calendar_id: UUID | None = None
+    min_chunk_min: int | None = Field(default=None, ge=5)
+    depends_on: list[UUID] | None = None
+    subtasks: list[SubtaskIn] | None = None
+    deferred_until: date | None = None
+    recurrence: RecurrenceIn | None = None
+    state: Literal["inbox", "backlog"] | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _trim_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("title must not be blank")
+        return cleaned
+
+    @field_validator("deadline")
+    @classmethod
+    def _deadline_is_aware(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deadline must include a timezone offset")
+        return value
 
 
 class TaskOut(BaseModel):
@@ -158,3 +195,13 @@ class TaskCreateOut(BaseModel):
 
     task: TaskOut
     details: dict[str, Any] = {}
+
+
+class TaskDeleteOut(BaseModel):
+    """A soft-deleted task and the token that restores it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: UUID
+    archived_at: datetime
+    undo: UndoOut

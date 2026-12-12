@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from scheduler.clock import now
@@ -27,23 +27,37 @@ from scheduler.models import (
     TaskDependency,
 )
 from scheduler.schemas.common import DepOut, FlagOut, PlacementBrief, SubtaskOut
-from scheduler.schemas.tasks import TaskCounts, TaskIn, TaskOut
-from scheduler.services import activity, jobs
+from scheduler.schemas.tasks import SubtaskIn, TaskCounts, TaskIn, TaskOut, TaskPatch
+from scheduler.schemas.undo import UndoOut
+from scheduler.services import activity, jobs, undo
 from scheduler.services.actor import ActorContext, stamp
 from scheduler.services.settings import AppSettings, get_settings
 
 TERMINAL_STATES = ("done", "skipped")
 AGENT_PREFIX = "agent:"
+# TSK-3: PATCH only moves between the two pre-planning buckets. Everything else is the
+# planner's call (inbox→scheduled) or a dedicated action endpoint (BE-09).
+PATCHABLE_TRANSITIONS: dict[str, set[str]] = {
+    "inbox": {"backlog"},
+    "backlog": {"inbox"},
+}
 
 
 class TaskValidationError(ValueError):
     """A request reached the service but violates a task rule."""
 
-    def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        details: dict[str, Any] | None = None,
+        status: int = 422,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.details = details or {}
+        self.status = status
 
 
 def _vocab_keys(settings: AppSettings, kind: str) -> set[str]:
@@ -103,20 +117,25 @@ def _check_grid(settings: AppSettings, est_min: int | None) -> None:
     )
 
 
-def _sync_subtasks(session: Session, task: Task, payload: TaskIn) -> None:
-    """Create the submitted subtasks and make weights agree with the estimate."""
-    kept = [item for item in payload.subtasks if not item.dropped]
-    total = sum(item.weight_min for item in kept)
-    if payload.est_min is None:
-        if total == 0:
-            return
-        task.est_min = total
-    elif total and total != task.est_min:
+def _reconcile_estimate(task: Task, items: list[SubtaskIn], est_min: int | None) -> None:
+    """Make the estimate and the non-dropped subtask weights agree (BE-07 rule 3)."""
+    total = sum(item.weight_min for item in items if not item.dropped)
+    if est_min is None:
+        if items and total:
+            task.est_min = total
+        return
+    task.est_min = est_min
+    if items and total != est_min:
         raise TaskValidationError(
             "SUBTASK_WEIGHTS_MISMATCH",
             "Subtask weights must add up to est_min.",
-            {"est_min": task.est_min, "sum": total},
+            {"est_min": est_min, "sum": total},
         )
+
+
+def _sync_subtasks(session: Session, task: Task, payload: TaskIn) -> None:
+    """Create the submitted subtasks for a brand-new task."""
+    _reconcile_estimate(task, payload.subtasks, payload.est_min)
     for position, item in enumerate(payload.subtasks):
         session.add(
             Subtask(
@@ -128,6 +147,70 @@ def _sync_subtasks(session: Session, task: Task, payload: TaskIn) -> None:
                 dropped=item.dropped,
             )
         )
+
+
+def _replace_subtasks(session: Session, task: Task, items: list[SubtaskIn]) -> None:
+    """Replace semantics: keep rows whose id is sent, drop the rest, add the new ones."""
+    existing = {
+        row.id: row
+        for row in session.scalars(select(Subtask).where(Subtask.task_id == task.id)).all()
+    }
+    sent = [item.id for item in items if item.id is not None]
+    unknown = [str(subtask_id) for subtask_id in sent if subtask_id not in existing]
+    if unknown:
+        raise TaskValidationError(
+            "UNKNOWN_SUBTASK",
+            "Some subtasks do not belong to this task.",
+            {"missing": unknown},
+        )
+    for subtask_id, row in existing.items():
+        if subtask_id not in sent:
+            session.delete(row)
+    for position, item in enumerate(items):
+        row = existing.get(item.id) if item.id is not None else None
+        if row is None:
+            session.add(
+                Subtask(
+                    task_id=task.id,
+                    name=item.name,
+                    weight_min=item.weight_min,
+                    sort=position,
+                    done=item.done,
+                    dropped=item.dropped,
+                )
+            )
+            continue
+        row.name = item.name
+        row.weight_min = item.weight_min
+        row.sort = position
+        row.done = item.done
+        row.dropped = item.dropped
+    session.flush()
+
+
+def _check_no_cycle(session: Session, task_id: UUID, depends_on: list[UUID]) -> None:
+    """Reject a dependency graph where `task_id` can reach itself (BE-07 rule 4)."""
+    graph: dict[UUID, set[UUID]] = {}
+    for owner, dependency in session.execute(
+        select(TaskDependency.task_id, TaskDependency.depends_on_task_id)
+    ).all():
+        graph.setdefault(owner, set()).add(dependency)
+    graph[task_id] = set(depends_on)
+
+    stack = list(depends_on)
+    seen: set[UUID] = set()
+    while stack:
+        current = stack.pop()
+        if current == task_id:
+            raise TaskValidationError(
+                "DEPENDENCY_CYCLE",
+                "A task cannot depend on itself, directly or through another task.",
+                {"task_id": str(task_id), "via": str(current)},
+            )
+        if current in seen:
+            continue
+        seen.add(current)
+        stack.extend(graph.get(current, ()))
 
 
 def _check_dependencies(session: Session, depends_on: list[UUID]) -> None:
@@ -321,6 +404,7 @@ def create(actor: ActorContext, session: Session, payload: TaskIn) -> TaskOut:
     session.flush()
     _sync_subtasks(session, task, payload)
     _add_dependencies(session, task, payload.depends_on)
+    _check_no_cycle(session, task.id, payload.depends_on)
     activity.record(
         actor,
         session,
@@ -435,3 +519,185 @@ def list_tasks(
     settings = get_settings(session)
     tasks = session.scalars(statement.order_by(*order)).all()
     return [task_out(session, task, settings) for task in tasks], counts(session)
+
+
+def _load(session: Session, task_id: UUID) -> Task | None:
+    """Load one non-archived task of the owner, or None."""
+    return session.scalar(
+        select(Task).where(Task.id == task_id, Task.user_id == OWNER_ID, Task.archived_at.is_(None))
+    )
+
+
+def _next(values: dict[str, Any], task: Task, field: str) -> Any:
+    """The value a patch would leave behind: the sent one, else the stored one."""
+    return values[field] if field in values else getattr(task, field)
+
+
+def _check_transition(current: str, target: str) -> None:
+    """TSK-3: only the two pre-planning moves are patchable."""
+    if current == target:
+        return
+    if target in PATCHABLE_TRANSITIONS.get(current, set()):
+        return
+    raise TaskValidationError(
+        "INVALID_TRANSITION",
+        f"A task cannot move from '{current}' to '{target}' here.",
+        {"from": current, "to": target},
+    )
+
+
+def update(
+    actor: ActorContext, session: Session, task_id: UUID, patch: TaskPatch
+) -> TaskOut | None:
+    """Apply only the sent fields to one task, re-validating what they affect."""
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    settings = get_settings(session)
+    values = patch.model_dump(exclude_unset=True)
+    changed = sorted(values)
+
+    if "title" in values and values["title"] is not None:
+        task.title = values["title"]
+    if "notes" in values and values["notes"] is not None:
+        task.notes = values["notes"]
+
+    _check_vocab(settings, "priority", _next(values, task, "priority_key"), "priority_key")
+    _check_vocab(settings, "effort", _next(values, task, "effort_key"), "effort_key")
+    _check_vocab(settings, "split_mode", _next(values, task, "split_key"), "split_key")
+    _check_vocab(settings, "subject", _next(values, task, "subject_key"), "subject_key")
+
+    if "est_min" in values:
+        _check_grid(settings, values["est_min"])
+    if "priority_key" in values:
+        task.priority_key = values["priority_key"]
+    if "deadline" in values:
+        task.deadline = values["deadline"]
+    if "effort_key" in values and values["effort_key"] is not None:
+        task.effort_key = values["effort_key"]
+    if "split_key" in values and values["split_key"] is not None:
+        task.split_key = values["split_key"]
+    if "min_chunk_min" in values and values["min_chunk_min"] is not None:
+        task.min_chunk_min = values["min_chunk_min"]
+    if "deferred_until" in values:
+        task.deferred_until = values["deferred_until"]
+    if "recurrence" in values:
+        task.recurrence = (
+            patch.recurrence.model_dump(mode="json") if patch.recurrence is not None else None
+        )
+    if "state" in values and values["state"] is not None:
+        _check_transition(task.state, values["state"])
+        task.state = values["state"]
+
+    if "calendar_id" in values and patch.calendar_id is not None:
+        task.calendar_id = patch.calendar_id
+        task.calendar_inferred = False
+    if "subject_key" in values:
+        task.subject_key = values["subject_key"]
+        if patch.calendar_id is None and (task.calendar_id is None or task.calendar_inferred):
+            inferred = _infer_calendar(session, settings, task.subject_key)
+            task.calendar_id = inferred
+            task.calendar_inferred = inferred is not None
+
+    if "subtasks" in values and patch.subtasks is not None:
+        est_sent = values.get("est_min")
+        _reconcile_estimate(task, patch.subtasks, est_sent)
+        if est_sent is not None:
+            task.est_min = est_sent
+        _replace_subtasks(session, task, patch.subtasks)
+    elif "est_min" in values:
+        kept = [
+            row.weight_min
+            for row in session.scalars(
+                select(Subtask).where(Subtask.task_id == task.id, Subtask.dropped.is_(False))
+            ).all()
+        ]
+        if kept and sum(kept) != values["est_min"]:
+            raise TaskValidationError(
+                "SUBTASK_WEIGHTS_MISMATCH",
+                "Subtask weights must add up to est_min.",
+                {"est_min": values["est_min"], "sum": sum(kept)},
+            )
+        task.est_min = values["est_min"]
+
+    if "depends_on" in values and values["depends_on"] is not None:
+        _check_dependencies(session, values["depends_on"])
+        _check_no_cycle(session, task.id, values["depends_on"])
+        session.execute(delete(TaskDependency).where(TaskDependency.task_id == task.id))
+        _add_dependencies(session, task, values["depends_on"])
+
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "updated",
+        f"Updated '{task.title}'",
+        {"fields": changed},
+    )
+    jobs.enqueue_replan(session, "task_change", settings.block_rules.replan_debounce_sec)
+    session.flush()
+    return task_out(session, task, settings)
+
+
+def archive(actor: ActorContext, session: Session, task_id: UUID) -> tuple[Task, UndoOut] | None:
+    """Soft-delete a task (user only) and hand back its 15-second undo token.
+
+    Placements are not touched here: the archived task drops out of the next planner
+    snapshot, so the diff emits `PRECLEAN_SOURCE_CLOSED` deletes through the calendar writer.
+    """
+    if actor.is_agent:
+        raise TaskValidationError(
+            "FORBIDDEN_ACTOR",
+            "Only the user can delete a task.",
+            {"actor": actor.actor},
+            status=403,
+        )
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    settings = get_settings(session)
+    task.archived_at = now()
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "archived",
+        f"Archived '{task.title}'",
+        {"state": task.state},
+    )
+    jobs.enqueue_replan(session, "task_change", settings.block_rules.replan_debounce_sec)
+    undo_token = undo.register(
+        actor,
+        session,
+        "task.archive",
+        {"service": "tasks.unarchive", "args": {"task_id": str(task.id)}},
+        f"Deleted '{task.title}'",
+    )
+    session.flush()
+    return task, undo_token
+
+
+def _undo_unarchive(actor: ActorContext, session: Session, args: dict[str, Any]) -> None:
+    """Undo handler: clear `archived_at` and record the restoration."""
+    raw = args.get("task_id")
+    try:
+        task_id = UUID(str(raw))
+    except TypeError, ValueError:
+        task = None
+    else:
+        task = session.scalar(select(Task).where(Task.id == task_id, Task.user_id == OWNER_ID))
+    if task is None:
+        raise TaskValidationError(
+            "TASK_NOT_FOUND", "Task no longer exists.", {"task_id": str(raw)}, status=404
+        )
+    task.archived_at = None
+    stamp(actor, task)
+    activity.record(actor, session, "task", task.id, "restored", f"Restored '{task.title}'", {})
+    session.flush()
+
+
+undo.register_handler("tasks.unarchive", _undo_unarchive)
