@@ -1068,3 +1068,25 @@ now passes the index predicate as literal SQL, matching `ix_job_dedupe_queued` b
 **Consequences.** Ticking work and dropping scope both lower the estimate the planner sees, with no
 fourth progress counter to keep in sync. The regression test enqueues the same dedupe key eight times
 so the prepared-statement path is exercised in CI rather than in production.
+
+## D-63 — Progress, deferral and state actions · PROPOSED (BE-09)
+
+**Problem.** The plan gives three action endpoints but leaves several behaviours open: what `minutes`
+does when it overshoots the estimate, whether `partial` applies to a task with no running block, what a
+`done` transition does to `logged_min`, whether `skipped` stamps `completed_at`, and how `replan_now`
+can return a `plan_run_id` before the plan-run service (BE-13) exists.
+
+**Decision.** `progress` takes exactly one of `minutes`, `done` or `subtask_ids` (anything else is 400).
+Minutes are clamped to `0..est_min`; hitting the estimate finishes the task. State settles as `done`
+when nothing remains, `in_progress` when an active block covers the current instant, otherwise
+`partial` once minutes are logged. `done: true` spends the estimate and stamps `completed_at`;
+`skipped` is terminal but leaves `completed_at` null, and the only exit is back to `inbox`. `defer`
+rejects past dates (`DEFER_IN_PAST`), shifts the deadline only with `move_deadline`, records no penalty
+or streak (HAB-8b), and with `replan_now` forces the coalesced replan job's `run_after` to now, since
+the queue otherwise keeps the later time. `plan_run_id` stays null until BE-13 adds a synchronous
+planner; the field is in the contract now so the UI can adopt it without another migration. `TaskOut`
+gains `completed_at` so the client can render finished work without a second call.
+
+**Consequences.** Progress, defer and state all behave predictably and reversibly inside the 15-second
+window. The `plan_run_id` gap is explicit and tracked on the roadmap, so a null there means "planner
+still async", not a bug. Adding `completed_at` to `TaskOut` is additive for the generated client.

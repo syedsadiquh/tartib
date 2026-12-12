@@ -347,6 +347,12 @@ so the 15-second undo restores both the flag and the minutes. Dropping subtasks 
   if `move_deadline`, shift deadline by the same number of days. Activity "deferred". **No
   penalty, no streak** (HAB-8b). Undo.
 - `POST /api/v1/tasks/{id}/state {state: done|skipped|backlog|inbox}` with transition validation. Undo.
+**Delivered:** all three action endpoints, each returning `TaskActionOut {task, undo, plan_run_id}`.
+Progress accepts exactly one of `minutes`/`done`/`subtask_ids`, caps at the estimate and settles the
+state by TSK-4 (`done` at zero remaining, `in_progress` while a block covers now, else `partial`).
+Defer refuses past dates (`DEFER_IN_PAST`), shifts the deadline only when asked and records no penalty
+(HAB-8b); `replan_now` coalesces the replan to run immediately. `plan_run_id` is null until BE-13 gives
+the planner a synchronous entry point (D-63). `TaskOut` now also carries `completed_at`.
 **Tests:** TSK-4 example: est 90, log 45 → remaining 45 and next plan re-chunks ≥ 30; defer
 leaves deadline unless asked; done task's future blocks become safe deletes in the next diff.
 

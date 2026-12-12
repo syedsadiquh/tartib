@@ -79,7 +79,10 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   the subtask weight (clamped to the estimate) and returns an undo token; dropping a subtask through
   `PATCH` shrinks `est_min` to the retained weight (D-62); the dedupe `ON CONFLICT` predicate is now
   literal SQL so psycopg's prepared statements stop rejecting it; `make check` green (2026-12-12)
-- [ ] BE-09 Progress, defer, state —
+- [x] BE-09 Progress, defer, state — `POST /tasks/{id}/progress` (minutes, done or subtask ticks with
+  TSK-4 state settling), `POST /tasks/{id}/defer` (deadline shifting, immediate replan, no penalty)
+  and `POST /tasks/{id}/state` (transition table), each returning an undo token; D-63 records the
+  semantics and the `plan_run_id` gap until BE-13; `make check` green (2026-12-12)
 - [ ] BE-10 Habits CRUD —
 - [ ] BE-11 Habit log/skip/streaks/reactivate —
 - [ ] IN-07 Prayer times & drift — spec revised: AlAdhan API replaces `adhanpy` (D-35)
