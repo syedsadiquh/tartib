@@ -92,7 +92,11 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   ordered skips that stop at the break (A6, A7), skip-preview with HAB-8a's exact message and freed
   blocks, reactivate at streak 0 keeping history; both mutations undoable; D-65 records the payoff
   wording until BE-13; `make check` green (2026-12-12)
-- [ ] IN-07 Prayer times & drift — spec revised: AlAdhan API replaces `adhanpy` (D-35)
+- [x] IN-07 Prayer times & drift — `AlAdhanTimes` port with one range call per month, `%d-%m-%Y`
+  paths, strict row-date validation, cache → NOAA cross-check fallback with
+  `PRAYER_TIMES_UNAVAILABLE`, drift only for computed prayers, method-name/angle tables in
+  `seed/defaults.py`; recorded fixtures, no live network in tests; D-66 records the result type and
+  exception split; `make check` green (2026-12-12)
 - [ ] BE-12 Prayers service —
 - [ ] BE-13 Snapshot & plan run —
 - [ ] IN-04 Calendar port + fake —

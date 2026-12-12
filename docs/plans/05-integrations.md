@@ -234,6 +234,21 @@ an ISO-dated request (year 2023 in the payload) raises instead of parsing; bad l
 crosscheck → `drift_flag` true; API 500 → crosscheck values + `PRAYER_TIMES_UNAVAILABLE`;
 one range call fills a 30-day window (client is called once); missing location → no API call,
 `PRAYER_LOCATION_MISSING` stays BE-12's flag.
+**Delivered:** `integrations/prayer_times.py` holds the port (`PrayerTimes.times(days, cfg)`),
+`AlAdhanTimes` and `FrozenTimes`; `integrations/solar.py` is the NOAA cross-check. Paths are
+formatted `%d-%m-%Y`, one `calendar/from/{start}/to/{end}` call per calendar month, `iso8601=true`,
+`timezonestring` = the settings tz, and every returned row's `date.gregorian.date` is checked
+against the request — a mismatch raises `PrayerTimesInvalid` and is **never** used, not even as a
+fallback. Transport and 5xx/429 failures are `PrayerTimesUnavailable`: one retry after 1 s,
+`Retry-After` honoured, then cached values → in-house cross-check with
+`PRAYER_TIMES_UNAVAILABLE`. Drift is computed only for `mode=computed` prayers (default settings
+compute Maghrib only) and flags `PRAYER_DRIFT` past `drift_threshold_min`; an undocumented
+`method_id` gets no cross-check and `PRAYER_DRIFT_UNVERIFIED`. `seed/defaults.py` gained the
+recorded `PRAYER_METHODS` name map (from `GET /methods`, id 6 is not published) and a five-entry
+`PRAYER_METHOD_ANGLES` table; `ALADHAN_BASE_URL` sits in `config.py`. D-66 records the result type,
+the exception split and the observed wrong year. Fixtures: `kolkata_2026-12-12_3d.json`,
+`kolkata_2027-01-02_2d.json`, `iso_dated_request_wrong_year.json`, all recorded from the live API
+on 2026-12-12 with the client's exact query.
 
 **Deferred — the full calculation-settings surface (owner note, 2026-11-23).** IN-07 sends
 only `method_id`, `madhab`, the coordinates and the timezone; every other AlAdhan knob is

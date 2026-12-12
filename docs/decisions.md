@@ -1127,3 +1127,28 @@ exists, in the service, with the interval list unchanged so the client keeps wor
 **Consequences.** The payoff shown is always true, but it is immediately weaker than the sketch;
 the client must not hard-code the sentence shape. Revisit this decision when BE-13 lands: the
 `frees` array is already the right input for the enrichment, so only the message string changes.
+
+## D-66 — The prayer-times port returns a report, and invalid data is never a fallback · PROPOSED (IN-07)
+
+**Problem.** IN-07's sketch types the port as `times(days, cfg) -> dict[date, dict[str, datetime]]`,
+but its own steps 5-6 need three more things from the same call: each day's `source` (api / cache /
+crosscheck), the per-prayer `drift_min`, and the flags `PRAYER_DRIFT`, `PRAYER_DRIFT_UNVERIFIED` and
+`PRAYER_TIMES_UNAVAILABLE`. Returning a bare mapping would force a second call or a mutable
+"last result" attribute, and step 6 also says a wrong-year response must raise rather than be used —
+which conflicts with the fallback path if both failures are one exception type.
+
+**Decision.** `times()` returns `dict[date, PrayerDay]`, where `PrayerDay` carries `times` (the
+mapping the plan described), `source`, `drift_min` and `flags`; consumers that only want times read
+`day.times`. Failures are split: `PrayerTimesUnavailable` (timeouts, 5xx, 429, network) triggers the
+fallback chain cache → cross-check → `PRAYER_TIMES_UNAVAILABLE`, while `PrayerTimesInvalid`
+(a row whose date is not the one requested, an unparseable timing, a non-OK envelope, a 4xx) raises
+out of the call and is never substituted — a silently wrong year is a silently wrong prayer (D-35).
+Drift is computed only for `mode=computed` prayers: on the default settings that is Maghrib alone,
+so fixed prayers show the API time and no flag. Probing the live API on 2026-12-12 showed the
+ISO-dated request now answering year **2012** for `2026-12-12` (the plan recorded 2023); the year is
+not fixed, which is exactly why the client compares dates instead of trusting a constant.
+
+**Consequences.** BE-12 renders `source` and `flags` straight from this result, so an outage shows a
+banner instead of a gap. Anything built on the documented `dict[str, datetime]` shape reads
+`day.times` — the mapping itself is unchanged. If a later package needs a plainer port, `PrayerDay`
+can grow a `Mapping` implementation rather than being replaced.
