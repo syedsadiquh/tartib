@@ -967,3 +967,22 @@ exact console-fallback line; Mailpit and providers are distinguished by the serv
 **Consequences.** Deployments that want email must set a host explicitly; dev keeps working against
 Mailpit unchanged. A provider that requires implicit TLS (port 465) is not supported and would need
 its own transport option, recorded here rather than guessed at.
+
+## D-58 — Session and magic-link tokens: one secret, HMAC, no unkeyed fallback · PROPOSED (BE-03)
+
+**Problem.** BE-03 names `APP_SESSION_SECRET` only in the architecture table and never says what
+the API does when it is blank. The plan also leaves open how "5/hour" is counted without a second
+store, where `/verify` redirects, and which error code an unauthenticated caller sees
+(`01-architecture` lists `UNAUTHENTICATED`, BE-02 shipped `AUTH_REQUIRED`).
+
+**Decision.** Session and magic-link tokens carry 32 bytes of entropy and are persisted only as an
+HMAC-SHA256 keyed by `APP_SESSION_SECRET`; a blank secret raises `AUTH_NOT_CONFIGURED` (500)
+instead of degrading to an unkeyed hash. The rate limit counts magic-link rows minted in the last
+hour, so a wrong address is not limited but also never reveals a match. `/verify` redirects to
+`APP_BASE_URL/` (the web origin, not the API host). The existing `AUTH_REQUIRED` code stays;
+`UNAUTHENTICATED` becomes an alias decision for the v2 audit. `Secure` is set on the cookie only in
+`APP_ENV=prod`, so local HTTP development works.
+
+**Consequences.** Every deployment that wants browser login must set `APP_SESSION_SECRET`
+(`.env.example` already shows the generator). Rotating it invalidates every session and every
+unused magic link at once — acceptable for a single-user app and worth stating in the runbook.

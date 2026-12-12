@@ -69,7 +69,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] BE-06 Undo & idempotency — implemented actor-bound 15-second inverses, registered handlers, atomic 48-hour idempotent JSON replay, replan enqueueing, and documented the versioned undo route in Swagger/OpenAPI; `make check` green
 - [x] IN-01 Crypto & secrets — added Fernet-backed encrypted storage, allow-listed env fallbacks, user-only metadata/write APIs, redacted audit records, and detailed Swagger/OpenAPI schemas; corrected Google client ID storage contract in D-56; `make check` green (2026-12-11)
 - [x] IN-13 Email sender — the plan gave one sentence and no files; added `integrations/email.py` with stdlib SMTP, STARTTLS-when-advertised, encrypted `smtp_password` resolution, a typed unconfigured path (D-57) and Magic-link composition, plus 6 focused tests; no route is added here, BE-03 owns the endpoint
-- [ ] BE-03 Sessions & magic link —
+- [x] BE-03 Sessions & magic link — added HMAC-hashed session and single-use magic-link tokens, a sliding 30-day cookie, CSRF-checked cookie resolution in `get_actor`, owner-only `/auth/me`, session list/revoke/logout and `scheduler-cli login-link`; D-58 records the token-secret, rate-limit, redirect and error-code choices; Swagger documents every operation; `make check` green (2026-12-12)
 - [ ] BE-04 Passkeys —
 - [ ] BE-07 Tasks CRUD —
 - [ ] BE-08 Subtasks & dependencies —

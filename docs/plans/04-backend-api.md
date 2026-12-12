@@ -181,18 +181,25 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
 
 ### BE-03 — Sessions & magic link
 **Depends on:** BE-02, IN-13 **Size:** M
-**Spec:** SET-13, NFR-6, D-23
-**Files:** `auth/sessions.py`, `auth/magic_link.py`, `api/routers/auth.py`, `cli.py login-link`
+**Spec:** SET-13, NFR-6, D-23, D-58
+**Files:** `auth/sessions.py`, `auth/magic_link.py`, `services/auth.py`, `schemas/auth.py`,
+`api/routers/auth.py`, `api/deps.py`, `cli.py login-link`, `tests/api/test_auth.py`
 **Steps:**
-1. `POST /api/v1/auth/magic-link {email}` → if email == owner, create 32-byte token, store hash,
-   email link `APP_BASE_URL/api/v1/auth/magic-link/verify?token=…` (IN-13). Always return 202
-   (don't reveal whether the email matched). Rate-limit 5/hour.
+1. `POST /api/v1/auth/magic-link {email}` → if email == owner, create a 32-byte token, store its
+   HMAC, email link `APP_BASE_URL/api/v1/auth/magic-link/verify?token=…` (IN-13). Always return 202
+   (don't reveal whether the email matched). Rate-limit 5 links/hour.
 2. `GET …/verify?token=` → valid & unused & unexpired → mark used, create session, set cookie
-   `sid` (30 days, sliding: refresh `expires_at` when `last_seen_at` older than 1 day), redirect `/`.
+   `sid` (30 days, sliding: refresh `expires_at` when `last_seen_at` older than 1 day), redirect to
+   `APP_BASE_URL/`. Reused, unknown and expired links all answer 401 `MAGIC_LINK_INVALID`.
 3. `scheduler-cli login-link` prints a fresh link (same mechanism, bypasses email).
 4. `GET /api/v1/auth/me` → `{email, display_name, has_passkey, google_connected}`.
 5. Sessions list/revoke; logout revokes current.
-**Tests:** reused token rejected; expired rejected; cookie flags; revoked session → 401.
+6. `api/deps.py::get_actor` resolves the `sid` cookie, slides the session, stamps
+   `request.state.auth_session_id`, and rejects a cookie-session non-GET without
+   `X-Requested-With: tartib` (403 `CSRF`). Agent tokens stay BE-21's job.
+**Tests:** reused token rejected; expired rejected; cookie flags; revoked session → 401;
+session list marks the caller; revoked/unknown ids → 404; CSRF header enforced; OpenAPI/Swagger
+documents every auth operation.
 
 ### BE-04 — Passkeys (WebAuthn)
 **Depends on:** BE-03 **Size:** M

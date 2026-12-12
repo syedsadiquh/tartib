@@ -226,7 +226,7 @@ request_id?, job_id?, plan_run_id?`. Never log tokens, codes or the encryption k
 | `APP_ENV` | yes | `dev` \| `prod` \| `test` | all |
 | `APP_BASE_URL` | yes | `https://tartib.vercel.app` (dev `http://localhost:3000`) | OAuth redirect default, links, passkey RP origin |
 | `APP_ENCRYPTION_KEY` | yes | Fernet key (`python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"`) | crypto |
-| `APP_SESSION_SECRET` | yes | 64 random hex chars | session token HMAC |
+| `APP_SESSION_SECRET` | yes | 64 random hex chars | session token HMAC (D-58); rotating it signs everyone out |
 | `DATABASE_URL` | yes | `postgresql+psycopg://tartib:***@db:5432/tartib` | api, worker |
 | `OWNER_EMAIL` | yes | the single user's email | auth |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no (can be set in UI) | | IN-02 |
