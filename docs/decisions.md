@@ -1334,3 +1334,24 @@ The `started` row commits before the handler runs, deliberately: a job that hang
 process leaves evidence, which is the whole point of the table. The cost is three short
 transactions per firing instead of one — irrelevant next to an hourly plan pass.
 
+## D-79 — The nightly rollover mints `HAB_MISSED` and creates the occurrence it condemns · PROPOSED (2026-12-12)
+
+WK-03 needs a rule code for the Log screen and three behaviours the plan leaves implicit. The code
+is **`HAB_MISSED`**, category `system`, subject `("habit", id)`, title `"<name> missed — streak
+reset"` — the plan's own example with the habit name substituted, so the Log reads the same in both
+places. It is a contract from here on: renaming it breaks the Log's grouping.
+
+1. **A missing occurrence is created, then missed.** Habits create occurrence rows lazily, so a
+   habit that was never scheduled that day has no row to condemn. Creating it (state `scheduled`,
+   `planned_min = ideal_min`, exactly as the lazy path does) before `streaks.on_missed` keeps the
+   streak honest: without a row the miss would be invisible and the streak would survive a day the
+   owner never earned. The alternative — skipping habits with no row — would make the rollover
+   depend on whether the planner happened to run, which is not a property a streak should have.
+2. **Only `state = 'active'` habits are considered** (HAB-11). An ended or archived habit was
+   decided by the owner; marking it missed at midnight would rewrite a history the owner closed.
+3. **The window is yesterday in the settings timezone, not UTC.** The job fires at 00:05 local, so
+   a `now() - 1 day` computed in UTC would land on the wrong date for IST before 05:30 and judge a
+   day that is still in progress.
+
+A miss resets `streak_current` to 0 and leaves `streak_best` and `state` alone (HAB-9, D-17) —
+`streaks.on_missed` already encodes that, and the tests pin it.

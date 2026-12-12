@@ -153,7 +153,12 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   the other eleven arrive with their packages (IN-05, WK-03/04/05, IN-08, BE-24, DP-07, `purge`) —
   D-78 records the deferrals, the fire-time `scheduled_for` and why a failure is recorded rather
   than alerted until WK-04
-- [ ] WK-03 Nightly habit rollover —
+- [x] WK-03 Nightly habit rollover — `habits.rollover_misses` marks yesterday's undecided occurrences
+  `missed` through `streaks.on_missed` (streak reset, habit stays active), creating the row when the
+  lazy path never made one, logging `HAB_MISSED` under category `system` plus an activity entry, and
+  leaving ended/archived habits and done/skipped rows untouched; `habit_rollover` registers at 00:05
+  local. Idempotent — the second pass finds nothing to do. D-79 records the rule code and the three
+  implicit behaviours.
 
 Note: in M3, `scheduler-cli seed --dev-calendars` creates the fake calendars (02-data-model §4A)
 so plans can be applied end-to-end before real Google exists.
