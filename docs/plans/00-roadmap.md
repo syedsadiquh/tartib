@@ -71,10 +71,10 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] IN-13 Email sender — the plan gave one sentence and no files; added `integrations/email.py` with stdlib SMTP, STARTTLS-when-advertised, encrypted `smtp_password` resolution, a typed unconfigured path (D-57) and Magic-link composition, plus 6 focused tests; no route is added here, BE-03 owns the endpoint
 - [x] BE-03 Sessions & magic link — added HMAC-hashed session and single-use magic-link tokens, a sliding 30-day cookie, CSRF-checked cookie resolution in `get_actor`, owner-only `/auth/me`, session list/revoke/logout and `scheduler-cli login-link`; D-58 records the token-secret, rate-limit, redirect and error-code choices; Swagger documents every operation; `make check` green (2026-12-12)
 - [x] BE-04 Passkeys — `auth/passkey.py` registers and verifies WebAuthn credentials with a signed five-minute challenge cookie, public sign-in options that issue the BE-03 session cookie, label/timestamp listing, guarded last-passkey deletion (409 `LAST_LOGIN_METHOD`) and an audited `PATCH /auth/me` rename; D-59 records the ceremony choices; Swagger documents every operation; `make check` green (2026-12-12)
-- [ ] BE-07 Tasks CRUD — slice 1 on `feat/tasks-crud`: `POST /tasks`, `GET /tasks` (filters, sorts,
-  tab counters) and `GET /tasks/{id}` with vocabulary/grid/subtask/dependency validation, subject
-  calendar inference and the five gates; slice 2 still owes `PATCH`, `DELETE` (soft + undo) and the
-  state machine
+- [x] BE-07 Tasks CRUD — on `feat/tasks-crud`: create, list (filters, sorts, tab counters), read,
+  patch (replace-semantics subtasks, cycle check, `inbox↔backlog` moves) and soft delete with undo,
+  all with gates and subject calendar inference; D-60/D-61 record the interpretations; Swagger
+  documents every operation; `make check` green (2026-12-12)
 - [ ] BE-08 Subtasks & dependencies —
 - [ ] BE-09 Progress, defer, state —
 - [ ] BE-10 Habits CRUD —

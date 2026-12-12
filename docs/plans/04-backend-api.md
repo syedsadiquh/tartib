@@ -260,9 +260,11 @@ operation and the `PasskeyOut` schema.
 **Depends on:** BE-05, BE-02 **Size:** L
 **Spec:** TSK-1, TSK-2, TSK-3, SET-3, CAP-2, AGT-1, AGT-6..8, D-60
 **Files:** `schemas/common.py`, `schemas/tasks.py`, `services/tasks.py`, `api/routers/tasks.py`
-**Slice 1 (delivered):** `POST /tasks`, `GET /tasks`, `GET /tasks/{id}` — vocabulary, grid, subtask
-weight and dependency validation; subject-default calendar inference; the five gates; task list
-filters, sorts and tab counters. `TaskPatch` and the state/DELETE surface are slice 2.
+**Delivered:** `POST /tasks`, `GET /tasks`, `GET /tasks/{id}`, `PATCH /tasks/{id}` and
+`DELETE /tasks/{id}` — vocabulary, grid, subtask weight and dependency (existence + cycle) validation;
+subject-default calendar inference; the five gates; task list filters, sorts and tab counters;
+replace-semantics subtask edits; patchable `inbox↔backlog` moves (TSK-3); soft delete with a
+15-second undo token. Subtask toggling and progress/defer live in BE-08/BE-09.
 **DTOs:**
 ```python
 class SubtaskIn(BaseModel): id: UUID | None; name: str; weight_min: int; done: bool = False

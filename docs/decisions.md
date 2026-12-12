@@ -1027,3 +1027,24 @@ domain-rule 422 responses survive.
 **Consequences.** Clients can rely on stable ordering and on the counters matching the tabs. Domain
 rejections are now visible in Swagger as the `ErrorEnvelope` shape they actually return; the
 automatic body-validation 422 still documents as 400, matching the handler.
+
+## D-61 — Task edits, state moves and soft delete · PROPOSED (BE-07 slice 2)
+
+**Problem.** BE-07 lists the transitions but not which endpoint may perform them, leaves `TaskPatch`
+undefined beyond "all fields optional", and says `DELETE` "removes its future placements in the next
+plan" without saying whether the service touches placements itself.
+
+**Decision.** `PATCH /tasks/{id}` applies only the fields present in the body and treats an explicit
+`null` as a clear. It may only move `inbox↔backlog`; `inbox→scheduled` stays with the planner and
+everything else belongs to the BE-09 action endpoints, so any other move answers 422
+`INVALID_TRANSITION`. `subtasks` uses replace semantics keyed by `subtask.id` (unknown ids are 422
+`UNKNOWN_SUBTASK`), and an `est_min` edit is re-checked against the retained weights. Dependencies are
+re-validated for existence and against cycles with a DFS over the whole graph (422 `DEPENDENCY_CYCLE`).
+`DELETE` only sets `archived_at`; placements are left to the diff, which emits
+`PRECLEAN_SOURCE_CLOSED`, keeping rule 7 intact. Deleting is user-only (403 `FORBIDDEN_ACTOR`) and
+registers a `tasks.unarchive` inverse so `POST /undo/{token}` restores it inside 15 seconds.
+
+**Consequences.** A user can always undo a deletion, and no task edit can create a dependency cycle or
+strand an estimate that disagrees with its subtasks. Agents can edit but never delete, so a misbehaving
+agent cannot erase history. Editing `subject_key` only re-infers the calendar while the current one was
+inferred or absent — an explicit `calendar_id` is never overwritten by inference.
