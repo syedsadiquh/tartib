@@ -40,6 +40,7 @@ from scheduler.api.routers.prayers import router as prayers_router
 from scheduler.api.routers.read_models import router as read_models_router
 from scheduler.api.routers.secrets import router as secrets_router
 from scheduler.api.routers.settings import router as settings_router
+from scheduler.api.routers.sync import router as sync_router
 from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.test_support import router as test_support_router
 from scheduler.api.routers.undo import router as undo_router
@@ -150,6 +151,10 @@ def create_app() -> FastAPI:
                 "name": "calendars",
                 "description": "Discovered calendars, their routing flags and the routing table.",
             },
+            {
+                "name": "sync",
+                "description": "Inbound Google Calendar sync: meetings, user moves and orphans.",
+            },
         ],
         lifespan=lifespan,
     )
@@ -159,6 +164,7 @@ def create_app() -> FastAPI:
     app.include_router(decisions_router)
     app.include_router(google_router)
     app.include_router(calendars_router)
+    app.include_router(sync_router)
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)

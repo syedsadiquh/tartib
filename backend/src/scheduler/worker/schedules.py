@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from scheduler.clock import now
 from scheduler.db import SessionLocal
 from scheduler.models import Job, ScheduledRun
-from scheduler.services import calendars, habits, planning, prayers
+from scheduler.services import calendar_sync, calendars, habits, planning, prayers
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 from scheduler.worker.queue import session_scope_from
@@ -178,18 +178,43 @@ def discover_calendars_job(session: Session, _job: Job) -> None:
     discover_calendars(session)
 
 
+def sync_calendars(session: Session) -> None:
+    """IN-05: read the calendars on the sync interval and re-plan when something moved."""
+    summary = calendar_sync.sync_all(ENGINE_ACTOR, session)
+    logger.info(
+        "calendar sync: %d calendars, %d events, %d changed",
+        summary.calendars,
+        summary.events,
+        summary.changed,
+    )
+
+
 def _fire(spec: JobSpec, factory: sessionmaker[Session]) -> None:
     """APScheduler entry point: stamp the firing time, then run the handler tracked."""
     run_tracked(spec.name, now(), spec.handler, factory=factory)
+
+
+def sync_interval_minutes(factory: sessionmaker[Session]) -> int:
+    """IN-05: the interval comes from settings, so it is read once at registration."""
+    with session_scope_from(factory) as session:
+        return get_settings(session).google.sync_interval_min
 
 
 def register(
     scheduler: BaseScheduler,
     *,
     factory: sessionmaker[Session] = SessionLocal,
-    specs: tuple[JobSpec, ...] = SPECS,
+    specs: tuple[JobSpec, ...] | None = None,
 ) -> None:
     """Add every implemented job to ``scheduler`` with the NFR-3 job options."""
+    if specs is None:
+        specs = SPECS + (
+            JobSpec(
+                "calendar_sync",
+                sync_calendars,
+                {"trigger": "interval", "minutes": sync_interval_minutes(factory)},
+            ),
+        )
     for spec in specs:
         scheduler.add_job(
             _fire,

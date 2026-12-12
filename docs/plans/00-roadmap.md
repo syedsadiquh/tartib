@@ -177,7 +177,14 @@ so plans can be applied end-to-end before real Google exists.
   exact case-insensitive summary — an unmatched name stays a name and shows as unrouted.
   `GET /calendars`, `GET /calendars/routing` and `PATCH /calendars/{id}` expose it; the OAuth
   callback queues `discover_calendars`, the first job kind registered outside the cron list.
-- [ ] IN-05 Inbound sync —
+- [x] IN-05 Inbound sync — `services/calendar_sync.py` reads every enabled calendar the app reads
+  or writes under the same advisory lock as apply, incrementally where a sync token exists and
+  over the planning window otherwise, falling back to a full read on `410 GONE`. A meeting becomes
+  an `external_event` unless it is declined or cancelled; a block the owner moved in Google is
+  pinned (`owner='user'`, `PINNED_LEFT_ALONE` in the log, CAL-3); one they deleted is released;
+  a stray app event is recorded in `calendar_orphan` and never deleted directly. Any change queues
+  a debounced `calendar_change` re-plan. `POST /sync/calendar` runs it on demand and the
+  `calendar_sync` job runs it every `google.sync_interval_min`.
 - [ ] IN-15 Google push notifications (two-way sync) —
 - [ ] BE-25 Onboarding support —
 - [ ] IN-12 LLM client —

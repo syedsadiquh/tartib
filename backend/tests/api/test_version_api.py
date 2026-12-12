@@ -21,6 +21,7 @@ from scheduler.clock import set_fixed
 from scheduler.models import OWNER_ID, Heartbeat, Job, PlanRun
 from scheduler.seed.seeder import seed
 from scheduler.services import (
+    calendar_sync,
     day_overrides,
     decisions,
     habits,
@@ -69,6 +70,7 @@ REPLAN_SERVICES: tuple[tuple[str, ModuleType], ...] = (
     ("/api/v1/vocab", vocab),
     ("/api/v1/decisions", decisions),
     ("/api/v1/day-overrides", day_overrides),
+    ("/api/v1/sync", calendar_sync),
     ("/api/v1/undo", undo),
 )
 

@@ -1431,3 +1431,23 @@ IN-03 leaves four things implicit that the code now decides.
    handler is registered in the worker's `HANDLERS` map. `calendar_sync` is deliberately not
    queued here: IN-05 owns that handler, and a job kind without a handler is retried and then
    recorded as failed every hour.
+
+## D-83 — IN-05 releases a deleted block, records orphans, and defers the restore guard · PROPOSED (2026-12-12)
+
+The plan's algorithm leaves three behaviours to the implementer.
+
+1. **A block the owner deleted in Google is `removed`, not punished.** The placement flips to
+   `status='removed'` and an `deleted_in_google` activity row names it; no task counter is touched,
+   because "remaining" is derived from the active chunks and the next plan simply proposes the
+   work again. A habit occurrence stays `scheduled` — the conservative reading the plan asks for.
+2. **Stray app events are recorded, never deleted.** An app-owned event whose `sch_pid` matches no
+   placement becomes a `calendar_orphan` row and an activity entry; deleting it is a `delete`
+   change with `PRECLEAN_ORPHAN` that the owner approves (IN-05, always `ask`). A cancelled stray
+   event clears its own row, so a user who removes it by hand does not leave a phantom.
+3. **The restore guard is deferred to IN-09.** The orphan scan is supposed to be disabled while a
+   `restore_apply` backup run is in flight, but no `backup_run` kind exists yet, so the condition
+   cannot be evaluated and no code is written for it. IN-09 adds the check with the restore flow it
+   depends on; until then a sync during a restore would record orphans, which that operation
+   already recreates.
+4. **A declined meeting stops being an obstacle.** `response_status='declined'` removes the
+   `external_event` row instead of storing it, so a meeting the owner refused does not block time.
