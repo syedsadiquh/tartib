@@ -75,7 +75,10 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   patch (replace-semantics subtasks, cycle check, `inbox↔backlog` moves) and soft delete with undo,
   all with gates and subject calendar inference; D-60/D-61 record the interpretations; Swagger
   documents every operation; `make check` green (2026-12-12)
-- [ ] BE-08 Subtasks & dependencies —
+- [x] BE-08 Subtasks & dependencies — `POST /tasks/{id}/subtasks/{sid}/toggle` moves `logged_min` by
+  the subtask weight (clamped to the estimate) and returns an undo token; dropping a subtask through
+  `PATCH` shrinks `est_min` to the retained weight (D-62); the dedupe `ON CONFLICT` predicate is now
+  literal SQL so psycopg's prepared statements stop rejecting it; `make check` green (2026-12-12)
 - [ ] BE-09 Progress, defer, state —
 - [ ] BE-10 Habits CRUD —
 - [ ] BE-11 Habit log/skip/streaks/reactivate —

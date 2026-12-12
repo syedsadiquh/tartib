@@ -1048,3 +1048,23 @@ registers a `tasks.unarchive` inverse so `POST /undo/{token}` restores it inside
 strand an estimate that disagrees with its subtasks. Agents can edit but never delete, so a misbehaving
 agent cannot erase history. Editing `subject_key` only re-infers the calendar while the current one was
 inferred or absent — an explicit `calendar_id` is never overwritten by inference.
+
+## D-62 — Subtask toggles, scope drops and the dedupe prepared-statement bug · PROPOSED (BE-08)
+
+**Problem.** TSK-8 says a tick reduces the remaining estimate "proportionally" but not whether that
+moves `logged_min` or a separate counter, and rule 3's "weights sum to `est_min`" makes dropping a
+subtask impossible to express without also rewriting the estimate. Building the toggle also exposed a
+latent job-queue bug: `enqueue()` passed a bind-parameter predicate as the `ON CONFLICT` inference
+clause, which PostgreSQL rejects (`InvalidColumnReference`) as soon as psycopg prepares the statement —
+after five executions on one connection, so it only surfaced once a test file warmed the pool.
+
+**Decision.** A toggle flips `done` and moves `logged_min` by `weight_min`, clamped to `0..est_min`;
+`remaining_min` stays `est_min - logged_min`, so the segmented bar and the number never disagree. The
+undo inverse stores the previous flag and `logged_min`. When `PATCH` replaces subtasks with at least
+one `dropped` row and the caller did not send `est_min`, the estimate shrinks to the retained weight —
+a scope cut, never a silent growth. If `est_min` is sent, the strict equality rule applies. `enqueue()`
+now passes the index predicate as literal SQL, matching `ix_job_dedupe_queued` byte for byte.
+
+**Consequences.** Ticking work and dropping scope both lower the estimate the planner sees, with no
+fourth progress counter to keep in sync. The regression test enqueues the same dedupe key eight times
+so the prepared-statement path is exercised in CI rather than in production.

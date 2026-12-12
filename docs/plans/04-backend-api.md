@@ -325,6 +325,11 @@ class TaskOut(BaseModel):
 Subtasks are edited through `PATCH /api/v1/tasks/{id}` with the full `subtasks` list (replace
 semantics; keep ids of retained rows). Toggling a single subtask: `POST /api/v1/tasks/{id}/subtasks/{sid}/toggle`
 (returns undo). TSK-8: ticking a subtask reduces remaining by its weight.
+**Delivered:** the toggle flips `done` and moves `logged_min` by `weight_min`, clamped to
+`0..est_min`, so `remaining_min` mirrors the segmented bar; it answers 404 `SUBTASK_NOT_FOUND` for a
+row of another task and 422 `SUBTASK_DROPPED` for a dropped one, and registers `tasks.untoggle_subtask`
+so the 15-second undo restores both the flag and the minutes. Dropping subtasks through `PATCH` shrinks
+`est_min` to what remains (D-62).
 **Tests:** proportional remaining; toggle undo.
 
 ### BE-09 — Progress, defer, state actions
