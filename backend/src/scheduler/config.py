@@ -52,6 +52,7 @@ class Env(BaseSettings):
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     NOTION_TOKEN: str = ""
+    ALADHAN_BASE_URL: str = "https://api.aladhan.com/v1"
     LLM_API_KEY: str = ""
     LLM_BASE_URL: str = "https://api.deepseek.com"
     LLM_MODEL: str = "deepseek-chat"
