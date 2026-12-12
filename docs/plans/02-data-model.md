@@ -639,7 +639,7 @@ CREATE TABLE notification_log (             -- de-dupe: "exactly one reminder" (
 );
 
 CREATE TABLE secret (                       -- D-18 encrypted UI-entered secrets
-  name        text PRIMARY KEY,             -- google_client_secret | notion_token | llm_api_key | vapid_private_key | discord_webhook | healthcheck_url | smtp_password
+  name        text PRIMARY KEY,             -- google_client_id | google_client_secret | notion_token | llm_api_key | vapid_private_key | discord_webhook | healthcheck_url | smtp_password
   value_enc   bytea NOT NULL,
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -811,7 +811,7 @@ class LlmSettings(BaseModel):              # "llm" — CAP-7
     timeout_sec: int = 20
 
 class GoogleSettings(BaseModel):           # "google" — SET-1
-    client_id: str | None = None           # secret goes in `secret` table
+    client_id: None = None                 # legacy null-only; encrypted value is in `secret`
     redirect_uri: str | None = None        # None = APP_BASE_URL + /api/v1/google/callback
     sync_interval_min: int = 5             # D-29: fallback polling; push webhooks are primary
 

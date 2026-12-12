@@ -9,14 +9,24 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 ### IN-01 — Crypto & secrets store
 **Depends on:** DB-01 **Size:** S
 **Spec:** NFR-6, D-18
-**Files:** `integrations/crypto.py`, `services/secrets.py`
+**Files:** `integrations/crypto.py`, `services/secrets.py`, `schemas/secrets.py`,
+`api/routers/secrets.py`, `tests/integrations/test_crypto.py`, `tests/services/test_secrets_service.py`,
+`tests/api/test_secrets.py`, generated OpenAPI JSON and TypeScript schema
 **Steps:**
-1. `encrypt(bytes) -> bytes`, `decrypt(bytes) -> bytes` with `Fernet(APP_ENCRYPTION_KEY)`.
-2. `secrets.get(session, name) -> str | None`: DB `secret` row (decrypted) → else env var fallback
-   (`google_client_secret`→`GOOGLE_CLIENT_SECRET`, etc.).
-3. `secrets.set(session, name, value, actor)` → encrypt + upsert + audit (`after` = `"••••" + last 4`).
-4. API: `PUT /api/v1/settings/secrets/{name} {value}` (user only), `GET /api/v1/settings/secrets` → names + `is_set` + source (`db|env|none`). Never return values.
-**Tests:** round-trip; wrong key → clear error; GET never leaks value.
+1. `integrations.crypto.encrypt(bytes) -> bytes`, `decrypt(bytes) -> bytes` use the operator's
+   `APP_ENCRYPTION_KEY`; missing/invalid keys and wrong-key ciphertext raise safe, clear errors.
+2. `secrets.get(session, name) -> str | None`: allow-listed DB secret (decrypted) first, then its
+   mapped environment value. Supported names are `google_client_id`, `google_client_secret`,
+   `notion_token`, `llm_api_key`, `vapid_private_key`, `discord_webhook`, `healthcheck_url`, and
+   `smtp_password`.
+3. `secrets.set(actor, session, name, value)` → encrypt + upsert + actor-attributed audit; audit
+   snapshots contain only `"••••" + last 4` (short values are fully masked). Actor comes first per
+   D-54.
+4. User-only API: `PUT /api/v1/settings/secrets/{name}` accepts a write-only `value`; `GET
+   /api/v1/settings/secrets` returns the supported names with `is_set` and source (`db|env|none`).
+   Neither response nor logs expose secret values. Document all operations and errors in Swagger.
+**Tests:** round-trip; empty/invalid key; wrong key → clear error; DB beats env; audit is redacted;
+agent writes rejected; GET never leaks values and OpenAPI shows the write-only request.
 
 ---
 
@@ -29,8 +39,8 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 **Scopes:** `https://www.googleapis.com/auth/calendar` (read+write events and list calendars),
 `openid`, `email`. (If later adding Drive pg_dump: `drive.file`.)
 **Flow:**
-1. `POST /api/v1/google/connect` → build flow with client id (settings.google.client_id or env) and
-   secret (secrets), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/v1/google/callback`),
+1. `POST /api/v1/google/connect` → build flow with client id and secret from `secrets` (env fallback
+   included), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/v1/google/callback`),
    `access_type=offline`, `prompt=consent`, PKCE; store `oauth_state`; return `{auth_url}`.
    The UI navigates there.
 2. `GET /api/v1/google/callback?state&code` → verify state (≤10 min old), exchange code, read
@@ -150,7 +160,7 @@ obstacle; user moved our event → placement pinned; 410 → full resync; orphan
 ```python
 class Journal: entries: list[JournalEntry]   # op, cal_id, event_id, before: EventBody | None
 def execute(ops: list[Op], port) -> Journal       # raises ApplyFailed(journal, op, error)
-def rollback(journal, port) -> list[str]          # returns errors that could not be undone
+def rollback(journal, port) -> RollbackResult     # errors + placement_id → restored event id
 ```
 Each op: try → on `GoogleApiError` (any) retry **once** after 1 s → on second failure raise
 `ApplyFailed`. `rollback` processes the journal in reverse: created→delete; patched→patch back to
@@ -224,6 +234,21 @@ an ISO-dated request (year 2023 in the payload) raises instead of parsing; bad l
 crosscheck → `drift_flag` true; API 500 → crosscheck values + `PRAYER_TIMES_UNAVAILABLE`;
 one range call fills a 30-day window (client is called once); missing location → no API call,
 `PRAYER_LOCATION_MISSING` stays BE-12's flag.
+**Delivered:** `integrations/prayer_times.py` holds the port (`PrayerTimes.times(days, cfg)`),
+`AlAdhanTimes` and `FrozenTimes`; `integrations/solar.py` is the NOAA cross-check. Paths are
+formatted `%d-%m-%Y`, one `calendar/from/{start}/to/{end}` call per calendar month, `iso8601=true`,
+`timezonestring` = the settings tz, and every returned row's `date.gregorian.date` is checked
+against the request — a mismatch raises `PrayerTimesInvalid` and is **never** used, not even as a
+fallback. Transport and 5xx/429 failures are `PrayerTimesUnavailable`: one retry after 1 s,
+`Retry-After` honoured, then cached values → in-house cross-check with
+`PRAYER_TIMES_UNAVAILABLE`. Drift is computed only for `mode=computed` prayers (default settings
+compute Maghrib only) and flags `PRAYER_DRIFT` past `drift_threshold_min`; an undocumented
+`method_id` gets no cross-check and `PRAYER_DRIFT_UNVERIFIED`. `seed/defaults.py` gained the
+recorded `PRAYER_METHODS` name map (from `GET /methods`, id 6 is not published) and a five-entry
+`PRAYER_METHOD_ANGLES` table; `ALADHAN_BASE_URL` sits in `config.py`. D-66 records the result type,
+the exception split and the observed wrong year. Fixtures: `kolkata_2026-12-12_3d.json`,
+`kolkata_2027-01-02_2d.json`, `iso_dated_request_wrong_year.json`, all recorded from the live API
+on 2026-12-12 with the client's exact query.
 
 **Deferred — the full calculation-settings surface (owner note, 2026-11-23).** IN-07 sends
 only `method_id`, `madhab`, the coordinates and the timezone; every other AlAdhan knob is
@@ -335,8 +360,24 @@ resumable upload, deletes files older than `retention_days`.
 
 ### IN-13 — Email sender (magic link)
 **Depends on:** IN-01 **Size:** S
-SMTP via stdlib `smtplib` (STARTTLS) using settings/env; dev uses mailpit. If SMTP is not
-configured, `POST /api/v1/auth/magic-link` logs "SMTP not configured — use scheduler-cli login-link".
+**Spec:** D-23, NFR-6
+**Files:** `integrations/email.py`, `tests/integrations/test_email.py`, `constants.py` (SMTP timeout)
+**Steps:**
+1. `integrations.email.send_email(to, subject, body_text, body_html=None, session=None)` sends via
+   stdlib `smtplib` to `SMTP_HOST:SMTP_PORT` with the `SMTP_TIMEOUT_SEC` socket timeout, upgrading
+   to STARTTLS when the server advertises it (`mailpit` does not, so dev stays plaintext) and
+   logging in only when `SMTP_USER` is set.
+2. `is_configured()` is false when `SMTP_HOST` is blank; `send_email` then raises
+   `EmailNotConfigured` carrying `NOT_CONFIGURED_MESSAGE`, which BE-03's route logs as
+   "SMTP not configured — use scheduler-cli login-link". Nothing pretends to have sent mail.
+3. The password resolves through `services.secrets.get(session, "smtp_password")` first (D-18),
+   falling back to `SMTP_PASSWORD`; a refused connection becomes `EmailDeliveryError` naming the
+   host and port, never the credential.
+4. `send_magic_link(to, link)` composes the single subject/text/HTML message and states the
+   `MAGIC_LINK_TTL_MIN` expiry, so BE-03 only mints the token and calls it.
+**Tests:** unconfigured host → console fallback and no connection; mailpit path is plain and
+carries From/To/Subject; advertised STARTTLS is negotiated before login; stored password beats
+the environment; SMTP failure → `EmailDeliveryError`; magic-link mail contains the URL and TTL.
 
 ### IN-15 — Google push notifications (two-way, near-instant)
 **Depends on:** IN-05, BE-27 **Size:** M

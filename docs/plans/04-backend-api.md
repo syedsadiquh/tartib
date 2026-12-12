@@ -150,7 +150,8 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
 
 ### BE-01 — App factory, error handling, request ids
 **Depends on:** DB-02 **Size:** S
-**Files:** `api/app.py`, `api/errors.py`, `api/middleware.py`
+**Files:** `api/app.py`, `api/errors.py`, `api/middleware.py`, `tests/api/test_app.py`, generated
+`web/src/api/openapi.json` and `web/src/api/schema.d.ts`
 **Steps:**
 1. `create_app()` registers routers under `API_PREFIX` (`/api/v1`, D-46), middleware, exception
    handlers. Startup: check Alembic head (`alembic.runtime` compare) → refuse to start if DB is
@@ -159,44 +160,79 @@ Legend: **U** = user only · **A:scope** = agents with that scope (users always 
    `Unprocessable`, `Forbidden`. Handler renders the JSON error shape (01-architecture §4).
    Pydantic `RequestValidationError` → 400 `VALIDATION_ERROR`.
 3. Middleware: `X-Request-Id` (generate if absent), structured access log, timing.
-**Tests:** unknown route → 404 JSON shape; validation error shape; request id echoed.
+4. Document every route with an OpenAPI tag, summary, description, response model and documented
+   error responses. Keep Swagger UI at `/api/docs` and the generated schema at
+   `/api/openapi.json`; `make gen-api` updates the checked-in JSON spec and TypeScript types.
+   Validation errors use HTTP 400 in both runtime responses and OpenAPI (not FastAPI's default
+   422 response).
+**Tests:** unknown route → 404 JSON shape; validation error shape; request id echoed; OpenAPI
+   contains route summaries, descriptions, response schemas, request-id headers and 400 errors.
 
 ### BE-02 — Actor context, attribution, activity & audit writers
 **Depends on:** BE-01 **Size:** S
+**Spec:** AGT-6, D-54
 **Files:** `services/actor.py`, `services/activity.py`, `services/audit.py`
 **Steps:**
 1. `ActorContext` dataclass (`actor`, `auto_approved`, `token_id`, `is_agent` property).
-2. `activity.record(session, actor, entity_type, entity_id, kind, summary, data)`.
-3. `audit.record(session, actor, area, action, before, after)`.
-4. Helper `stamp(obj, actor, created=False)` sets the attribution columns.
+2. `activity.record(actor, session, entity_type, entity_id, kind, summary, data)`.
+3. `audit.record(actor, session, area, action, before, after)`.
+4. Helper `stamp(actor, obj, created=False)` sets the attribution columns.
 **Tests:** stamp on create vs update; agent actor string format.
 
 ### BE-03 — Sessions & magic link
 **Depends on:** BE-02, IN-13 **Size:** M
-**Spec:** SET-13, NFR-6, D-23
-**Files:** `auth/sessions.py`, `auth/magic_link.py`, `api/routers/auth.py`, `cli.py login-link`
+**Spec:** SET-13, NFR-6, D-23, D-58
+**Files:** `auth/sessions.py`, `auth/magic_link.py`, `services/auth.py`, `schemas/auth.py`,
+`api/routers/auth.py`, `api/deps.py`, `cli.py login-link`, `tests/api/test_auth.py`
 **Steps:**
-1. `POST /api/v1/auth/magic-link {email}` → if email == owner, create 32-byte token, store hash,
-   email link `APP_BASE_URL/api/v1/auth/magic-link/verify?token=…` (IN-13). Always return 202
-   (don't reveal whether the email matched). Rate-limit 5/hour.
+1. `POST /api/v1/auth/magic-link {email}` → if email == owner, create a 32-byte token, store its
+   HMAC, email link `APP_BASE_URL/api/v1/auth/magic-link/verify?token=…` (IN-13). Always return 202
+   (don't reveal whether the email matched). Rate-limit 5 links/hour.
 2. `GET …/verify?token=` → valid & unused & unexpired → mark used, create session, set cookie
-   `sid` (30 days, sliding: refresh `expires_at` when `last_seen_at` older than 1 day), redirect `/`.
+   `sid` (30 days, sliding: refresh `expires_at` when `last_seen_at` older than 1 day), redirect to
+   `APP_BASE_URL/`. Reused, unknown and expired links all answer 401 `MAGIC_LINK_INVALID`.
 3. `scheduler-cli login-link` prints a fresh link (same mechanism, bypasses email).
 4. `GET /api/v1/auth/me` → `{email, display_name, has_passkey, google_connected}`.
 5. Sessions list/revoke; logout revokes current.
-**Tests:** reused token rejected; expired rejected; cookie flags; revoked session → 401.
+6. `api/deps.py::get_actor` resolves the `sid` cookie, slides the session, stamps
+   `request.state.auth_session_id`, and rejects a cookie-session non-GET without
+   `X-Requested-With: tartib` (403 `CSRF`). Agent tokens stay BE-21's job.
+**Tests:** reused token rejected; expired rejected; cookie flags; revoked session → 401;
+session list marks the caller; revoked/unknown ids → 404; CSRF header enforced; OpenAPI/Swagger
+documents every auth operation.
 
 ### BE-04 — Passkeys (WebAuthn)
 **Depends on:** BE-03 **Size:** M
-**Files:** `auth/passkey.py`, routes in `routers/auth.py`
+**Spec:** SET-13, D-23, D-59
+**Files:** `auth/passkey.py`, `schemas/auth.py`, `services/auth.py`, routes in `routers/auth.py`,
+`tests/api/test_passkeys.py`
 **Also:** `GET /api/v1/auth/passkeys` (id, name, created_at, last_used_at), `DELETE /api/v1/auth/passkeys/{id}`
 (refuse deleting the last passkey only if no email/SMTP login is possible — 409 `LAST_LOGIN_METHOD`),
 `PATCH /api/v1/auth/me {display_name}`.
-**Steps:** use `webauthn` library. RP id = host of `APP_BASE_URL`, origin = `APP_BASE_URL`.
-Registration requires an existing session. Store challenge in a signed short-lived cookie
-(`webauthn_challenge`, 5 min). Login: `options` (allowCredentials = all stored) → `verify` →
-update sign_count → create session.
-**Tests:** use library test vectors or mock verification functions; ensure challenge mismatch → 400.
+**Steps:** use `webauthn` library (3.x). RP id = host of `APP_BASE_URL` (port stripped), origin =
+`APP_BASE_URL` verbatim.
+1. `POST /auth/passkey/register/options` (user only) returns
+   `PublicKeyCredentialCreationOptions` JSON with `excludeCredentials` = every stored credential and
+   a 32-byte challenge; the challenge is stored **signed** in `webauthn_challenge`
+   (`HttpOnly; SameSite=Lax; Path=/api/v1/auth`, 5-minute max-age), not in the database (D-59).
+2. `POST /auth/passkey/register/verify` verifies the attestation, stores
+   `credential_id`/`public_key`/`sign_count`/`transports`/`name`, returns 201 with metadata only and
+   clears the challenge cookie. Missing, expired or tampered challenge → 400
+   `PASSKEY_CHALLENGE_INVALID`; already-registered authenticator → 409 `CONFLICT_PASSKEY_EXISTS`.
+3. `POST /auth/passkey/login/options` is public and lists every stored credential in
+   `allowCredentials`. `POST /auth/passkey/login/verify` verifies the assertion, advances
+   `sign_count`, stamps `last_used_at`, creates the same 30-day sliding session as BE-03 and
+   returns `MeOut`. Unknown credential → 401 `PASSKEY_UNKNOWN`; failed assertion → 401
+   `PASSKEY_INVALID`.
+4. `GET /auth/passkeys` lists labels and timestamps; `DELETE /auth/passkeys/{id}` deletes one and
+   refuses to remove the last one when `SMTP_HOST` is blank (409 `LAST_LOGIN_METHOD`), because the
+   only remaining route would be `scheduler-cli login-link`.
+5. `PATCH /auth/me {display_name}` renames the owner (1–80 chars, trimmed) and writes an audit
+   entry with the previous value (SET-14).
+**Tests:** mock the library's verify functions; challenge missing/expired/tampered → 400; duplicate
+credential → 409; unknown rawId → 401; verification failure → 401; sign counter and `last_used_at`
+advance; last-passkey rule with and without SMTP; rename audits before/after; Swagger documents each
+operation and the `PasskeyOut` schema.
 
 ### BE-05 — Settings service (read side)
 **Depends on:** DB-02 **Size:** S
@@ -210,18 +246,25 @@ update sign_count → create session.
 **Spec:** UX-2, NFR-8, D-22
 **Files:** `services/undo.py`, `api/routers/undo.py`, `api/middleware.py` (idempotency)
 **Steps:**
-1. `undo.register(session, actor, kind, inverse: dict, label) -> UndoOut` (token, 15 s expiry).
+1. `undo.register(actor, session, kind, inverse: dict, label) -> UndoOut` (token, 15 s expiry; actor first per D-54).
 2. A registry maps `inverse["service"]` strings to callables, e.g. `"habits.unskip"`,
    `"tasks.unprogress"`, `"tasks.undefer"`, `"tasks.set_state"`, `"placements.restore"`.
-3. `POST /api/v1/undo/{token}` → same actor, unexpired, unused → run inverse, mark used, enqueue replan.
+3. `POST /api/v1/undo/{token}` (D-46 version prefix) → same actor, unexpired, unused → run inverse, mark used, enqueue replan.
 4. Idempotency middleware: for mutating requests with `Idempotency-Key`, look up; if found,
-   return stored response; else run and store (status + body) when status < 500.
+   return stored response; reject reuse on a different method/path; else run and store (status +
+   JSON body) when status < 500. Serialize concurrent requests with the same key and keep the
+   mutation and its response record in one database transaction. Keys expire after 48 hours.
 **Tests:** undo after expiry → 410 `UNDO_EXPIRED`; idempotent replay returns identical body without double effect.
 
 ### BE-07 — Tasks CRUD + validation + gates
 **Depends on:** BE-05, BE-02 **Size:** L
-**Spec:** TSK-1, TSK-2, TSK-3, SET-3, CAP-2, AGT-1, AGT-6..8
-**Files:** `schemas/tasks.py`, `services/tasks.py`, `api/routers/tasks.py`
+**Spec:** TSK-1, TSK-2, TSK-3, SET-3, CAP-2, AGT-1, AGT-6..8, D-60
+**Files:** `schemas/common.py`, `schemas/tasks.py`, `services/tasks.py`, `api/routers/tasks.py`
+**Delivered:** `POST /tasks`, `GET /tasks`, `GET /tasks/{id}`, `PATCH /tasks/{id}` and
+`DELETE /tasks/{id}` — vocabulary, grid, subtask weight and dependency (existence + cycle) validation;
+subject-default calendar inference; the five gates; task list filters, sorts and tab counters;
+replace-semantics subtask edits; patchable `inbox↔backlog` moves (TSK-3); soft delete with a
+15-second undo token. Subtask toggling and progress/defer live in BE-08/BE-09.
 **DTOs:**
 ```python
 class SubtaskIn(BaseModel): id: UUID | None; name: str; weight_min: int; done: bool = False
@@ -282,6 +325,11 @@ class TaskOut(BaseModel):
 Subtasks are edited through `PATCH /api/v1/tasks/{id}` with the full `subtasks` list (replace
 semantics; keep ids of retained rows). Toggling a single subtask: `POST /api/v1/tasks/{id}/subtasks/{sid}/toggle`
 (returns undo). TSK-8: ticking a subtask reduces remaining by its weight.
+**Delivered:** the toggle flips `done` and moves `logged_min` by `weight_min`, clamped to
+`0..est_min`, so `remaining_min` mirrors the segmented bar; it answers 404 `SUBTASK_NOT_FOUND` for a
+row of another task and 422 `SUBTASK_DROPPED` for a dropped one, and registers `tasks.untoggle_subtask`
+so the 15-second undo restores both the flag and the minutes. Dropping subtasks through `PATCH` shrinks
+`est_min` to what remains (D-62).
 **Tests:** proportional remaining; toggle undo.
 
 ### BE-09 — Progress, defer, state actions
@@ -299,6 +347,12 @@ semantics; keep ids of retained rows). Toggling a single subtask: `POST /api/v1/
   if `move_deadline`, shift deadline by the same number of days. Activity "deferred". **No
   penalty, no streak** (HAB-8b). Undo.
 - `POST /api/v1/tasks/{id}/state {state: done|skipped|backlog|inbox}` with transition validation. Undo.
+**Delivered:** all three action endpoints, each returning `TaskActionOut {task, undo, plan_run_id}`.
+Progress accepts exactly one of `minutes`/`done`/`subtask_ids`, caps at the estimate and settles the
+state by TSK-4 (`done` at zero remaining, `in_progress` while a block covers now, else `partial`).
+Defer refuses past dates (`DEFER_IN_PAST`), shifts the deadline only when asked and records no penalty
+(HAB-8b); `replan_now` coalesces the replan to run immediately. `plan_run_id` is null until BE-13 gives
+the planner a synchronous entry point (D-63). `TaskOut` now also carries `completed_at`.
 **Tests:** TSK-4 example: est 90, log 45 → remaining 45 and next plan re-chunks ≥ 30; defer
 leaves deadline unless asked; done task's future blocks become safe deletes in the next diff.
 
@@ -315,6 +369,13 @@ date ≥ today removed), past occurrences kept, **nothing marked missed**; requi
 `?confirm=true` (UX-3 hard confirm) else 409 `CONFIRM_REQUIRED` with the consequence text.
 `GET /api/v1/habits?include=ended,archived` groups by state.
 **Tests:** hard habit compressible forced false; delete without confirm → 409; delete keeps history.
+**Delivered:** `POST /habits`, `GET /habits` (grouped by state, `include` selects buckets),
+`GET /habits/{id}`, `PATCH /habits/{id}` and `DELETE /habits/{id}?confirm=`. Defaults come from
+`habit_defaults` (SET-9); a habit at its floor is hard and non-compressible (HAB-2); the 409
+`CONFIRM_REQUIRED` carries the consequence text in `details.consequence`; archiving drops only future
+scheduled occurrences and releases their blocks through the next plan. `HabitOut` also reports
+`skip_warning` from the HAB-7 threshold and `compressions_this_week`. PATCH is D-64's proposed
+extension — the plans' "CRUD" title implied it but never defined the payload.
 
 ### BE-11 — Habit log, skip, skip-until, streaks, reactivate
 **Depends on:** BE-10, BE-06, EN-14 **Size:** L
@@ -349,6 +410,17 @@ recompute(habit):          replay all occurrences in date order with the rules a
 **Tests:** A6 (weekly habit, 3 skips weeks apart → ended, history intact); A7 (daily habit,
 skip until next week → third occurrence ends the streak, remaining dates not marked);
 log resets skip counter; preview message exact text; undo of skip-until restores streak.
+**Delivered:** `services/streaks.py` is the single place streaks move — `on_done`, `on_skip`,
+`on_missed` and a `recompute` replay that starts at `active_from` and reports the date that ended
+the streak instead of inventing a timestamp. `POST /habits/{id}/log` ticks (`done: true` counts the
+planned duration) or adds minutes toward the floor, keeps a partial log `scheduled`, and is undoable.
+`POST /habits/{id}/skip` handles `today` and `until`: every pending due date in the span gets one
+`skip_batch_id`, skips apply in date order, and the run stops the moment the habit ends (A7). Both
+return a 15-second undo token whose inverse restores the occurrence rows and the streak snapshot.
+`GET /habits/{id}/skip-preview` returns `{occurrences_in_span, will_end_streak, ends_on, streak_now,
+frees, message}` with HAB-8a's exact wording, and `POST /habits/{id}/reactivate` restarts an ended
+habit at streak 0 from today or tomorrow, keeping history (HAB-10). D-65 records how the HAB-12
+payoff is worded until BE-13 supplies a plan snapshot.
 
 ### BE-12 — Prayers service
 **Depends on:** BE-05, IN-07 **Size:** M
@@ -365,12 +437,13 @@ log resets skip counter; preview message exact text; undo of skip-until restores
 3. `POST /api/v1/prayers/{id}/prayed {at?: datetime=now}` → state prayed, `prayed_at`. **PRY-6
    release is done here, not by the engine:** if the prayer's active placement ends after
    `ceil_to_grid(prayed_at)`, shorten it to `[start, max(start + g, ceil_to_grid(prayed_at))]`; if
-   `prayed_at ≤ start`, remove it. Write the change to Google immediately through
-   `calendar_writer` (a direct consequence of the user's action, like BE-15 drag), then enqueue
-   replan trigger `prayed` so flagged tasks refill the freed time first. Undo restores the block.
+   `prayed_at ≤ start`, remove it. Record the change in the database, enqueue replan trigger
+   `prayed` so flagged tasks refill the freed time first, and return an undo token that restores
+   the prayer and block. **D-67:** the direct calendar write is wired when IN-06 lands; until then
+   the action is database-only. M3 is not complete until the shared writer is connected.
 4. `POST /api/v1/prayers/{id}/move {start}` (qada moved earlier and prayed, PRY-5) → pin the
-   placement at the new time (written to Google via `calendar_writer`) and mark prayed.
-   This and step 3 are permitted Google writers (AGENTS.md rule 7).
+   placement at the new time and mark prayed. Return an undo token and enqueue replan. The direct
+   calendar write is connected when IN-06 lands (D-67).
 **Tests:** Friday has jummah not dhuhr; prayed qada releases capacity in the next plan.
 
 ### BE-13 — Snapshot builder & plan run service
@@ -715,14 +788,15 @@ worker running in-process (test mode), an edit reaches the fake Google calendar 
 
 ### BE-28 — API route versioning (D-46)
 **Depends on:** DB-02, F-03 **Size:** S
-**Spec:** D-46
+**Spec:** D-46, D-53
 **Files:** `constants.py`, `api/app.py`, API and MSW health tests, route references in the
 requirements, backend plans and runbook.
 **Steps:**
 1. Define `/api/v1` once in `API_PREFIX` and mount the existing health route under it. Keep
    `/api/docs` and `/api/openapi.json` unversioned; do not add a compatibility alias for `/api/*`.
 2. Version every planned API path, including the externally pinned Google callback and webhook
-   paths. Keep the Next.js rewrite wildcard and set the web client's API base to `/api/v1`.
+   paths. Keep the Next.js rewrite wildcard. WEB-04 configures the generated client base according
+   to the full paths in the OpenAPI schema (D-53).
 3. Document the v2 coexistence and retirement policy from D-46.
 **Tests:** `/api/v1/health` returns 200; `/api/health` returns 404; OpenAPI docs paths remain
 unversioned; the MSW health handler answers `/api/v1/health`.

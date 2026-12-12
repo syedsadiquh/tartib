@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
+from functools import lru_cache
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -36,6 +37,24 @@ def _require_aware(name: str, value: datetime | None) -> None:
 # ---------- time ----------
 
 
+@lru_cache(maxsize=4096)
+def _utc_cached(value: datetime, fold: int) -> datetime:
+    return value.astimezone(UTC)
+
+
+def utc(value: datetime) -> datetime:
+    """The absolute instant of a tz-aware datetime.
+
+    Memoised because a plan converts the same few hundred datetimes hundreds of
+    thousands of times and ``astimezone`` dominated the 60-task benchmark (NFR-7).
+    ``fold`` is a second key: two datetimes that differ only by it compare and hash
+    equal but resolve to different instants, so a fold-less key would hand back the
+    wrong instant inside a DST fall-back. Callers pass ``Interval`` fields, which
+    ``Interval.__post_init__`` has already checked for awareness.
+    """
+    return _utc_cached(value, value.fold)
+
+
 @dataclass(frozen=True, slots=True, order=True)
 class Interval:
     """Half-open ``[start, end)`` in absolute time (03-engine §5.1)."""
@@ -50,29 +69,25 @@ class Interval:
             raise ValueError(f"Interval.end precedes start: {self.start} → {self.end}")
 
     def minutes(self) -> int:
-        return int((self.end.astimezone(UTC) - self.start.astimezone(UTC)).total_seconds() // 60)
+        return int((utc(self.end) - utc(self.start)).total_seconds() // 60)
 
     def overlaps(self, other: Interval) -> bool:
         """Whether the half-open intervals share any absolute time."""
-        start = self.start.astimezone(UTC)
-        end = self.end.astimezone(UTC)
-        other_start = other.start.astimezone(UTC)
-        other_end = other.end.astimezone(UTC)
+        start = utc(self.start)
+        end = utc(self.end)
+        other_start = utc(other.start)
+        other_end = utc(other.end)
         return start < other_end and other_start < end
 
     def contains(self, other: Interval) -> bool:
         """Whether ``other`` is wholly inside this half-open interval."""
-        return self.start.astimezone(UTC) <= other.start.astimezone(UTC) and other.end.astimezone(
-            UTC
-        ) <= self.end.astimezone(UTC)
+        return utc(self.start) <= utc(other.start) and utc(other.end) <= utc(self.end)
 
     def intersect(self, other: Interval) -> Interval | None:
         """Return the positive-length intersection, or ``None`` when disjoint."""
-        start = (
-            self.start if self.start.astimezone(UTC) >= other.start.astimezone(UTC) else other.start
-        )
-        end = self.end if self.end.astimezone(UTC) <= other.end.astimezone(UTC) else other.end
-        if start.astimezone(UTC) >= end.astimezone(UTC):
+        start = self.start if utc(self.start) >= utc(other.start) else other.start
+        end = self.end if utc(self.end) <= utc(other.end) else other.end
+        if utc(start) >= utc(end):
             return None
         return Interval(start, end)
 

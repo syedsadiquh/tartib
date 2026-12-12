@@ -34,6 +34,7 @@ class Occupancy:
 
     def __init__(self) -> None:
         self._items: list[Occupied] = []
+        self._blocked: IntervalSet | None = None
 
     @property
     def items(self) -> tuple[Occupied, ...]:
@@ -51,6 +52,7 @@ class Occupancy:
                 item.ref,
             )
         )
+        self._blocked = None
 
     def remove(self, ref: tuple[str, UUID], interval: Interval) -> None:
         """Remove the first exact source match; a missing match leaves occupancy intact."""
@@ -63,19 +65,28 @@ class Occupancy:
                 and _instant(item.interval.end) == end
             ):
                 del self._items[index]
+                self._blocked = None
                 return
 
     def blocked(self) -> IntervalSet:
-        """Return the merged union of each block and its configured trailing buffer."""
-        return IntervalSet(
-            Interval(
-                item.interval.start,
-                (
-                    item.interval.end.astimezone(UTC) + timedelta(minutes=item.buffer_after_min)
-                ).astimezone(item.interval.end.tzinfo),
+        """Return the merged union of each block and its configured trailing buffer.
+
+        Memoised until the next add/remove: the task search asks for the same
+        occupancy once per candidate day, and rebuilding the set each time was
+        most of the 60-task benchmark (NFR-7). The caller receives a copy it may
+        cut, so a subtraction never corrupts the cached union.
+        """
+        if self._blocked is None:
+            self._blocked = IntervalSet(
+                Interval(
+                    item.interval.start,
+                    (
+                        item.interval.end.astimezone(UTC) + timedelta(minutes=item.buffer_after_min)
+                    ).astimezone(item.interval.end.tzinfo),
+                )
+                for item in self._items
             )
-            for item in self._items
-        )
+        return self._blocked.copy()
 
     def overlapping(self, interval: Interval) -> list[Occupied]:
         """Return source blocks whose actual spans overlap ``interval``."""

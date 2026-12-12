@@ -17,6 +17,7 @@ from scheduler.services.settings_models import (
     SECTION_MODELS,
     BlockRulesSettings,
     GeneralSettings,
+    GoogleSettings,
     NotificationSettings,
     PrayerConfig,
     PrayerSettings,
@@ -67,6 +68,12 @@ def test_general_defaults() -> None:
 def test_unknown_keys_are_rejected() -> None:
     with pytest.raises(ValidationError):
         GeneralSettings.model_validate({**GeneralSettings().model_dump(), "colour": "red"})
+
+
+def test_google_client_id_cannot_be_stored_in_plaintext_settings() -> None:
+    assert GoogleSettings().client_id is None
+    with pytest.raises(ValidationError):
+        GoogleSettings.model_validate({"client_id": "plaintext-client-id"})
 
 
 def test_precedence_default_order() -> None:

@@ -279,9 +279,10 @@ class LlmSettings(SettingsSection):
 
 
 class GoogleSettings(SettingsSection):
-    """Section ``google`` — SET-1. The client secret lives in the ``secret`` table."""
+    """Section ``google`` — SET-1. Credentials live encrypted in the ``secret`` table."""
 
-    client_id: str | None = None
+    # Legacy null-only field: D-18 keeps the client id encrypted in the secret store.
+    client_id: None = None
     #: None = APP_BASE_URL + /api/v1/google/callback (resolved by the caller, not here).
     redirect_uri: str | None = D.GOOGLE_REDIRECT_URI
     sync_interval_min: int = Field(default=D.GOOGLE_SYNC_INTERVAL_MIN, ge=1)  # D-29
