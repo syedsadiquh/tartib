@@ -8,6 +8,9 @@ single allowed source of named integers.
 
 from __future__ import annotations
 
+#: How long completed tasks stay in the default task list (BE-07).
+TASK_DONE_RETENTION_DAYS = 7
+
 #: Undo window after a destructive user action (BE-06).
 UNDO_WINDOW_SEC = 15
 
