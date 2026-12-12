@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.4.0](https://github.com/syedsadiquh/tartib/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **api:** add actor attribution writers ([5842086](https://github.com/syedsadiquh/tartib/commit/58420867b0d32c738192a138bcc026ec9f0e8c2d))
+* **api:** add batched Today and Week read models ([c44b16a](https://github.com/syedsadiquh/tartib/commit/c44b16ab3fd16f4c0c8c003ff9167b6b0e862172))
+* **api:** add decision levers and day overrides ([862fcf4](https://github.com/syedsadiquh/tartib/commit/862fcf45e137c22cc7203c00b9f41afb6780e75c))
+* **api:** add deterministic snapshots and serialized plan runs ([8398170](https://github.com/syedsadiquh/tartib/commit/8398170436b1759317b34b6d0517f771228733db))
+* **api:** add Fernet encryption for stored secrets ([8930177](https://github.com/syedsadiquh/tartib/commit/893017770e77360672b61bad758556e8cf10763d))
+* **api:** add habit create, edit, list and archive services ([e6ea7e4](https://github.com/syedsadiquh/tartib/commit/e6ea7e4821fac040443c48d6c48daf8469b89d25))
+* **api:** add habit streak rules, logging, skipping and reactivation ([0ca8184](https://github.com/syedsadiquh/tartib/commit/0ca818429d40bf34a4b2a2760441df3ac5a79b6e))
+* **api:** add HMAC-hashed sessions and single-use magic links ([ce15f88](https://github.com/syedsadiquh/tartib/commit/ce15f8894ae1b802e9abc5cb582191ee823820bb))
+* **api:** add log and activity endpoints with keyset pagination ([53171e6](https://github.com/syedsadiquh/tartib/commit/53171e64b52940c98d162f1d0e2405dfecbc665e))
+* **api:** add magic-link sign-in and session management endpoints ([0a7b1c1](https://github.com/syedsadiquh/tartib/commit/0a7b1c1d28772bbe103ebbdd37889178e37f64c5))
+* **api:** add placement create, move, unpin and progress actions ([084ffbb](https://github.com/syedsadiquh/tartib/commit/084ffbb5559c0d957df7fe4ef83a3f9d6caf338c))
+* **api:** add prayer instances, day/week reads and prayed/qada actions ([0bc504d](https://github.com/syedsadiquh/tartib/commit/0bc504d17a206e2f57fb1d429279fa9d97ddaff3))
+* **api:** add progress, defer and state task actions ([1c0d846](https://github.com/syedsadiquh/tartib/commit/1c0d8462c22500f8c027fc99af5c07d3c6015f6e))
+* **api:** add settings writes, backup import and precedence preview ([7e065eb](https://github.com/syedsadiquh/tartib/commit/7e065eb0567ccc09ff16ccb14c8c3b0b02b735d3))
+* **api:** add startup checks and API documentation ([a9291b8](https://github.com/syedsadiquh/tartib/commit/a9291b8bcb28a4eb28759270e17f507fc0f5a480))
+* **api:** add task capture with validation, gates and counters ([9c9626c](https://github.com/syedsadiquh/tartib/commit/9c9626cf105f99185f9a2c73802d0b6bbd2b3a8f))
+* **api:** add the encrypted secret store and its user-only API ([1f604cc](https://github.com/syedsadiquh/tartib/commit/1f604cc7e0ec9c15a56bb763a99670f64551de34))
+* **api:** add the NOAA solar cross-check and prayer method tables ([2dc1e1e](https://github.com/syedsadiquh/tartib/commit/2dc1e1ee2dff60b37af51b0631ab21d3ddb9de85))
+* **api:** add the test-only seed and clock routes ([5bfc04c](https://github.com/syedsadiquh/tartib/commit/5bfc04ca557f39b72a05acb79f025cbe4b4f2b38))
+* **api:** add the typed calendar port, Google adapter and process fake ([de4a508](https://github.com/syedsadiquh/tartib/commit/de4a508e2e2993faec06816432403056fdb381af))
+* **api:** add undo and idempotent mutations ([3684093](https://github.com/syedsadiquh/tartib/commit/368409308b74960c0501990f802edacc80b84559))
+* **api:** add validated settings service ([14047aa](https://github.com/syedsadiquh/tartib/commit/14047aacf63b5f358dcd58c4086af08c9b00c51d))
+* **api:** add vocabulary CRUD with reference protection ([f11d8fe](https://github.com/syedsadiquh/tartib/commit/f11d8feca3b1e9f55233e27ac3ba759d7e6d71fc))
+* **api:** add WebAuthn passkey registration and sign-in ([d11714b](https://github.com/syedsadiquh/tartib/commit/d11714b42c318b2fb4af2f89d9e1a36069de197e))
+* **api:** apply plan runs transactionally with rollback ([a3aa74a](https://github.com/syedsadiquh/tartib/commit/a3aa74a2f477a6721a12e70b085eac55f75cf26b))
+* **api:** apply validated task edits and soft deletes ([93a7abb](https://github.com/syedsadiquh/tartib/commit/93a7abbb5ce94e0251bf740d2b4fcac10ee4f510))
+* **api:** deliver the M3 backend stack ([9cadd5e](https://github.com/syedsadiquh/tartib/commit/9cadd5efe17476e2f8a830a28fa33f697617b818))
+* **api:** expose habit endpoints with confirm-guarded delete ([512e49f](https://github.com/syedsadiquh/tartib/commit/512e49f45215e23d52b415dc07919db45142853d))
+* **api:** expose habit log, skip, preview and reactivate endpoints ([c6cf291](https://github.com/syedsadiquh/tartib/commit/c6cf291c725f5e8914a153eaad3fee0221b18ea7))
+* **api:** expose passkey options, verification and profile routes ([a12145e](https://github.com/syedsadiquh/tartib/commit/a12145e2d15fe64e6aaf9074949d4d9a8fc92a54))
+* **api:** expose task create, list and read endpoints ([8f693da](https://github.com/syedsadiquh/tartib/commit/8f693dae83c3f6acbeeb79a00e148fe13ab9f275))
+* **api:** expose task edit and delete endpoints ([22d18e2](https://github.com/syedsadiquh/tartib/commit/22d18e29d4df97ec39ef12f20053d125b51fb1aa))
+* **api:** fetch prayer times from AlAdhan with a drift guard ([4a64324](https://github.com/syedsadiquh/tartib/commit/4a6432402c8603a2d948d72b45e5c807b153c658))
+* **api:** refuse RSA passkey enrolment ([3977f94](https://github.com/syedsadiquh/tartib/commit/3977f94d8a23e6f2e2379c46d48e2b3b826324d1))
+* **api:** route calendar writes through a retrying writer with rollback ([11fa7ae](https://github.com/syedsadiquh/tartib/commit/11fa7aec008ace6e6746b99ebb0c29a5afdf2013))
+* **api:** seal secrets with AES-256-GCM and refuse RSA passkeys ([73cedcd](https://github.com/syedsadiquh/tartib/commit/73cedcdfe0ea6cd090ba484f2417e54cfc7bdaf6))
+* **api:** seal stored secrets with AES-256-GCM ([4b5ad7a](https://github.com/syedsadiquh/tartib/commit/4b5ad7a10da3a3b912c76e152f4a73d6a71ced0f))
+* **api:** serve the live version and bump it from triggers ([5feb92f](https://github.com/syedsadiquh/tartib/commit/5feb92f6ff66e8f0c8ff5e357159f5eddf312642))
+* **api:** toggle subtasks and shrink the estimate on scope drops ([8e0b652](https://github.com/syedsadiquh/tartib/commit/8e0b652787b2c19301d10cf8740ec93b9d705638))
+* **integrations:** send magic-link mail over SMTP ([37a89b7](https://github.com/syedsadiquh/tartib/commit/37a89b7470881d0a9000ec4c109fca4167efd55c))
+* **worker:** add PostgreSQL-backed job queue ([943784a](https://github.com/syedsadiquh/tartib/commit/943784ac9413c99461bab2dafabf4e59da8f440c))
+
+
+### Bug Fixes
+
+* **api:** keep the calendar port and writer in this slice ([6991307](https://github.com/syedsadiquh/tartib/commit/69913077c4d4f6246bda65a78e3db55a7f976978))
+* **api:** keep the calendar port and writer in this slice ([48cad71](https://github.com/syedsadiquh/tartib/commit/48cad71e4dd9c3bec5e1d86222b18d536071161e))
+* **api:** keep the calendar port and writer in this slice ([56f83c0](https://github.com/syedsadiquh/tartib/commit/56f83c032ea316fe8ea108d7c858648af4e680cd))
+* **api:** keep the calendar port and writer in this slice ([2e6633d](https://github.com/syedsadiquh/tartib/commit/2e6633dfb753eda92a722b72f6ea056cb0764bd6))
+* **api:** keep the calendar port and writer in this slice ([1df2222](https://github.com/syedsadiquh/tartib/commit/1df2222aa74bc7ff3ef13b05a6b32988b2d06bcb))
+* **api:** keep the calendar port and writer in this slice ([c4e2f78](https://github.com/syedsadiquh/tartib/commit/c4e2f789e1a3d87c8f9f4420ad072fb3cd0d94c8))
+* **api:** keep the calendar port and writer in this slice ([d784d23](https://github.com/syedsadiquh/tartib/commit/d784d23704fc9e654edc0bd6c82308286bc6dc0d))
+* **api:** keep the calendar port and writer in this slice ([be2b173](https://github.com/syedsadiquh/tartib/commit/be2b1737e3863ea6fc5c6aef126422292ad8a79c))
+* **api:** keep the calendar port and writer in this slice ([fc29fb2](https://github.com/syedsadiquh/tartib/commit/fc29fb29ac092f686bacb948eebcfa3f66adcfb2))
+* **api:** keep the calendar port and writer in this slice ([d46ce6c](https://github.com/syedsadiquh/tartib/commit/d46ce6ccc1baece5e7ae5eb540e6f79ee007bc61))
+* **api:** keep the calendar port and writer in this slice ([7f205b8](https://github.com/syedsadiquh/tartib/commit/7f205b89a2d0e463d471bed3fc76e9fe2dac20d7))
+* **worker:** keep the dedupe ON CONFLICT predicate literal ([ee62679](https://github.com/syedsadiquh/tartib/commit/ee626790bf971fabdadb7c04f9e0f9f619109519))
+
+
+### Performance Improvements
+
+* **engine:** cache the occupancy union and memoise the UTC conversion ([41e9d0b](https://github.com/syedsadiquh/tartib/commit/41e9d0be086cf71bb8f75b29a6a4ed4ac527f59d))
+* **engine:** cache the occupancy union so the 60-task gate has headroom ([b0d5b8f](https://github.com/syedsadiquh/tartib/commit/b0d5b8f6e66177c8e816dbd418c60de4145366d0))
+
+
+### Miscellaneous Chores
+
+* **release:** M3 complete ([8aad649](https://github.com/syedsadiquh/tartib/commit/8aad6492505e7042a658af1974fdb9ecd412b166))
+
 ## [0.3.0](https://github.com/syedsadiquh/tartib/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
