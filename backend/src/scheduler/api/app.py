@@ -28,6 +28,7 @@ from scheduler.api.errors import (
     validation_error_handler,
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
+from scheduler.api.routers.secrets import router as secrets_router
 from scheduler.api.routers.undo import router as undo_router
 from scheduler.constants import API_PREFIX
 from scheduler.db import engine
@@ -103,12 +104,17 @@ def create_app() -> FastAPI:
                 "name": "undo",
                 "description": "Reverse recent mutations with server-stored inverse actions.",
             },
+            {
+                "name": "secrets",
+                "description": "Manage encrypted integration credentials without returning values.",
+            },
         ],
         lifespan=lifespan,
     )
     app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(undo_router)
+    app.include_router(secrets_router)
 
     @app.get(
         f"{API_PREFIX}/health",
