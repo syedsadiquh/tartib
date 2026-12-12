@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MagicLinkIn(BaseModel):
@@ -57,3 +57,53 @@ class LogoutOut(BaseModel):
     """Confirmation that the current session was revoked and its cookie cleared."""
 
     logged_out: bool
+
+
+class PasskeyRegisterIn(BaseModel):
+    """Browser attestation plus the label the owner sees in Settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    credential: dict[str, Any]
+    name: str = Field(min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("name must not be blank")
+        return cleaned
+
+
+class PasskeyLoginIn(BaseModel):
+    """Browser assertion produced from the login options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    credential: dict[str, Any]
+
+
+class PasskeyOut(BaseModel):
+    """One registered passkey; key material is never exposed."""
+
+    id: UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class DisplayNameIn(BaseModel):
+    """The only profile field the owner can change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("display_name")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("display_name must not be blank")
+        return cleaned

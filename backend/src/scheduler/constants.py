@@ -14,6 +14,18 @@ UNDO_WINDOW_SEC = 15
 #: Magic-link lifetime (BE-03).
 MAGIC_LINK_TTL_MIN = 15
 
+#: Lifetime of the signed passkey-ceremony challenge cookie (BE-04).
+PASSKEY_CHALLENGE_TTL_MIN = 5
+
+#: Random bytes in one WebAuthn challenge (BE-04).
+PASSKEY_CHALLENGE_BYTES = 32
+
+#: Browser ceremony timeout advertised in the WebAuthn options, in milliseconds (BE-04).
+PASSKEY_TIMEOUT_MS = 60000
+
+#: Cookie holding the signed challenge during a passkey ceremony (BE-04).
+PASSKEY_COOKIE_NAME = "webauthn_challenge"
+
 #: Magic-link requests allowed per rolling window (BE-03).
 MAGIC_LINK_REQUESTS_PER_HOUR = 5
 
