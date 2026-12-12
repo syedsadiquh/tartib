@@ -102,6 +102,20 @@ def test_registration_options_need_a_session_and_set_the_challenge_cookie(
     assert "max-age=300" in cookie
 
 
+def test_registration_options_never_invite_an_rsa_credential(
+    client: TestClient, db_engine, db_session: Session
+) -> None:
+    """D-77: advertise EdDSA (-8) and ES256 (-7) only — the library default adds -257."""
+    del db_session
+    _login(client, db_engine)
+
+    options = client.post("/api/v1/auth/passkey/register/options", headers=CSRF).json()
+
+    algorithms = [param["alg"] for param in options["pubKeyCredParams"]]
+    assert algorithms == [-8, -7]
+    assert -257 not in algorithms
+
+
 def test_registration_stores_metadata_only(
     client: TestClient, db_engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

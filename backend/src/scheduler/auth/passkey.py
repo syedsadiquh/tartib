@@ -29,6 +29,7 @@ from webauthn import (
     verify_registration_response,
 )
 from webauthn.helpers import options_to_json
+from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.exceptions import (
     InvalidAuthenticationResponse,
     InvalidRegistrationResponse,
@@ -166,6 +167,12 @@ def registration_options(session: Session, challenge: bytes) -> dict[str, Any]:
         user_display_name=owner.display_name,
         challenge=challenge,
         timeout=PASSKEY_TIMEOUT_MS,
+        # D-77: never invite an RSA credential. The library's default list includes
+        # RSASSA-PKCS1-v1_5-SHA256, which would mint an RSA key pair we cannot rotate away from.
+        supported_pub_key_algs=[
+            COSEAlgorithmIdentifier.EDDSA,
+            COSEAlgorithmIdentifier.ECDSA_SHA_256,
+        ],
         exclude_credentials=[
             PublicKeyCredentialDescriptor(
                 id=row.credential_id, transports=_transports(row.transports)
