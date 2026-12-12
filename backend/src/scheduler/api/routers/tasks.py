@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope
 from scheduler.constants import API_PREFIX
-from scheduler.schemas.tasks import TaskIn, TaskListOut, TaskOut
+from scheduler.schemas.tasks import TaskDeleteOut, TaskIn, TaskListOut, TaskOut, TaskPatch
 from scheduler.services import tasks as tasks_service
 from scheduler.services.actor import ActorContext
 
@@ -20,7 +20,7 @@ router = APIRouter(prefix=f"{API_PREFIX}/tasks", tags=["tasks"])
 
 
 def _validation_error(error: tasks_service.TaskValidationError) -> DomainError:
-    return DomainError(error.code, error.message, 422, error.details)
+    return DomainError(error.code, error.message, error.status, error.details)
 
 
 @router.post(
@@ -128,3 +128,79 @@ def get_task(
     if task is None:
         raise DomainError("TASK_NOT_FOUND", f"Task {task_id} does not exist.", 404)
     return task
+
+
+@router.patch(
+    "/{task_id}",
+    response_model=TaskOut,
+    summary="Edit a task",
+    description=(
+        "Applies only the fields present in the body; an explicit `null` clears a nullable field. "
+        "Edits re-run the same rules as creation: vocabulary keys (422 `UNKNOWN_VOCAB`), the slot "
+        "grid (422 `NOT_ON_GRID`), subtask weights (422 `SUBTASK_WEIGHTS_MISMATCH`), dependency "
+        "existence (422 `UNKNOWN_DEPENDENCY`) and cycles (422 `DEPENDENCY_CYCLE`). `subtasks` uses "
+        "replace semantics: send the full list, keeping the `id` of rows you retain. `state` only "
+        "moves between `inbox` and `backlog` here (422 `INVALID_TRANSITION`); scheduling and "
+        "progress belong to the planner and the action endpoints. Changing `subject_key` "
+        "re-infers the calendar only while the current calendar was inferred or absent."
+    ),
+    responses={
+        200: {"description": "The task is stored and returned with its recomputed gates."},
+        400: {"model": ErrorEnvelope, "description": "The payload failed schema validation."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        404: {"model": ErrorEnvelope, "description": "No such task exists."},
+        422: {"model": ErrorEnvelope, "description": "A task rule rejected the edit."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def patch_task(
+    task_id: UUID,
+    payload: TaskPatch,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TaskOut:
+    """Apply a partial edit to one task."""
+    if not payload.model_fields_set:
+        raise DomainError("EMPTY_PATCH", "Send at least one field to edit.", 400)
+    try:
+        task = tasks_service.update(actor, session, task_id, payload)
+    except tasks_service.TaskValidationError as exc:
+        raise _validation_error(exc) from exc
+    if task is None:
+        raise DomainError("TASK_NOT_FOUND", f"Task {task_id} does not exist.", 404)
+    return task
+
+
+@router.delete(
+    "/{task_id}",
+    response_model=TaskDeleteOut,
+    summary="Delete a task",
+    description=(
+        "Soft-deletes the task (`archived_at`) and returns a 15-second undo token for "
+        "`POST /api/v1/undo/{token}`. The next plan removes the task's future blocks with reason "
+        "`PRECLEAN_SOURCE_CLOSED`; nothing is deleted from Google Calendar directly here. Deleting "
+        "is user-only — an agent token gets 403 `FORBIDDEN_ACTOR`."
+    ),
+    responses={
+        200: {"description": "Archived, with the token that restores it."},
+        401: {"model": ErrorEnvelope, "description": "Authentication is required."},
+        403: {"model": ErrorEnvelope, "description": "Only the user may delete a task."},
+        404: {"model": ErrorEnvelope, "description": "No such task exists."},
+        500: {"model": ErrorEnvelope, "description": "An unexpected error occurred."},
+    },
+)
+def delete_task(
+    task_id: UUID,
+    actor: Annotated[ActorContext, Depends(get_actor)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TaskDeleteOut:
+    """Archive one task and hand back its undo token."""
+    try:
+        result = tasks_service.archive(actor, session, task_id)
+    except tasks_service.TaskValidationError as exc:
+        raise _validation_error(exc) from exc
+    if result is None:
+        raise DomainError("TASK_NOT_FOUND", f"Task {task_id} does not exist.", 404)
+    task, undo_token = result
+    assert task.archived_at is not None
+    return TaskDeleteOut(task_id=task.id, archived_at=task.archived_at, undo=undo_token)
