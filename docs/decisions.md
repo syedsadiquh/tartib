@@ -1355,3 +1355,29 @@ places. It is a contract from here on: renaming it breaks the Log's grouping.
 
 A miss resets `streak_current` to 0 and leaves `streak_best` and `state` alone (HAB-9, D-17) —
 `streaks.on_missed` already encodes that, and the tests pin it.
+
+## D-80 — The changelog lists each change once: no merge-commit bodies, quiet sections, unique subjects · PROPOSED (2026-12-12)
+
+`CHANGELOG.md` had 65 entries for 0.1.0–0.3.0, of which **28 were merge commits** (e.g. `f0cd855`,
+which is `Merge pull request #168 …`). GitHub's merge commit repeats the branch's subject in its
+body, and release-please parses that body line as a second conventional commit, so every PR
+appeared twice under the same text. `git log` had the matching defect from the other end: eleven
+commits all titled `fix(api): keep the calendar port and writer in this slice`, one per slice of a
+stacked branch, which tells a reader nothing about which slice is which.
+
+1. **Merge commits carry the PR title and nothing else.** The repository's merge-commit settings are
+   `merge_commit_title = PR_TITLE` and `merge_commit_message = BLANK` (GitHub only allows
+   `PR_TITLE`+`PR_BODY`, `PR_TITLE`+`BLANK` or `MERGE_MESSAGE`+`PR_TITLE`), so the merge commit's
+   subject is the PR title and its body is empty — nothing for release-please to parse twice. The
+   squash settings are `PR_TITLE`+`BLANK` for the same reason. Merge commits stay enabled:
+   `back-merge.yml` depends on a real merge commit to share the tagged release commit with
+   `develop`.
+2. **Only product-facing sections are shown.** `changelog-sections` in
+   `release-please-config.json` keeps `feat`, `fix`, `perf`, `revert` and `refactor` and hides
+   `docs`, `test`, `ci`, `chore`, `style`, `build` and `deps`. Those commits still reach history
+   and still bump the version; they just stop padding the release notes.
+3. **One commit, one subject, never reused** (AGENTS.md). A reused subject makes `git log` and the
+   changelog lie about how many changes a release contains, and it is unrecoverable after merge.
+
+The existing 0.1.0–0.3.0 sections are left as they are: release-please only prepends, so rewriting
+them would be cosmetic history editing, not a fix. The rule applies from the next release on.
