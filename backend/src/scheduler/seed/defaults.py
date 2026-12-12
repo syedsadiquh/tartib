@@ -182,6 +182,8 @@ HABIT_COMPRESSIBLE = True
 HABIT_NOT_BEFORE = time(6, 0)
 HABIT_NOT_AFTER = time(22, 0)
 HABIT_PRIORITY_KEY = "medium"
+#: HAB-7: this many consecutive skipped occurrences end the habit and reset its streak.
+HABIT_SKIP_BREAK_THRESHOLD = 3
 
 # --- task defaults (SET-10) -----------------------------------------------------
 #: ``None`` keeps the capture gate honest: the user must pick a subject/priority.
