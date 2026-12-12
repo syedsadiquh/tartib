@@ -22,7 +22,21 @@ def build_parser() -> argparse.ArgumentParser:
         "seed",
         help="insert default settings, vocabularies and the owner row (idempotent, DB-02)",
     )
+    commands.add_parser(
+        "login-link",
+        help="print a fresh one-time sign-in link for the owner (BE-03)",
+    )
     return parser
+
+
+def _login_link() -> int:
+    from scheduler.auth import magic_link
+    from scheduler.db import session_scope
+
+    with session_scope() as session:
+        token = magic_link.create_for_owner(session)
+    print(magic_link.verify_url(token))
+    return 0
 
 
 def _seed() -> int:
@@ -44,6 +58,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "seed":
         return _seed()
+    if args.command == "login-link":
+        return _login_link()
     parser.error(f"unknown command: {args.command}")
     return 2  # unreachable: parser.error exits
 

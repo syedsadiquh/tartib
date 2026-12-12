@@ -14,6 +14,28 @@ UNDO_WINDOW_SEC = 15
 #: Magic-link lifetime (BE-03).
 MAGIC_LINK_TTL_MIN = 15
 
+#: Magic-link requests allowed per rolling window (BE-03).
+MAGIC_LINK_REQUESTS_PER_HOUR = 5
+
+#: Window, in minutes, for the magic-link request allowance (BE-03).
+RATE_LIMIT_WINDOW_MIN = 60
+
+#: Entropy, in bytes, of session and magic-link tokens (BE-03).
+AUTH_TOKEN_BYTES = 32
+
+#: Sliding browser-session lifetime (BE-03).
+SESSION_TTL_DAYS = 30
+
+#: Idle time after which a session's expiry is pushed forward again (BE-03).
+SESSION_REFRESH_AFTER_DAYS = 1
+
+#: Cookie and CSRF names the web client uses (04-backend-api §0.2).
+SESSION_COOKIE_NAME = "sid"
+SESSION_COOKIE_MAX_AGE_SEC = SESSION_TTL_DAYS * 24 * 60 * 60
+CSRF_HEADER_NAME = "X-Requested-With"
+CSRF_HEADER_VALUE = "tartib"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
 #: OAuth ``state`` parameter lifetime (IN-02).
 OAUTH_STATE_TTL_MIN = 10
 
