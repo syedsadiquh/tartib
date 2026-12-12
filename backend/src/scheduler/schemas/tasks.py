@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from scheduler.schemas.common import DepOut, FlagOut, PlacementBrief, SubtaskOut
 from scheduler.schemas.undo import UndoOut
@@ -145,6 +145,7 @@ class TaskOut(BaseModel):
     state: str
     logged_min: int
     remaining_min: int | None
+    completed_at: datetime | None
     deferred_until: date | None
     flag: FlagOut | None
     gates: list[str]
@@ -214,3 +215,54 @@ class SubtaskToggleOut(BaseModel):
 
     task: TaskOut
     undo: UndoOut
+
+
+class ProgressIn(BaseModel):
+    """Exactly one way to report progress: minutes, a completion, or subtasks ticked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: int | None = Field(default=None, gt=0)
+    done: bool | None = None
+    subtask_ids: list[UUID] | None = None
+
+    @model_validator(mode="after")
+    def _one_way(self) -> ProgressIn:
+        sent = [
+            self.minutes is not None,
+            self.done is not None,
+            self.subtask_ids is not None,
+        ]
+        if sum(sent) != 1:
+            raise ValueError("send exactly one of minutes, done or subtask_ids")
+        if self.done is False:
+            raise ValueError("done may only be true; use minutes or subtasks to add progress")
+        return self
+
+
+class DeferIn(BaseModel):
+    """Push a task out of the plan until `until`, optionally shifting its deadline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    until: date
+    move_deadline: bool = False
+    replan_now: bool = False
+
+
+class StateIn(BaseModel):
+    """A user-driven state change (TSK-3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["done", "skipped", "backlog", "inbox"]
+
+
+class TaskActionOut(BaseModel):
+    """The task after an action, its undo token and, when replanned, the plan run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: TaskOut
+    undo: UndoOut
+    plan_run_id: UUID | None = None

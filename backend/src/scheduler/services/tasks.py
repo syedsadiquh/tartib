@@ -8,12 +8,13 @@ back to a guess — a task without a calendar keeps ``calendar_id = None`` and t
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from scheduler.clock import now
@@ -21,13 +22,22 @@ from scheduler.constants import TASK_DONE_RETENTION_DAYS
 from scheduler.models import (
     OWNER_ID,
     Calendar,
+    Job,
     Placement,
     Subtask,
     Task,
     TaskDependency,
 )
 from scheduler.schemas.common import DepOut, FlagOut, PlacementBrief, SubtaskOut
-from scheduler.schemas.tasks import SubtaskIn, TaskCounts, TaskIn, TaskOut, TaskPatch
+from scheduler.schemas.tasks import (
+    DeferIn,
+    ProgressIn,
+    SubtaskIn,
+    TaskCounts,
+    TaskIn,
+    TaskOut,
+    TaskPatch,
+)
 from scheduler.schemas.undo import UndoOut
 from scheduler.services import activity, jobs, undo
 from scheduler.services.actor import ActorContext, stamp
@@ -332,6 +342,7 @@ def task_out(session: Session, task: Task, settings: AppSettings) -> TaskOut:
         state=task.state,
         logged_min=task.logged_min,
         remaining_min=None if task.est_min is None else max(task.est_min - task.logged_min, 0),
+        completed_at=task.completed_at,
         deferred_until=task.deferred_until,
         flag=flag,
         gates=_gate_names(session, task, settings),
@@ -807,3 +818,297 @@ def _undo_subtask_toggle(actor: ActorContext, session: Session, args: dict[str, 
 
 
 undo.register_handler("tasks.untoggle_subtask", _undo_subtask_toggle)
+
+
+# TSK-3 transition table (rule 6). `inbox→scheduled` and `scheduled→inbox` are listed for
+# completeness but only the planner performs them; the action endpoint below exposes the rest.
+TASK_TRANSITIONS: dict[str, set[str]] = {
+    "inbox": {"scheduled", "backlog", "done", "skipped"},
+    "scheduled": {"in_progress", "partial", "done", "skipped", "inbox", "backlog"},
+    "in_progress": {"partial", "done", "skipped", "scheduled"},
+    "partial": {"in_progress", "done", "skipped", "scheduled"},
+    "backlog": {"inbox"},
+    "done": {"scheduled"},
+    "skipped": {"inbox"},
+}
+ACTION_STATES = {"done", "skipped", "backlog", "inbox"}
+TERMINAL_STATES = ("done", "skipped")
+
+
+def _running_block(session: Session, task: Task) -> bool:
+    """Whether an active block of this task covers the current instant."""
+    current = now()
+    found = session.scalar(
+        select(Placement.id).where(
+            Placement.ref_type == "task",
+            Placement.ref_id == task.id,
+            Placement.status == "active",
+            Placement.start_at <= current,
+            Placement.end_at > current,
+        )
+    )
+    return found is not None
+
+
+def _snapshot(task: Task, subtask_rows: list[tuple[UUID, bool]]) -> dict[str, Any]:
+    """State an inverse handler needs to put progress back exactly as it was."""
+    return {
+        "logged_min": task.logged_min,
+        "state": task.state,
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        "subtasks": [{"id": str(row_id), "done": done} for row_id, done in subtask_rows],
+    }
+
+
+def _finish(task: Task) -> None:
+    """Mark a task done: its remaining minutes are spent and it carries a completion time."""
+    if task.est_min is not None:
+        task.logged_min = task.est_min
+    task.state = "done"
+    task.completed_at = now()
+
+
+def _settle_progress(session: Session, task: Task) -> None:
+    """Pick in_progress, partial or done after minutes land (TSK-4)."""
+    if task.est_min is not None and task.logged_min >= task.est_min:
+        _finish(task)
+        return
+    if _running_block(session, task) and task.state != "in_progress":
+        if task.state in ("backlog", "inbox", "scheduled", "partial"):
+            task.state = "in_progress"
+        return
+    if task.logged_min > 0 and task.state in ("inbox", "backlog", "scheduled"):
+        task.state = "partial"
+
+
+def progress(
+    actor: ActorContext, session: Session, task_id: UUID, payload: ProgressIn
+) -> tuple[TaskOut, UndoOut] | None:
+    """Record minutes, a completion or ticked subtasks — and settle the state (TSK-4)."""
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    settings = get_settings(session)
+    rows = [_subtask(session, task, subtask_id) for subtask_id in (payload.subtask_ids or [])]
+    before = _snapshot(task, [(row.id, row.done) for row in rows])
+
+    if payload.minutes is not None:
+        _apply_logged(task, payload.minutes)
+    elif payload.done:
+        _finish(task)
+    else:
+        for row in rows:
+            if not row.done:
+                row.done = True
+                _apply_logged(task, row.weight_min)
+
+    if payload.done is not True:
+        _settle_progress(session, task)
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "progress",
+        f"Logged progress on '{task.title}'",
+        {
+            "minutes": payload.minutes,
+            "done": payload.done,
+            "subtask_ids": [str(item) for item in payload.subtask_ids or []],
+            "logged_min": task.logged_min,
+            "state": task.state,
+        },
+    )
+    jobs.enqueue_replan(session, "task_change", settings.block_rules.replan_debounce_sec)
+    token = undo.register(
+        actor,
+        session,
+        "task.progress",
+        {"service": "tasks.unprogress", "args": {"task_id": str(task.id), **before}},
+        "Logged progress",
+    )
+    session.flush()
+    return task_out(session, task, settings), token
+
+
+def _undo_progress(actor: ActorContext, session: Session, args: dict[str, Any]) -> None:
+    """Undo handler: restore logged minutes, state, completion time and ticked subtasks."""
+    task = session.scalar(
+        select(Task).where(Task.id == UUID(str(args.get("task_id"))), Task.user_id == OWNER_ID)
+    )
+    if task is None:
+        raise undo.UndoError("UNDO_UNAVAILABLE", "The progressed task no longer exists.", 409)
+    task.logged_min = int(args.get("logged_min", task.logged_min))
+    task.state = str(args.get("state", task.state))
+    raw_completed = args.get("completed_at")
+    task.completed_at = datetime.fromisoformat(raw_completed) if raw_completed else None
+    for item in args.get("subtasks", []) or []:
+        row = session.scalar(
+            select(Subtask).where(Subtask.task_id == task.id, Subtask.id == UUID(str(item["id"])))
+        )
+        if row is not None:
+            row.done = bool(item["done"])
+    stamp(actor, task)
+    activity.record(actor, session, "task", task.id, "progress_undone", "Reverted progress", {})
+    session.flush()
+
+
+undo.register_handler("tasks.unprogress", _undo_progress)
+
+
+def defer(
+    actor: ActorContext, session: Session, task_id: UUID, payload: DeferIn
+) -> tuple[TaskOut, UndoOut] | None:
+    """Defer a task to `until`, optionally shifting the deadline by the same days (BE-09)."""
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    settings = get_settings(session)
+    zone = ZoneInfo(settings.general.timezone)
+    previous_until = task.deferred_until
+    previous_deadline = task.deadline
+    today = now().astimezone(zone).date()
+    if payload.until < today:
+        raise TaskValidationError(
+            "DEFER_IN_PAST",
+            "A task cannot be deferred to a date in the past.",
+            {"until": payload.until.isoformat(), "today": today.isoformat()},
+        )
+    task.deferred_until = payload.until
+    if payload.move_deadline and task.deadline is not None:
+        task.deadline = task.deadline + timedelta(days=(payload.until - today).days)
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "deferred",
+        f"Deferred '{task.title}' until {payload.until.isoformat()}",
+        {"until": payload.until.isoformat(), "move_deadline": payload.move_deadline},
+    )
+    debounce = 0 if payload.replan_now else settings.block_rules.replan_debounce_sec
+    jobs.enqueue_replan(session, "task.deferred", debounce)
+    if payload.replan_now:
+        # The queue keeps the later of two run times, so push the coalesced job to now (D-63).
+        session.execute(
+            sql_update(Job)
+            .where(Job.dedupe_key == "replan", Job.status == "queued")
+            .values(run_after=now())
+        )
+    token = undo.register(
+        actor,
+        session,
+        "task.defer",
+        {
+            "service": "tasks.undefer",
+            "args": {
+                "task_id": str(task.id),
+                "deferred_until": previous_until.isoformat() if previous_until else None,
+                "deadline": previous_deadline.isoformat() if previous_deadline else None,
+            },
+        },
+        f"Deferred until {payload.until.isoformat()}",
+    )
+    session.flush()
+    return task_out(session, task, settings), token
+
+
+def _undo_defer(actor: ActorContext, session: Session, args: dict[str, Any]) -> None:
+    """Undo handler: put the deferral and the deadline back."""
+    task = session.scalar(
+        select(Task).where(Task.id == UUID(str(args.get("task_id"))), Task.user_id == OWNER_ID)
+    )
+    if task is None:
+        raise undo.UndoError("UNDO_UNAVAILABLE", "The deferred task no longer exists.", 409)
+    raw_until = args.get("deferred_until")
+    task.deferred_until = date.fromisoformat(raw_until) if raw_until else None
+    raw_deadline = args.get("deadline")
+    task.deadline = datetime.fromisoformat(raw_deadline) if raw_deadline else None
+    stamp(actor, task)
+    activity.record(actor, session, "task", task.id, "defer_undone", "Reverted deferral", {})
+    session.flush()
+
+
+undo.register_handler("tasks.undefer", _undo_defer)
+
+
+def set_state(
+    actor: ActorContext, session: Session, task_id: UUID, target: str
+) -> tuple[TaskOut, UndoOut] | None:
+    """Apply one user-driven state change through the TSK-3 transition table."""
+    task = _load(session, task_id)
+    if task is None:
+        return None
+    if target not in ACTION_STATES:
+        raise TaskValidationError(
+            "INVALID_TRANSITION",
+            f"'{target}' is not a state this endpoint can set.",
+            {"state": target},
+        )
+    if target != task.state and target not in TASK_TRANSITIONS.get(task.state, set()):
+        raise TaskValidationError(
+            "INVALID_TRANSITION",
+            f"A task cannot move from '{task.state}' to '{target}'.",
+            {"from": task.state, "to": target},
+        )
+    settings = get_settings(session)
+    previous_state = task.state
+    previous_completed = task.completed_at
+    previous_logged = task.logged_min
+    if target == "done":
+        _finish(task)
+    else:
+        task.state = target
+        if target not in TERMINAL_STATES:
+            task.completed_at = None
+    stamp(actor, task)
+    activity.record(
+        actor,
+        session,
+        "task",
+        task.id,
+        "state_changed",
+        f"Moved '{task.title}' to {target}",
+        {"from": previous_state, "to": target},
+    )
+    jobs.enqueue_replan(session, "task_change", settings.block_rules.replan_debounce_sec)
+    token = undo.register(
+        actor,
+        session,
+        "task.state",
+        {
+            "service": "tasks.set_state",
+            "args": {
+                "task_id": str(task.id),
+                "state": previous_state,
+                "completed_at": previous_completed.isoformat() if previous_completed else None,
+                "logged_min": previous_logged,
+            },
+        },
+        f"Moved to {target}",
+    )
+    session.flush()
+    return task_out(session, task, settings), token
+
+
+def _undo_state(actor: ActorContext, session: Session, args: dict[str, Any]) -> None:
+    """Undo handler: restore the previous state, completion time and logged minutes."""
+    task = session.scalar(
+        select(Task).where(Task.id == UUID(str(args.get("task_id"))), Task.user_id == OWNER_ID)
+    )
+    if task is None:
+        raise undo.UndoError("UNDO_UNAVAILABLE", "The task no longer exists.", 409)
+    task.state = str(args.get("state", task.state))
+    task.logged_min = int(args.get("logged_min", task.logged_min))
+    raw_completed = args.get("completed_at")
+    task.completed_at = datetime.fromisoformat(raw_completed) if raw_completed else None
+    stamp(actor, task)
+    activity.record(
+        actor, session, "task", task.id, "state_undone", "Reverted the state change", {}
+    )
+    session.flush()
+
+
+undo.register_handler("tasks.set_state", _undo_state)

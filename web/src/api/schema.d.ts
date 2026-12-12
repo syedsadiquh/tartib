@@ -320,6 +320,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log progress
+         * @description Send exactly one of `minutes` (adds to `logged_min`, capped at `est_min`), `done: true` (finishes the task at its estimate) or `subtask_ids` (ticks those subtasks and adds their weights). The state settles by TSK-4: `done` once nothing remains, otherwise `in_progress` while one of its blocks covers now, otherwise `partial` once minutes are logged. Returns the task and a 15-second undo token that restores minutes, state, completion time and ticks.
+         */
+        post: operations["log_progress_api_v1_tasks__task_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/defer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Defer a task
+         * @description Sets `deferred_until` and asks the planner to drop the task's blocks from that day on — no penalty and no streak is recorded (HAB-8b). `move_deadline` shifts the deadline by the same number of days; `replan_now` queues the replan without the debounce. Until the plan-run service lands (BE-13) the planner is asynchronous, so `plan_run_id` is null (D-63). Dates in the past are 422 `DEFER_IN_PAST`. Returns a 15-second undo token.
+         */
+        post: operations["defer_task_api_v1_tasks__task_id__defer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a task's state
+         * @description User-driven state change through the TSK-3 table: `done`, `skipped`, `backlog` or `inbox`. Illegal moves are 422 `INVALID_TRANSITION` (for example `done → backlog`; a finished task is reopened only by the planner). Marking `done` spends the remaining estimate and stamps `completed_at`; leaving a terminal state clears it. Returns the task and a 15-second undo token.
+         */
+        post: operations["change_state_api_v1_tasks__task_id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/undo/{token}": {
         parameters: {
             query?: never;
@@ -415,6 +475,27 @@ export interface components {
              * @constant
              */
             status: "accepted";
+        };
+        /**
+         * DeferIn
+         * @description Push a task out of the plan until `until`, optionally shifting its deadline.
+         */
+        DeferIn: {
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /**
+             * Move Deadline
+             * @default false
+             */
+            move_deadline: boolean;
+            /**
+             * Replan Now
+             * @default false
+             */
+            replan_now: boolean;
         };
         /**
          * DepOut
@@ -610,6 +691,18 @@ export interface components {
             chunk_count?: number | null;
         };
         /**
+         * ProgressIn
+         * @description Exactly one way to report progress: minutes, a completion, or subtasks ticked.
+         */
+        ProgressIn: {
+            /** Minutes */
+            minutes?: number | null;
+            /** Done */
+            done?: boolean | null;
+            /** Subtask Ids */
+            subtask_ids?: string[] | null;
+        };
+        /**
          * RecurrenceIn
          * @description Template rule materialised into plain instances by the worker (D-20).
          */
@@ -690,6 +783,17 @@ export interface components {
             current: boolean;
         };
         /**
+         * StateIn
+         * @description A user-driven state change (TSK-3).
+         */
+        StateIn: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "skipped" | "backlog" | "inbox";
+        };
+        /**
          * SubtaskIn
          * @description One weighted slice of a task; weights must sum to the estimate.
          */
@@ -739,6 +843,16 @@ export interface components {
         SubtaskToggleOut: {
             task: components["schemas"]["TaskOut"];
             undo: components["schemas"]["UndoOut"];
+        };
+        /**
+         * TaskActionOut
+         * @description The task after an action, its undo token and, when replanned, the plan run.
+         */
+        TaskActionOut: {
+            task: components["schemas"]["TaskOut"];
+            undo: components["schemas"]["UndoOut"];
+            /** Plan Run Id */
+            plan_run_id?: string | null;
         };
         /**
          * TaskCounts
@@ -876,6 +990,8 @@ export interface components {
             logged_min: number;
             /** Remaining Min */
             remaining_min: number | null;
+            /** Completed At */
+            completed_at: string | null;
             /** Deferred Until */
             deferred_until: string | null;
             flag: components["schemas"]["FlagOut"] | null;
@@ -2334,6 +2450,286 @@ export interface operations {
                 };
             };
             /** @description The subtask cannot be ticked. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    log_progress_api_v1_tasks__task_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Progress recorded; the task reflects the new remaining minutes. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActionOut"];
+                };
+            };
+            /** @description Send exactly one progress form. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such task or subtask. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A subtask cannot be ticked. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    defer_task_api_v1_tasks__task_id__defer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeferIn"];
+            };
+        };
+        responses: {
+            /** @description Deferred, with the token that reverts the date and deadline. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActionOut"];
+                };
+            };
+            /** @description The payload failed schema validation. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such task exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The date is in the past. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_state_api_v1_tasks__task_id__state_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateIn"];
+            };
+        };
+        responses: {
+            /** @description The state is applied; the task and undo token are returned. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActionOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such task exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The transition is not allowed. */
             422: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
