@@ -21,6 +21,7 @@ from scheduler.engine import OccurrenceIn, PlanInput, plan, what_if
 from scheduler.models import (
     OWNER_ID,
     Calendar,
+    EngineLog,
     Habit,
     HabitOccurrence,
     Placement,
@@ -424,6 +425,10 @@ def archive(
 # --- occurrence helpers (BE-11) -------------------------------------------------
 
 
+#: Rule code stamped on the nightly miss (WK-03); the Log screen groups by it.
+ROLLOVER_RULE = "HAB_MISSED"
+
+
 def _due_on(habit: Habit, day: date) -> bool:
     """Whether the habit expects an occurrence on this date."""
     return day.isoweekday() in habit.weekdays and day >= habit.active_from
@@ -456,6 +461,57 @@ def _occurrence_for(session: Session, habit: Habit, day: date) -> HabitOccurrenc
     session.add(row)
     session.flush()
     return row
+
+
+def rollover_misses(actor: ActorContext, session: Session, day: date) -> list[UUID]:
+    """Mark every active habit due on ``day`` that was never decided as missed (HAB-9, D-17).
+
+    Idempotent: a second pass finds ``missed`` rows and changes nothing. Habits that are not
+    due that weekday, and habits whose state is ``ended`` or ``archived``, are left alone
+    (HAB-11) — a habit the owner ended must not be punished at midnight.
+    """
+    habits = session.scalars(
+        select(Habit).where(Habit.user_id == OWNER_ID, Habit.state == "active")
+    ).all()
+    decided_at = now()
+    missed: list[UUID] = []
+    for habit in habits:
+        if not _due_on(habit, day):
+            continue
+        occurrence = _occurrence_for(session, habit, day)
+        if occurrence.state != "scheduled":
+            continue
+        streaks.on_missed(habit, occurrence, decided_at)
+        occurrence.decided_by = actor.actor
+        occurrence.decided_auto_approved = actor.auto_approved
+        stamp(actor, habit)
+        title = f"{habit.name} missed — streak reset"
+        activity.record(
+            actor,
+            session,
+            "habit",
+            habit.id,
+            "missed",
+            title,
+            {"date": day.isoformat(), "streak_best": habit.streak_best},
+        )
+        session.add(
+            EngineLog(
+                user_id=OWNER_ID,
+                rule=ROLLOVER_RULE,
+                category="system",
+                subject_type="habit",
+                subject_id=habit.id,
+                title=title,
+                detail=f"The {day.isoformat()} occurrence passed undecided.",
+                effect={"date": day.isoformat(), "streak_current": habit.streak_current},
+                actor=actor.actor,
+                auto_approved=actor.auto_approved,
+            )
+        )
+        missed.append(habit.id)
+    session.flush()
+    return missed
 
 
 def occurrence_out(occurrence: HabitOccurrence) -> HabitOccurrenceOut:

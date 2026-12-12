@@ -13,6 +13,7 @@ from scheduler.db import session_scope
 from scheduler.models import OWNER_ID, AppSetting
 from scheduler.seed.seeder import seed_on_startup
 from scheduler.worker.queue import JobHandler, poll
+from scheduler.worker.schedules import register
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ def main() -> None:
     poller = threading.Thread(target=poll, args=(HANDLERS, stop), name="job-poller", daemon=True)
     poller.start()
     scheduler = BlockingScheduler(timezone=timezone)
+    register(scheduler)
     try:
         scheduler.start()
     except KeyboardInterrupt, SystemExit:
