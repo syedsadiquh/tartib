@@ -1090,3 +1090,23 @@ gains `completed_at` so the client can render finished work without a second cal
 **Consequences.** Progress, defer and state all behave predictably and reversibly inside the 15-second
 window. The `plan_run_id` gap is explicit and tracked on the roadmap, so a null there means "planner
 still async", not a bug. Adding `completed_at` to `TaskOut` is additive for the generated client.
+
+## D-64 — Habit edits, the skip threshold and archival · PROPOSED (BE-10)
+
+**Problem.** BE-10 is titled "Habits CRUD" but defines only `HabitIn`/`HabitOut` and the delete rule;
+there is no update contract. HAB-7's "three consecutive skipped occurrences" has no home in the
+settings schema (SET-9 lists only the minimum, compressibility, window and priority), and HAB-11 says
+"future occurrences deleted" without saying whether habit blocks are written to Google directly.
+
+**Decision.** `PATCH /habits/{id}` accepts the same optional fields as `HabitIn`, applies only what was
+sent, merges the window and the floor before re-validating, and re-applies HAB-2 so a habit edited to
+its floor is hard and non-compressible. The break threshold lives as `HABIT_SKIP_BREAK_THRESHOLD` in
+`seed/defaults.py` beside the other habit defaults, because SET-9 does not carry it as a user setting;
+`skip_warning` is true at `threshold - 1`. Archival sets `state`/`archived_at`, deletes only future
+`scheduled` occurrences and lets the next diff emit `PRECLEAN_SOURCE_CLOSED` block removals through the
+calendar writer — no direct Google writes, no `missed` marks (HAB-11). `DELETE` requires `?confirm=true`
+and otherwise answers 409 with the consequence text the UI shows (UX-3). Archive is permanent: no undo.
+
+**Consequences.** Habit history survives deletion and the streak counters stay truthful, while the
+planner is the only writer of calendar blocks. If the threshold ever needs to be user-tunable it moves
+into a settings section and this constant becomes its default — a plan change, not a silent edit.

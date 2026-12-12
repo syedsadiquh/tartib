@@ -369,6 +369,13 @@ date ≥ today removed), past occurrences kept, **nothing marked missed**; requi
 `?confirm=true` (UX-3 hard confirm) else 409 `CONFIRM_REQUIRED` with the consequence text.
 `GET /api/v1/habits?include=ended,archived` groups by state.
 **Tests:** hard habit compressible forced false; delete without confirm → 409; delete keeps history.
+**Delivered:** `POST /habits`, `GET /habits` (grouped by state, `include` selects buckets),
+`GET /habits/{id}`, `PATCH /habits/{id}` and `DELETE /habits/{id}?confirm=`. Defaults come from
+`habit_defaults` (SET-9); a habit at its floor is hard and non-compressible (HAB-2); the 409
+`CONFIRM_REQUIRED` carries the consequence text in `details.consequence`; archiving drops only future
+scheduled occurrences and releases their blocks through the next plan. `HabitOut` also reports
+`skip_warning` from the HAB-7 threshold and `compressions_this_week`. PATCH is D-64's proposed
+extension — the plans' "CRUD" title implied it but never defined the payload.
 
 ### BE-11 — Habit log, skip, skip-until, streaks, reactivate
 **Depends on:** BE-10, BE-06, EN-14 **Size:** L

@@ -83,7 +83,10 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   TSK-4 state settling), `POST /tasks/{id}/defer` (deadline shifting, immediate replan, no penalty)
   and `POST /tasks/{id}/state` (transition table), each returning an undo token; D-63 records the
   semantics and the `plan_run_id` gap until BE-13; `make check` green (2026-12-12)
-- [ ] BE-10 Habits CRUD —
+- [x] BE-10 Habits CRUD — create/read/list/edit/archive with SET-9 defaults, the hard-habit rule
+  (HAB-2), `INVALID_WINDOW`/`MIN_ABOVE_IDEAL`/`UNKNOWN_VOCAB` validation, streak and
+  `skip_warning` reporting, and a 409 `CONFIRM_REQUIRED` delete that keeps history (HAB-11); D-64
+  records the payload extension and threshold constant; `make check` green (2026-12-12)
 - [ ] BE-11 Habit log/skip/streaks/reactivate —
 - [ ] IN-07 Prayer times & drift — spec revised: AlAdhan API replaces `adhanpy` (D-35)
 - [ ] BE-12 Prayers service —
