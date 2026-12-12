@@ -103,6 +103,53 @@ MEETING_GAP_MIN = 5
 DRIFT_THRESHOLD_MIN = 10
 PRAYER_WINDOW_EDGE_MIN = 10
 PRAYER_NOTIFY_LEAD_MIN = 0
+# BE-13: keep an additional week of prayer instances for post-Isha qada placement.
+PRAYER_SNAPSHOT_BUFFER_DAYS = 7
+SUPPRESSED_CHANGE_TTL_HOURS = 24
+#: BE-27: the live version treats the worker as stale after this long without a heartbeat.
+WORKER_HEARTBEAT_STALE_SEC = 120
+#: BE-27: window behind ``safe_applied_last_min`` on the live version payload.
+SAFE_APPLIED_WINDOW_SEC = 60
+
+#: IN-07: AlAdhan method names, recorded from ``GET /methods`` on 2026-12-12. Used only as the
+#: offline fallback for the settings picker — id 6 is not published by the API.
+PRAYER_METHODS: dict[int, str] = {
+    0: "Shia Ithna-Ashari, Leva Institute, Qum",
+    1: "University of Islamic Sciences, Karachi",
+    2: "Islamic Society of North America (ISNA)",
+    3: "Muslim World League",
+    4: "Umm Al-Qura University, Makkah",
+    5: "Egyptian General Authority of Survey",
+    7: "Institute of Geophysics, University of Tehran",
+    8: "Gulf Region",
+    9: "Kuwait",
+    10: "Qatar",
+    11: "Majlis Ugama Islam Singapura, Singapore",
+    12: "Union Organization Islamic de France",
+    13: "Diyanet İşleri Başkanlığı, Turkey (experimental)",
+    14: "Spiritual Administration of Muslims of Russia",
+    15: "Moonsighting Committee Worldwide (Moonsighting.com)",
+    16: "Dubai (experimental)",
+    17: "Jabatan Kemajuan Islam Malaysia (JAKIM)",
+    18: "Tunisia",
+    19: "Algeria",
+    20: "Kementerian Agama Republik Indonesia",
+    21: "Morocco",
+    22: "Comunidade Islamica de Lisboa",
+    23: "Ministry of Awqaf, Islamic Affairs and Holy Places, Jordan",
+}
+
+#: IN-07 / PRY-8: Fajr and Isha depression angles per AlAdhan method id, as the method's own
+#: definition states them. A method that defines Isha as an interval after Maghrib carries
+#: ``None`` for the angle and the interval instead. An id missing here gets no cross-check and
+#: the ``PRAYER_DRIFT_UNVERIFIED`` flag — never a guessed angle.
+PRAYER_METHOD_ANGLES: dict[int, tuple[float, float | None, int | None]] = {
+    1: (18.0, 18.0, None),  # Karachi
+    2: (15.0, 15.0, None),  # ISNA
+    3: (18.0, 17.0, None),  # Muslim World League
+    4: (18.5, None, 90),  # Umm al-Qura: Isha is 90 minutes after Maghrib
+    5: (19.5, 17.5, None),  # Egyptian General Authority
+}
 
 #: PRY-1. Windows are offsets from the anchor (negative = open before it); the
 #: preferred time sits inside its window and the owner tunes both from Settings.
@@ -182,6 +229,8 @@ HABIT_COMPRESSIBLE = True
 HABIT_NOT_BEFORE = time(6, 0)
 HABIT_NOT_AFTER = time(22, 0)
 HABIT_PRIORITY_KEY = "medium"
+#: HAB-7: this many consecutive skipped occurrences end the habit and reset its streak.
+HABIT_SKIP_BREAK_THRESHOLD = 3
 
 # --- task defaults (SET-10) -----------------------------------------------------
 #: ``None`` keeps the capture gate honest: the user must pick a subject/priority.

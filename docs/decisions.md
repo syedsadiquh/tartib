@@ -898,3 +898,412 @@ assumes the service has filtered out agent-created tasks that lack auto-approval
 **Consequences.** IDs and delta values are deterministic for the same typed input. The dataclass
 is an engine return type, while API serialization can map the intervals to the `from` and `to`
 objects in §8.3.
+
+## D-53 — Compose the web client base with versioned OpenAPI paths · PROPOSED (BE-28)
+
+**Problem.** D-46 says the web client's base is `/api/v1`, while WEB-04 uses
+`openapi-fetch` with a root base URL and generated schema paths such as `/api/v1/health`. The
+installed client builds request URLs by concatenating `baseUrl` and the schema path, so using
+both prefixes would request `/api/v1/api/v1/...`.
+
+**Proposed decision.** Keep the complete `/api/v1/...` paths in the generated OpenAPI schema and
+use `/` (same-origin root) as `openapi-fetch`'s base URL. Treat `/api/v1` as the API route prefix,
+not as a second client base path. WEB-04 owns the client implementation.
+
+**Consequences.** The Next.js wildcard rewrite continues to proxy versioned requests without
+duplicating the prefix. The OpenAPI schema remains the canonical path source; v2 can be added as
+a parallel path tree without changing the client origin.
+
+## D-54 — Actor context is the first argument to mutating service helpers · PROPOSED (BE-02)
+
+**Problem.** The BE-02 plan listed `session` before `ActorContext` for activity, audit and
+attribution helpers, while the repository rule requires every mutating service to receive the
+actor context first.
+
+**Proposed decision.** Put `ActorContext` first in `activity.record`, `audit.record` and
+`stamp`, followed by the session or target object. Keep the actor visible at every call site so
+attribution cannot be omitted while constructing a write.
+
+**Consequences.** BE-02's service signatures differ from the original argument order in the plan;
+later packages must use the actor-first signatures.
+
+## D-55 — Undo follows the versioned API prefix · PROPOSED (BE-06)
+
+D-22 predates the API versioning decision and names `POST /api/undo/{token}`. D-46 later requires
+every application route to use `/api/v1`; the BE-06 plan and route table use the versioned path.
+
+**Proposed decision.** The undo endpoint is `POST /api/v1/undo/{token}`. This applies D-46 to
+D-22 without changing the undo token or behavior contract.
+
+**Consequences.** FastAPI's generated schema exposes only the versioned route; clients follow the
+same prefix as every other versioned API operation.
+
+## D-56 — Google client ID belongs in the encrypted secret store · PROPOSED (IN-01)
+
+**Problem.** D-18 says the Google client ID is encrypted in the `secret` table, but the
+`GoogleSettings` schema and IN-02 flow also allowed `google.client_id` in ordinary app settings.
+That creates a plaintext path for a credential D-18 classified for encryption.
+
+**Proposed decision.** Resolve `google_client_id` through `services.secrets.get`, with
+`GOOGLE_CLIENT_ID` as its environment fallback. Keep a null-only `google.client_id` field solely
+for compatibility with seeded settings; reject non-null plaintext values. Add `google_client_id`
+to the encrypted secret allow-list.
+
+**Consequences.** OAuth consumers use the encrypted store consistently with D-18. Existing
+non-null plaintext values fail validation visibly instead of being returned by a settings read.
+
+## D-57 — SMTP is disabled by a blank host, not by a missing flag · PROPOSED (IN-13)
+
+**Problem.** IN-13 says "if SMTP is not configured" the magic-link route falls back to the console
+link, but `SMTP_HOST` has a default (`localhost`) and no plan says how "not configured" is
+detected. A real provider also needs STARTTLS while Mailpit does not support it.
+
+**Decision.** Treat a blank `SMTP_HOST` as "email disabled" and raise `EmailNotConfigured` with the
+exact console-fallback line; Mailpit and providers are distinguished by the server's own
+`STARTTLS` capability rather than a second env flag. Credentials come from the encrypted
+`smtp_password` secret when a session is available, then `SMTP_PASSWORD`. The socket timeout is
+`SMTP_TIMEOUT_SEC` in `constants.py` (SET-0).
+
+**Consequences.** Deployments that want email must set a host explicitly; dev keeps working against
+Mailpit unchanged. A provider that requires implicit TLS (port 465) is not supported and would need
+its own transport option, recorded here rather than guessed at.
+
+## D-58 — Session and magic-link tokens: one secret, HMAC, no unkeyed fallback · PROPOSED (BE-03)
+
+**Problem.** BE-03 names `APP_SESSION_SECRET` only in the architecture table and never says what
+the API does when it is blank. The plan also leaves open how "5/hour" is counted without a second
+store, where `/verify` redirects, and which error code an unauthenticated caller sees
+(`01-architecture` lists `UNAUTHENTICATED`, BE-02 shipped `AUTH_REQUIRED`).
+
+**Decision.** Session and magic-link tokens carry 32 bytes of entropy and are persisted only as an
+HMAC-SHA256 keyed by `APP_SESSION_SECRET`; a blank secret raises `AUTH_NOT_CONFIGURED` (500)
+instead of degrading to an unkeyed hash. The rate limit counts magic-link rows minted in the last
+hour, so a wrong address is not limited but also never reveals a match. `/verify` redirects to
+`APP_BASE_URL/` (the web origin, not the API host). The existing `AUTH_REQUIRED` code stays;
+`UNAUTHENTICATED` becomes an alias decision for the v2 audit. `Secure` is set on the cookie only in
+`APP_ENV=prod`, so local HTTP development works.
+
+**Consequences.** Every deployment that wants browser login must set `APP_SESSION_SECRET`
+(`.env.example` already shows the generator). Rotating it invalidates every session and every
+unused magic link at once — acceptable for a single-user app and worth stating in the runbook.
+
+## D-59 — Passkey challenges live in a signed cookie; RP id is the `APP_BASE_URL` host · PROPOSED (BE-04)
+
+**Problem.** BE-04 says "store challenge in a signed short-lived cookie" but does not name the
+signer, the cookie scope, the code returned on a duplicate authenticator, or what "no email/SMTP
+login is possible" means concretely.
+
+**Decision.** The challenge is 32 random bytes signed with HMAC-SHA256 over
+`APP_SESSION_SECRET` (`challenge.timestamp.signature`) and carried in `webauthn_challenge`
+(`HttpOnly; SameSite=Lax; Path=/api/v1/auth`, 5 minutes) — no table, no cleanup job. RP id is the
+host of `APP_BASE_URL` with the port stripped and the origin is `APP_BASE_URL` verbatim, so a
+`localhost:3000` dev setup and the production domain both work. Registration answers 201 and
+duplicates return 409 `CONFLICT_PASSKEY_EXISTS`; login failures are 401 (`PASSKEY_UNKNOWN` for an
+unrecognised rawId, `PASSKEY_INVALID` for a failed assertion). "Email login possible" is
+`SMTP_HOST` being non-blank, matching D-57; `scheduler-cli login-link` is a recovery path, not a
+login method the UI can rely on.
+
+**Consequences.** A stolen challenge cookie is useless without the matching authenticator and
+expires in five minutes. Rotating `APP_SESSION_SECRET` also aborts in-flight passkey ceremonies.
+Passkey registration is bound to the exact `APP_BASE_URL`; changing the domain requires re-enrolment.
+
+## D-60 — Task capture: gates, inference and the 422 documentation fix · PROPOSED (BE-07 slice 1)
+
+**Problem.** BE-07 defines the gates and the inference rule but not what "overdue" or "done older
+than 7 days" mean in the counters, nor which tiebreaker keeps list ordering deterministic. While
+documenting domain rejections we also found `custom_openapi()` deleting **every** 422 response, so
+routes that declare 422 `UNKNOWN_VOCAB`/`NOT_ON_GRID` lost their Swagger entry.
+
+**Decision.** `gates` is recomputed on every read in this order: `missing_estimate`,
+`missing_priority`, `missing_calendar`, `dependency_incomplete`, `deferred` — where a dependency
+counts as complete only in `done`/`skipped` and `deferred` is judged against the settings timezone.
+`overdue` counts non-terminal tasks whose deadline has passed. Done tasks leave the default list
+after `TASK_DONE_RETENTION_DAYS` (7) unless `done` is requested explicitly. Every ordering adds
+`task.id` as the tiebreaker. Calendar inference uses `subject.meta.default_calendar_id` and gives up
+silently (leaving the gate) when that calendar is missing, rather than picking another one (SET-3).
+`custom_openapi()` now replaces 422 only when it is FastAPI's `HTTPValidationError`; declared
+domain-rule 422 responses survive.
+
+**Consequences.** Clients can rely on stable ordering and on the counters matching the tabs. Domain
+rejections are now visible in Swagger as the `ErrorEnvelope` shape they actually return; the
+automatic body-validation 422 still documents as 400, matching the handler.
+
+## D-61 — Task edits, state moves and soft delete · PROPOSED (BE-07 slice 2)
+
+**Problem.** BE-07 lists the transitions but not which endpoint may perform them, leaves `TaskPatch`
+undefined beyond "all fields optional", and says `DELETE` "removes its future placements in the next
+plan" without saying whether the service touches placements itself.
+
+**Decision.** `PATCH /tasks/{id}` applies only the fields present in the body and treats an explicit
+`null` as a clear. It may only move `inbox↔backlog`; `inbox→scheduled` stays with the planner and
+everything else belongs to the BE-09 action endpoints, so any other move answers 422
+`INVALID_TRANSITION`. `subtasks` uses replace semantics keyed by `subtask.id` (unknown ids are 422
+`UNKNOWN_SUBTASK`), and an `est_min` edit is re-checked against the retained weights. Dependencies are
+re-validated for existence and against cycles with a DFS over the whole graph (422 `DEPENDENCY_CYCLE`).
+`DELETE` only sets `archived_at`; placements are left to the diff, which emits
+`PRECLEAN_SOURCE_CLOSED`, keeping rule 7 intact. Deleting is user-only (403 `FORBIDDEN_ACTOR`) and
+registers a `tasks.unarchive` inverse so `POST /undo/{token}` restores it inside 15 seconds.
+
+**Consequences.** A user can always undo a deletion, and no task edit can create a dependency cycle or
+strand an estimate that disagrees with its subtasks. Agents can edit but never delete, so a misbehaving
+agent cannot erase history. Editing `subject_key` only re-infers the calendar while the current one was
+inferred or absent — an explicit `calendar_id` is never overwritten by inference.
+
+## D-62 — Subtask toggles, scope drops and the dedupe prepared-statement bug · PROPOSED (BE-08)
+
+**Problem.** TSK-8 says a tick reduces the remaining estimate "proportionally" but not whether that
+moves `logged_min` or a separate counter, and rule 3's "weights sum to `est_min`" makes dropping a
+subtask impossible to express without also rewriting the estimate. Building the toggle also exposed a
+latent job-queue bug: `enqueue()` passed a bind-parameter predicate as the `ON CONFLICT` inference
+clause, which PostgreSQL rejects (`InvalidColumnReference`) as soon as psycopg prepares the statement —
+after five executions on one connection, so it only surfaced once a test file warmed the pool.
+
+**Decision.** A toggle flips `done` and moves `logged_min` by `weight_min`, clamped to `0..est_min`;
+`remaining_min` stays `est_min - logged_min`, so the segmented bar and the number never disagree. The
+undo inverse stores the previous flag and `logged_min`. When `PATCH` replaces subtasks with at least
+one `dropped` row and the caller did not send `est_min`, the estimate shrinks to the retained weight —
+a scope cut, never a silent growth. If `est_min` is sent, the strict equality rule applies. `enqueue()`
+now passes the index predicate as literal SQL, matching `ix_job_dedupe_queued` byte for byte.
+
+**Consequences.** Ticking work and dropping scope both lower the estimate the planner sees, with no
+fourth progress counter to keep in sync. The regression test enqueues the same dedupe key eight times
+so the prepared-statement path is exercised in CI rather than in production.
+
+## D-63 — Progress, deferral and state actions · PROPOSED (BE-09)
+
+**Problem.** The plan gives three action endpoints but leaves several behaviours open: what `minutes`
+does when it overshoots the estimate, whether `partial` applies to a task with no running block, what a
+`done` transition does to `logged_min`, whether `skipped` stamps `completed_at`, and how `replan_now`
+can return a `plan_run_id` before the plan-run service (BE-13) exists.
+
+**Decision.** `progress` takes exactly one of `minutes`, `done` or `subtask_ids` (anything else is 400).
+Minutes are clamped to `0..est_min`; hitting the estimate finishes the task. State settles as `done`
+when nothing remains, `in_progress` when an active block covers the current instant, otherwise
+`partial` once minutes are logged. `done: true` spends the estimate and stamps `completed_at`;
+`skipped` is terminal but leaves `completed_at` null, and the only exit is back to `inbox`. `defer`
+rejects past dates (`DEFER_IN_PAST`), shifts the deadline only with `move_deadline`, records no penalty
+or streak (HAB-8b), and with `replan_now` forces the coalesced replan job's `run_after` to now, since
+the queue otherwise keeps the later time. `plan_run_id` stays null until BE-13 adds a synchronous
+planner; the field is in the contract now so the UI can adopt it without another migration. `TaskOut`
+gains `completed_at` so the client can render finished work without a second call.
+
+**Consequences.** Progress, defer and state all behave predictably and reversibly inside the 15-second
+window. The `plan_run_id` gap is explicit and tracked on the roadmap, so a null there means "planner
+still async", not a bug. Adding `completed_at` to `TaskOut` is additive for the generated client.
+
+## D-64 — Habit edits, the skip threshold and archival · PROPOSED (BE-10)
+
+**Problem.** BE-10 is titled "Habits CRUD" but defines only `HabitIn`/`HabitOut` and the delete rule;
+there is no update contract. HAB-7's "three consecutive skipped occurrences" has no home in the
+settings schema (SET-9 lists only the minimum, compressibility, window and priority), and HAB-11 says
+"future occurrences deleted" without saying whether habit blocks are written to Google directly.
+
+**Decision.** `PATCH /habits/{id}` accepts the same optional fields as `HabitIn`, applies only what was
+sent, merges the window and the floor before re-validating, and re-applies HAB-2 so a habit edited to
+its floor is hard and non-compressible. The break threshold lives as `HABIT_SKIP_BREAK_THRESHOLD` in
+`seed/defaults.py` beside the other habit defaults, because SET-9 does not carry it as a user setting;
+`skip_warning` is true at `threshold - 1`. Archival sets `state`/`archived_at`, deletes only future
+`scheduled` occurrences and lets the next diff emit `PRECLEAN_SOURCE_CLOSED` block removals through the
+calendar writer — no direct Google writes, no `missed` marks (HAB-11). `DELETE` requires `?confirm=true`
+and otherwise answers 409 with the consequence text the UI shows (UX-3). Archive is permanent: no undo.
+
+**Consequences.** Habit history survives deletion and the streak counters stay truthful, while the
+planner is the only writer of calendar blocks. If the threshold ever needs to be user-tunable it moves
+into a settings section and this constant becomes its default — a plan change, not a silent edit.
+
+## D-65 — Skip payoff wording without a plan snapshot · PROPOSED (BE-11)
+
+**Problem.** HAB-12 wants every skip to show what the freed time enables — the sketch text is
+"frees 18:30 → W2D2 can start today". Producing that sentence needs a counterfactual plan run
+(EN-14's `what_if`), which needs a `PlanInput` built from the database. That snapshot builder is
+BE-13's deliverable, so at BE-11 time the API cannot name the task that would benefit.
+
+**Decision.** `GET /habits/{id}/skip-preview` and `POST /habits/{id}/skip` report `frees` as the
+stored placement intervals inside the span and word the payoff as
+"Frees 18:30–19:15 today." — real, computed from rows the planner already wrote, and never
+speculative. The "→ <task> can start today" clause is added in BE-13 when the snapshot builder
+exists, in the service, with the interval list unchanged so the client keeps working.
+
+**Consequences.** The payoff shown is always true, but it is immediately weaker than the sketch;
+the client must not hard-code the sentence shape. Revisit this decision when BE-13 lands: the
+`frees` array is already the right input for the enrichment, so only the message string changes.
+
+## D-66 — The prayer-times port returns a report, and invalid data is never a fallback · PROPOSED (IN-07)
+
+**Problem.** IN-07's sketch types the port as `times(days, cfg) -> dict[date, dict[str, datetime]]`,
+but its own steps 5-6 need three more things from the same call: each day's `source` (api / cache /
+crosscheck), the per-prayer `drift_min`, and the flags `PRAYER_DRIFT`, `PRAYER_DRIFT_UNVERIFIED` and
+`PRAYER_TIMES_UNAVAILABLE`. Returning a bare mapping would force a second call or a mutable
+"last result" attribute, and step 6 also says a wrong-year response must raise rather than be used —
+which conflicts with the fallback path if both failures are one exception type.
+
+**Decision.** `times()` returns `dict[date, PrayerDay]`, where `PrayerDay` carries `times` (the
+mapping the plan described), `source`, `drift_min` and `flags`; consumers that only want times read
+`day.times`. Failures are split: `PrayerTimesUnavailable` (timeouts, 5xx, 429, network) triggers the
+fallback chain cache → cross-check → `PRAYER_TIMES_UNAVAILABLE`, while `PrayerTimesInvalid`
+(a row whose date is not the one requested, an unparseable timing, a non-OK envelope, a 4xx) raises
+out of the call and is never substituted — a silently wrong year is a silently wrong prayer (D-35).
+Drift is computed only for `mode=computed` prayers: on the default settings that is Maghrib alone,
+so fixed prayers show the API time and no flag. Probing the live API on 2026-12-12 showed the
+ISO-dated request now answering year **2012** for `2026-12-12` (the plan recorded 2023); the year is
+not fixed, which is exactly why the client compares dates instead of trusting a constant.
+
+**Consequences.** BE-12 renders `source` and `flags` straight from this result, so an outage shows a
+banner instead of a gap. Anything built on the documented `dict[str, datetime]` shape reads
+`day.times` — the mapping itself is unchanged. If a later package needs a plainer port, `PrayerDay`
+can grow a `Mapping` implementation rather than being replaced.
+
+## D-67 — Prayer actions wait for the outbound writer · ACCEPTED (BE-12 / IN-06)
+
+**Problem.** BE-12 requires the mark-prayed and move-qada endpoints to write their placement changes
+to Google immediately through `services/calendar_writer.py`. That writer is owned by IN-06, which is
+ordered after BE-12 and BE-13, and no calendar port exists until IN-04. Implementing a second writer
+or reaching into Google from BE-12 would break the single-writer rule in `AGENTS.md`.
+
+**Decision.** BE-12 updates the prayer and placement rows, stores a 15-second undo inverse, records
+activity, and enqueues the `prayed` replan. It does not make an external calendar call. When IN-06
+lands, prayer actions must call that shared writer in the same request before committing the DB
+change; a writer failure must leave the DB unchanged. This is the smallest change that preserves
+the data contract and the only permitted write path.
+
+**Consequences.** IN-06 connected both prayer actions and their undo inverses to the shared writer.
+Provider writes happen before the database mutation; a failure leaves prayer and placement rows
+unchanged. The API reports the write failure. PRY-5/6 are unchanged and no direct Google client
+calls were added.
+
+## D-68 — Carry released time into re-plans · PROPOSED (BE-13)
+
+**Problem.** D-14's safe-create exception depends on knowing which intervals a user just released.
+The queue's current replan payload carries only a trigger, and the BE-13 snapshot currently gives
+the engine an empty released list. Inferring released intervals from the resulting plan would
+be circular and could silently auto-apply a change the user did not authorize.
+
+**Decision.** Keep released intervals empty until the originating mutations can attach their exact
+released spans to the replan job and the planning service can validate and project them. Do not
+infer them from placements or enable D-14's release exception from a trigger name alone. Carrying
+and consuming this context is required before M3 completion.
+
+**Consequences.** A task that could safely use freshly released time waits for review for now.
+BE-14 and its replan integration must close this gap; the engine's existing released-interval
+behavior stays unchanged.
+
+## D-69 — Return rollback errors and restored event IDs · ACCEPTED (IN-06 / BE-14)
+
+**Problem.** IN-06 first specifies rollback as returning a list of errors, then requires it to
+return the new event IDs for deleted events that had to be re-created. A deletion rollback
+cannot preserve the original Google event ID, so BE-14 needs both results to keep its placement
+rows synchronized.
+
+**Decision.** Return a RollbackResult with errors and a restored_event_ids mapping keyed by
+placement ID. Continue attempting every inverse operation after an individual rollback failure;
+log any remaining failures at critical level so the caller can also alert.
+
+**Consequences.** The shared writer returns both rollback errors and replacement IDs. BE-14 repairs
+only the affected placement's event ID and ETag in a separate transaction; no other planned DB
+changes are committed after rollback.
+## D-70 — Next-prayer progress percentage · PROPOSED (2026-12-12)
+
+BE-17 specifies `next_prayer.progress_pct` without defining its reference interval. Until the
+owner decides otherwise, calculate it as elapsed time from the previous prayer's anchor to the
+next prayer's scheduled start, clamped to 0–100. If a previous anchor is unavailable or the
+interval is invalid, return 0. This value is display-only and does not change prayer scheduling.
+
+## D-71 — Engine-log pagination and category counts · PROPOSED (2026-12-12)
+
+BE-18 leaves cursor encoding, page size and the scope of `counts_by_category` unspecified.
+Use an opaque URL-safe cursor containing the last `(ts, id)` pair and descending keyset
+pagination, with a default page of 50 and a maximum of 100 rows. Counts cover all rows matching
+the selected filters, independent of the cursor, so page navigation does not change the counts.
+Invalid cursors return `400 INVALID_CURSOR`. Activity is returned newest first, with a maximum
+of 100 rows. These choices affect only read presentation.
+
+## D-72 — Decision-screen flag grouping and lever selection · PROPOSED (2026-12-12)
+
+BE-16 names four flag groups but does not define membership or how candidate levers rank. Group
+prayer subject flags as `prayer`; capacity shortfall flags with positive `short_min` as `overload`;
+missing-fields/no-calendar task flags as `needs_fields`; all other task blockers as `blocked`.
+For habit-skip and subtask-reduction previews, rank only candidates that clear the selected task's
+flag, then prefer the least disruptive candidate (fewest skipped occurrences or smallest removed
+subtask weight), with stable date/ID tie-breaks. Keep the lever unapplied until the owner acts.
+
+## D-73 — Settings import calendar routing and merge safety · PROPOSED (2026-12-12)
+
+BE-19 does not define how exported calendar UUIDs transfer to a host with different calendar
+IDs, or whether import deletes local-only vocabulary. Export route targets by calendar name and
+clear their UUID fields in the exported `calendars` section. On import, map a route only when one
+enabled local calendar has the exact exported name; leave unmatched routes unchanged and report
+them in the diff. Merge vocabulary entries by `(kind, key)`, add or update matching entries, and
+preserve local-only entries. Import never deletes local data or any secret. This keeps backup
+restore conservative when the destination host has not finished calendar discovery.
+
+## D-74 — Vocabulary identity and calendar options · PROPOSED (2026-12-12)
+
+BE-20 calls vocabulary CRUD without defining whether rename changes a stored key or whether
+calendar options share this endpoint. Keep each vocabulary `key` immutable after creation and
+implement rename as a label edit so existing task and habit references remain valid. Restrict
+`/vocab/{kind}` to the four `vocab_item` kinds (`subject`, `priority`, `effort`, `split_mode`);
+calendar options remain managed by the Calendar integration because they are persisted Calendar
+records, not `vocab_item` rows. This follows the existing schema and avoids migration or reference
+rewrites.
+
+## D-75 — Live version payload and trigger upsert · PROPOSED (2026-12-12)
+
+BE-27 names the `/api/v1/version` fields without defining their windows. Read `ask_count` from the
+single `proposed` plan run (0 when none), and `safe_applied_last_min` as the number of
+`safe`-classified changes accepted by plan runs applied within `SAFE_APPLIED_WINDOW_SEC` (60 s), so
+the value answers "what changed just now" rather than "what did the last plan contain". `worker_ok`
+is true only when `heartbeat(name='worker')` is younger than `WORKER_HEARTBEAT_STALE_SEC`; a missing
+heartbeat reads as `false`, because WK-05 owns the writer. `last_plan_at` is the latest run's
+`finished_at`. The trigger function upserts the single `data_version` row instead of only updating
+it, because the test fixture truncates every table between tests and a plain `UPDATE` would then
+bump nothing.
+
+## D-76 — BE-27 end-to-end latency test belongs to WK-02 · PROPOSED (2026-12-12)
+
+BE-27's tests ask that "an edit reaches the fake Google calendar in < 10 s" with the worker running
+in-process. That needs a registered `replan` handler, which `06-worker-and-jobs.md` assigns to
+WK-02, and `HANDLERS` is still empty in M3. BE-27 therefore ships the triggers, the version
+endpoint, the coalescing tests and the mutating-route replan audit; the latency test lands in WK-02
+together with the handler. BE-26's truncate/load logic also lives in `services/test_support.py`
+rather than the router, because the architecture guard forbids routers importing `scheduler.models`.
+
+
+## D-77 — Secrets at rest move to AES-256-GCM; the app owns no RSA or elliptic-curve keys · PROPOSED (2026-12-12)
+
+**Problem.** IN-01 sealed `secret.value_enc` (and, later, Google refresh tokens) with Fernet:
+AES-128-CBC plus HMAC-SHA256. Nothing in the app used RSA or ECC, but a 128-bit symmetric key has
+a 64-bit post-quantum margin under Grover's algorithm, and the values it protects are long-lived
+harvest-now-decrypt-later targets (Google refresh tokens, SMTP password, VAPID private key). No
+decision recorded what the post-quantum posture of the app is meant to be.
+
+**Decision.** Seal secrets with **AES-256-GCM** under an HKDF-SHA256-derived key, written as
+`v2 || nonce(12) || ciphertext+tag`. `APP_ENCRYPTION_KEY` keeps its Fernet key format (32-byte
+urlsafe base64), so no operator action and no key rotation is needed; pre-D-77 Fernet tokens are
+still read by `decrypt()` and are rewritten as `v2` on the next write, with `is_legacy()` available
+to callers that want to force a rewrap. Tampering or truncation raises the existing
+`SecretDecryptionError` — the same error a wrong key produces, so nothing about key material leaks
+through responses.
+
+The corollary is the posture itself: **the app generates and verifies no asymmetric keys**, so
+there is no RSA/ECDSA code to migrate to ML-KEM (FIPS 203) or ML-DSA (FIPS 204). Registration
+options for passkeys now advertise only EdDSA (-8) and ES256 (-7); the `webauthn` library's default
+list also offers RSASSA-PKCS1-v1_5-SHA256 (-257), which would enrol an RSA credential this app
+could never rotate away from. The asymmetric crypto that remains is owned by protocols and
+libraries, and cannot be replaced unilaterally:
+
+| Where | Algorithm | Owner / why it stays |
+|---|---|---|
+| Passkeys (BE-04) | ES256 or EdDSA per credential | WebAuthn spec + authenticator hardware; FIDO2's PQC profile is still draft |
+| Web push VAPID (IN-14) | ES256 (P-256) | RFC 8292 fixes the key type; pywebpush cannot sign otherwise |
+| TLS 1.3 key exchange | hybrid X25519MLKEM768 where offered | OpenSSL 3.5 (backend) and Go/Caddy both select it by default; cert signatures stay ECDSA until CAs ship ML-DSA |
+| Google OAuth/Calendar, SMTP | peer's certificates and JWT signatures | server-side; we only verify |
+
+Session, magic-link and passkey-challenge tokens stay HMAC-SHA256 keyed by
+`APP_SESSION_SECRET`: they are short-lived revocation-first bearer tokens, not harvestable
+ciphertext, and symmetric MACs have no Shor attack.
+
+**Consequences.** One format change with no migration step and no downtime. Rotation semantics are
+unchanged — a new `APP_ENCRYPTION_KEY` still invalidates every stored secret at once. The residual
+pre-quantum surface is documented rather than hidden: replacing VAPID or passkey signatures is a
+protocol upgrade for the owner to schedule when FIDO2 publishes its PQC profile, and TLS certificate
+signatures follow the CA/Browser Forum. `SECURITY.md` carries the short version for reporters.

@@ -61,35 +61,89 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] EN-15 Acceptance & property suite — added A1–A5/A9 acceptance coverage, Hypothesis determinism/idempotence/bounds/completeness properties, and the 60-task/8-habit/30-meeting benchmark; optimized interval normalization and task slot validation. Engine coverage is 96 %, perf stays under 500 ms, and `make check` is green (2026-12-11)
 
 ## M3 — Backend core (fake Google)  →  release `v0.4.0`
-- [ ] WK-01 Job queue (needed early: every mutation enqueues a replan) —
-- [ ] BE-01 App factory & errors —
-- [ ] BE-28 API route versioning (D-46) —
-- [ ] BE-02 Actor, activity, audit —
-- [ ] BE-05 Settings read service —
-- [ ] BE-06 Undo & idempotency —
-- [ ] IN-01 Crypto & secrets —
-- [ ] IN-13 Email sender —
-- [ ] BE-03 Sessions & magic link —
-- [ ] BE-04 Passkeys —
-- [ ] BE-07 Tasks CRUD —
-- [ ] BE-08 Subtasks & dependencies —
-- [ ] BE-09 Progress, defer, state —
-- [ ] BE-10 Habits CRUD —
-- [ ] BE-11 Habit log/skip/streaks/reactivate —
-- [ ] IN-07 Prayer times & drift — spec revised: AlAdhan API replaces `adhanpy` (D-35)
-- [ ] BE-12 Prayers service —
-- [ ] BE-13 Snapshot & plan run —
-- [ ] IN-04 Calendar port + fake —
-- [ ] IN-06 Outbound writer with rollback —
-- [ ] BE-14 Apply plan —
-- [ ] BE-15 Placements move/pin/+15m —
-- [ ] BE-17 Today & Week read models —
-- [ ] BE-18 Log & activity APIs —
-- [ ] BE-16 Decisions & day overrides —
-- [ ] BE-19 Settings write/export/import/preview —
-- [ ] BE-20 Vocabulary API —
-- [ ] BE-26 Test-only seed endpoint —
-- [ ] BE-27 Instant re-plan & live version (D-29) —
+- [x] WK-01 Job queue (needed early: every mutation enqueues a replan) — queue service and worker entry point were absent; added debounced enqueueing, skip-locked claims, retry handling and concurrency coverage
+- [x] BE-01 App factory & errors — the health-only factory lacked startup validation, error handlers and request context; added migration gating, structured IDs, and generated OpenAPI/Swagger docs with tested 400 schemas
+- [x] BE-28 API route versioning (D-46) — versioned paths, unversioned docs, wildcard rewrite and MSW coverage were already in place; audited them, clarified WEB-04 base composition in proposed D-53, and `make check` is green
+- [x] BE-02 Actor, activity, audit — the plan put sessions before attribution context; D-54 records actor-first calls, implemented for activity, audit and stamping with AGT-6 tests
+- [x] BE-05 Settings read service — no validated reader or engine projection existed; added section-aware validation, session memoization and full projection from stored settings/vocabulary, with `make check` green
+- [x] BE-06 Undo & idempotency — implemented actor-bound 15-second inverses, registered handlers, atomic 48-hour idempotent JSON replay, replan enqueueing, and documented the versioned undo route in Swagger/OpenAPI; `make check` green
+- [x] IN-01 Crypto & secrets — added Fernet-backed encrypted storage, allow-listed env fallbacks, user-only metadata/write APIs, redacted audit records, and detailed Swagger/OpenAPI schemas; corrected Google client ID storage contract in D-56; `make check` green (2026-12-11)
+- [x] IN-13 Email sender — the plan gave one sentence and no files; added `integrations/email.py` with stdlib SMTP, STARTTLS-when-advertised, encrypted `smtp_password` resolution, a typed unconfigured path (D-57) and Magic-link composition, plus 6 focused tests; no route is added here, BE-03 owns the endpoint
+- [x] BE-03 Sessions & magic link — added HMAC-hashed session and single-use magic-link tokens, a sliding 30-day cookie, CSRF-checked cookie resolution in `get_actor`, owner-only `/auth/me`, session list/revoke/logout and `scheduler-cli login-link`; D-58 records the token-secret, rate-limit, redirect and error-code choices; Swagger documents every operation; `make check` green (2026-12-12)
+- [x] BE-04 Passkeys — `auth/passkey.py` registers and verifies WebAuthn credentials with a signed five-minute challenge cookie, public sign-in options that issue the BE-03 session cookie, label/timestamp listing, guarded last-passkey deletion (409 `LAST_LOGIN_METHOD`) and an audited `PATCH /auth/me` rename; D-59 records the ceremony choices; Swagger documents every operation; `make check` green (2026-12-12)
+- [x] BE-07 Tasks CRUD — on `feat/tasks-crud`: create, list (filters, sorts, tab counters), read,
+  patch (replace-semantics subtasks, cycle check, `inbox↔backlog` moves) and soft delete with undo,
+  all with gates and subject calendar inference; D-60/D-61 record the interpretations; Swagger
+  documents every operation; `make check` green (2026-12-12)
+- [x] BE-08 Subtasks & dependencies — `POST /tasks/{id}/subtasks/{sid}/toggle` moves `logged_min` by
+  the subtask weight (clamped to the estimate) and returns an undo token; dropping a subtask through
+  `PATCH` shrinks `est_min` to the retained weight (D-62); the dedupe `ON CONFLICT` predicate is now
+  literal SQL so psycopg's prepared statements stop rejecting it; `make check` green (2026-12-12)
+- [x] BE-09 Progress, defer, state — `POST /tasks/{id}/progress` (minutes, done or subtask ticks with
+  TSK-4 state settling), `POST /tasks/{id}/defer` (deadline shifting, immediate replan, no penalty)
+  and `POST /tasks/{id}/state` (transition table), each returning an undo token; D-63 records the
+  semantics and the `plan_run_id` gap until BE-13; `make check` green (2026-12-12)
+- [x] BE-10 Habits CRUD — create/read/list/edit/archive with SET-9 defaults, the hard-habit rule
+  (HAB-2), `INVALID_WINDOW`/`MIN_ABOVE_IDEAL`/`UNKNOWN_VOCAB` validation, streak and
+  `skip_warning` reporting, and a 409 `CONFIRM_REQUIRED` delete that keeps history (HAB-11); D-64
+  records the payload extension and threshold constant; `make check` green (2026-12-12)
+- [x] BE-11 Habit log/skip/streaks/reactivate — `services/streaks.py` owns `on_done`/`on_skip`/
+  `on_missed`/`recompute`; log (tick or minutes, partial stays scheduled), skip `today`/`until` with
+  ordered skips that stop at the break (A6, A7), skip-preview with HAB-8a's exact message and freed
+  blocks, reactivate at streak 0 keeping history; both mutations undoable; D-65 records the payoff
+  wording until BE-13; `make check` green (2026-12-12)
+- [x] IN-07 Prayer times & drift — `AlAdhanTimes` port with one range call per month, `%d-%m-%Y`
+  paths, strict row-date validation, cache → NOAA cross-check fallback with
+  `PRAYER_TIMES_UNAVAILABLE`, drift only for computed prayers, method-name/angle tables in
+  `seed/defaults.py`; recorded fixtures, no live network in tests; D-66 records the result type and
+  exception split; `make check` green (2026-12-12)
+- [x] BE-12 Prayers service — added prayer instance upserts, Jummah substitution, day/week APIs,
+  drift/location flags, prayed/qada actions, placement release, undo and replan; D-67 records the
+  calendar-writer sequencing gap, which must be closed when IN-06 lands before M3 is complete
+- [x] BE-13 Snapshot & plan run — deterministic snapshots, serialized dry runs, calendar gating,
+  flag/log persistence, 24-hour rejection suppression and plan review routes; D-65 payoff now
+  names the task a skip enables. D-68 tracks released-interval context for the apply/worker path;
+  `make check` green (469 backend, 4 web tests; 2026-12-12)
+- [x] IN-04 Calendar port + fake — added the typed CalendarPort, Google API adapter, and
+  process fake with dev calendars, sync tokens, ownership markers, pagination, 429 retries and
+  failure injection; `make check` green (476 backend, 4 web tests; 2026-12-12)
+- [x] IN-06 Outbound writer with rollback — shared retrying writer, reverse journal rollback,
+  restored event ID repair; prayer actions now use this writer and preserve DB state on write
+  failure; D-67 resolved by implementation and D-69 defines rollback result; `make check` green
+  (483 backend, 4 web tests; 2026-12-12)
+- [x] BE-14 Apply plan — transactional provider writes, reverse rollback and failed-run alerting;
+  dependency-closed partial applies, D-28 overrides, attribution, activity/log rows, safe auto-apply
+  and released-interval handoff; D-69 rollback IDs repaired in a separate transaction; `make check`
+  green (488 backend, 4 web tests; 2026-12-12)
+- [x] BE-15 Placements move/pin/+15m — move pins authoritatively through the shared writer; create,
+  unpin, detail/history and task/habit progress actions include undo; past work logs against the
+  task or occurrence, partial past spans split at the current instant; D-15 meeting overlaps stay
+  visible; A9 snapshot and prayer overlap tests pass; `make check` green (491 backend, 4 web tests;
+  2026-12-12)
+- [x] BE-17 Today & Week read models — batched timeline/meeting reads, proposed-change overlays,
+  weekday summaries and <=8-query API coverage; D-70 proposes next-prayer progress semantics;
+  `make check` green (492 backend, 4 web tests; 2026-12-12)
+- [x] BE-18 Log & activity APIs — descending `(ts,id)` keyset pagination, actor/category filters,
+  stable category counts and AI/AUTO activity markers; D-71 records cursor/count scope; `make check`
+  green (494 backend, 4 web tests; 2026-12-12)
+- [x] BE-16 Decisions & day overrides — grouped current flags, A4 counterfactuals for all four
+  levers, actor-attributed day-window CRUD and undo; D-72 proposes group/selection semantics;
+  `make check` green (497 backend, 4 web tests; 2026-12-12)
+- [x] BE-19 Settings write/export/import/preview — optimistic section writes/reset, redacted
+  backup/import, precedence what-if and audit history; D-73 preserves unmatched host routes;
+  `make check` green (500 backend, 4 web tests; 2026-12-12)
+- [x] BE-20 Vocabulary API — stable keys with editable labels, complete reorder validation,
+  in-use delete counts/disable, effort buffer updates, and audit/re-plan; D-74 records identity and
+  calendar-option semantics; `make check` green (503 backend, 4 web tests; 2026-12-12)
+- [x] BE-26 Test-only seed endpoint — `POST /__test/seed/{scenario}` wipes every table but the
+  owner row and loads one of five named scenarios, `POST /__test/clock` freezes the process clock,
+  and the router is mounted only for `APP_ENV=test`; the truncate/load logic sits in
+  `services/test_support.py` because routers may not import models (D-76)
+- [x] BE-27 Instant re-plan & live version (D-29) — migration `0002` adds the statement-level
+  `bump_data_version()` triggers on the twelve schedule tables, `GET /api/v1/version` answers from
+  one statement, replan payloads merge released intervals, and a test audits every mutating route
+  for its replan call; D-75 fixes the payload windows and D-76 defers the in-process latency test
+  to WK-02, which owns the `replan` handler
 
 ## M4 — Worker  →  release `v0.5.0`
 - [ ] WK-02 Scheduled jobs (register only jobs whose handlers exist) —
