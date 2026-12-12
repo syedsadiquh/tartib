@@ -1006,3 +1006,24 @@ login method the UI can rely on.
 **Consequences.** A stolen challenge cookie is useless without the matching authenticator and
 expires in five minutes. Rotating `APP_SESSION_SECRET` also aborts in-flight passkey ceremonies.
 Passkey registration is bound to the exact `APP_BASE_URL`; changing the domain requires re-enrolment.
+
+## D-60 — Task capture: gates, inference and the 422 documentation fix · PROPOSED (BE-07 slice 1)
+
+**Problem.** BE-07 defines the gates and the inference rule but not what "overdue" or "done older
+than 7 days" mean in the counters, nor which tiebreaker keeps list ordering deterministic. While
+documenting domain rejections we also found `custom_openapi()` deleting **every** 422 response, so
+routes that declare 422 `UNKNOWN_VOCAB`/`NOT_ON_GRID` lost their Swagger entry.
+
+**Decision.** `gates` is recomputed on every read in this order: `missing_estimate`,
+`missing_priority`, `missing_calendar`, `dependency_incomplete`, `deferred` — where a dependency
+counts as complete only in `done`/`skipped` and `deferred` is judged against the settings timezone.
+`overdue` counts non-terminal tasks whose deadline has passed. Done tasks leave the default list
+after `TASK_DONE_RETENTION_DAYS` (7) unless `done` is requested explicitly. Every ordering adds
+`task.id` as the tiebreaker. Calendar inference uses `subject.meta.default_calendar_id` and gives up
+silently (leaving the gate) when that calendar is missing, rather than picking another one (SET-3).
+`custom_openapi()` now replaces 422 only when it is FastAPI's `HTTPValidationError`; declared
+domain-rule 422 responses survive.
+
+**Consequences.** Clients can rely on stable ordering and on the counters matching the tabs. Domain
+rejections are now visible in Swagger as the `ErrorEnvelope` shape they actually return; the
+automatic body-validation 422 still documents as 400, matching the handler.
