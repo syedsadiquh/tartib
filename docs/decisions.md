@@ -986,3 +986,23 @@ hour, so a wrong address is not limited but also never reveals a match. `/verify
 **Consequences.** Every deployment that wants browser login must set `APP_SESSION_SECRET`
 (`.env.example` already shows the generator). Rotating it invalidates every session and every
 unused magic link at once — acceptable for a single-user app and worth stating in the runbook.
+
+## D-59 — Passkey challenges live in a signed cookie; RP id is the `APP_BASE_URL` host · PROPOSED (BE-04)
+
+**Problem.** BE-04 says "store challenge in a signed short-lived cookie" but does not name the
+signer, the cookie scope, the code returned on a duplicate authenticator, or what "no email/SMTP
+login is possible" means concretely.
+
+**Decision.** The challenge is 32 random bytes signed with HMAC-SHA256 over
+`APP_SESSION_SECRET` (`challenge.timestamp.signature`) and carried in `webauthn_challenge`
+(`HttpOnly; SameSite=Lax; Path=/api/v1/auth`, 5 minutes) — no table, no cleanup job. RP id is the
+host of `APP_BASE_URL` with the port stripped and the origin is `APP_BASE_URL` verbatim, so a
+`localhost:3000` dev setup and the production domain both work. Registration answers 201 and
+duplicates return 409 `CONFLICT_PASSKEY_EXISTS`; login failures are 401 (`PASSKEY_UNKNOWN` for an
+unrecognised rawId, `PASSKEY_INVALID` for a failed assertion). "Email login possible" is
+`SMTP_HOST` being non-blank, matching D-57; `scheduler-cli login-link` is a recovery path, not a
+login method the UI can rely on.
+
+**Consequences.** A stolen challenge cookie is useless without the matching authenticator and
+expires in five minutes. Rotating `APP_SESSION_SECRET` also aborts in-flight passkey ceremonies.
+Passkey registration is bound to the exact `APP_BASE_URL`; changing the domain requires re-enrolment.

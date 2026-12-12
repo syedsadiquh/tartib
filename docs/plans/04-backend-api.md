@@ -203,15 +203,36 @@ documents every auth operation.
 
 ### BE-04 — Passkeys (WebAuthn)
 **Depends on:** BE-03 **Size:** M
-**Files:** `auth/passkey.py`, routes in `routers/auth.py`
+**Spec:** SET-13, D-23, D-59
+**Files:** `auth/passkey.py`, `schemas/auth.py`, `services/auth.py`, routes in `routers/auth.py`,
+`tests/api/test_passkeys.py`
 **Also:** `GET /api/v1/auth/passkeys` (id, name, created_at, last_used_at), `DELETE /api/v1/auth/passkeys/{id}`
 (refuse deleting the last passkey only if no email/SMTP login is possible — 409 `LAST_LOGIN_METHOD`),
 `PATCH /api/v1/auth/me {display_name}`.
-**Steps:** use `webauthn` library. RP id = host of `APP_BASE_URL`, origin = `APP_BASE_URL`.
-Registration requires an existing session. Store challenge in a signed short-lived cookie
-(`webauthn_challenge`, 5 min). Login: `options` (allowCredentials = all stored) → `verify` →
-update sign_count → create session.
-**Tests:** use library test vectors or mock verification functions; ensure challenge mismatch → 400.
+**Steps:** use `webauthn` library (3.x). RP id = host of `APP_BASE_URL` (port stripped), origin =
+`APP_BASE_URL` verbatim.
+1. `POST /auth/passkey/register/options` (user only) returns
+   `PublicKeyCredentialCreationOptions` JSON with `excludeCredentials` = every stored credential and
+   a 32-byte challenge; the challenge is stored **signed** in `webauthn_challenge`
+   (`HttpOnly; SameSite=Lax; Path=/api/v1/auth`, 5-minute max-age), not in the database (D-59).
+2. `POST /auth/passkey/register/verify` verifies the attestation, stores
+   `credential_id`/`public_key`/`sign_count`/`transports`/`name`, returns 201 with metadata only and
+   clears the challenge cookie. Missing, expired or tampered challenge → 400
+   `PASSKEY_CHALLENGE_INVALID`; already-registered authenticator → 409 `CONFLICT_PASSKEY_EXISTS`.
+3. `POST /auth/passkey/login/options` is public and lists every stored credential in
+   `allowCredentials`. `POST /auth/passkey/login/verify` verifies the assertion, advances
+   `sign_count`, stamps `last_used_at`, creates the same 30-day sliding session as BE-03 and
+   returns `MeOut`. Unknown credential → 401 `PASSKEY_UNKNOWN`; failed assertion → 401
+   `PASSKEY_INVALID`.
+4. `GET /auth/passkeys` lists labels and timestamps; `DELETE /auth/passkeys/{id}` deletes one and
+   refuses to remove the last one when `SMTP_HOST` is blank (409 `LAST_LOGIN_METHOD`), because the
+   only remaining route would be `scheduler-cli login-link`.
+5. `PATCH /auth/me {display_name}` renames the owner (1–80 chars, trimmed) and writes an audit
+   entry with the previous value (SET-14).
+**Tests:** mock the library's verify functions; challenge missing/expired/tampered → 400; duplicate
+credential → 409; unknown rawId → 401; verification failure → 401; sign counter and `last_used_at`
+advance; last-passkey rule with and without SMTP; rename audits before/after; Swagger documents each
+operation and the `PasskeyOut` schema.
 
 ### BE-05 — Settings service (read side)
 **Depends on:** DB-02 **Size:** S
