@@ -1267,3 +1267,43 @@ endpoint, the coalescing tests and the mutating-route replan audit; the latency 
 together with the handler. BE-26's truncate/load logic also lives in `services/test_support.py`
 rather than the router, because the architecture guard forbids routers importing `scheduler.models`.
 
+
+## D-77 — Secrets at rest move to AES-256-GCM; the app owns no RSA or elliptic-curve keys · PROPOSED (2026-12-12)
+
+**Problem.** IN-01 sealed `secret.value_enc` (and, later, Google refresh tokens) with Fernet:
+AES-128-CBC plus HMAC-SHA256. Nothing in the app used RSA or ECC, but a 128-bit symmetric key has
+a 64-bit post-quantum margin under Grover's algorithm, and the values it protects are long-lived
+harvest-now-decrypt-later targets (Google refresh tokens, SMTP password, VAPID private key). No
+decision recorded what the post-quantum posture of the app is meant to be.
+
+**Decision.** Seal secrets with **AES-256-GCM** under an HKDF-SHA256-derived key, written as
+`v2 || nonce(12) || ciphertext+tag`. `APP_ENCRYPTION_KEY` keeps its Fernet key format (32-byte
+urlsafe base64), so no operator action and no key rotation is needed; pre-D-77 Fernet tokens are
+still read by `decrypt()` and are rewritten as `v2` on the next write, with `is_legacy()` available
+to callers that want to force a rewrap. Tampering or truncation raises the existing
+`SecretDecryptionError` — the same error a wrong key produces, so nothing about key material leaks
+through responses.
+
+The corollary is the posture itself: **the app generates and verifies no asymmetric keys**, so
+there is no RSA/ECDSA code to migrate to ML-KEM (FIPS 203) or ML-DSA (FIPS 204). Registration
+options for passkeys now advertise only EdDSA (-8) and ES256 (-7); the `webauthn` library's default
+list also offers RSASSA-PKCS1-v1_5-SHA256 (-257), which would enrol an RSA credential this app
+could never rotate away from. The asymmetric crypto that remains is owned by protocols and
+libraries, and cannot be replaced unilaterally:
+
+| Where | Algorithm | Owner / why it stays |
+|---|---|---|
+| Passkeys (BE-04) | ES256 or EdDSA per credential | WebAuthn spec + authenticator hardware; FIDO2's PQC profile is still draft |
+| Web push VAPID (IN-14) | ES256 (P-256) | RFC 8292 fixes the key type; pywebpush cannot sign otherwise |
+| TLS 1.3 key exchange | hybrid X25519MLKEM768 where offered | OpenSSL 3.5 (backend) and Go/Caddy both select it by default; cert signatures stay ECDSA until CAs ship ML-DSA |
+| Google OAuth/Calendar, SMTP | peer's certificates and JWT signatures | server-side; we only verify |
+
+Session, magic-link and passkey-challenge tokens stay HMAC-SHA256 keyed by
+`APP_SESSION_SECRET`: they are short-lived revocation-first bearer tokens, not harvestable
+ciphertext, and symmetric MACs have no Shor attack.
+
+**Consequences.** One format change with no migration step and no downtime. Rotation semantics are
+unchanged — a new `APP_ENCRYPTION_KEY` still invalidates every stored secret at once. The residual
+pre-quantum surface is documented rather than hidden: replacing VAPID or passkey signatures is a
+protocol upgrade for the owner to schedule when FIDO2 publishes its PQC profile, and TLS certificate
+signatures follow the CA/Browser Forum. `SECURITY.md` carries the short version for reporters.
