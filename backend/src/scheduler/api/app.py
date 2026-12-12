@@ -29,6 +29,7 @@ from scheduler.api.errors import (
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
+from scheduler.api.routers.habits import router as habits_router
 from scheduler.api.routers.secrets import router as secrets_router
 from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.undo import router as undo_router
@@ -118,6 +119,10 @@ def create_app() -> FastAPI:
                 "name": "tasks",
                 "description": "Capture, read and filter tasks with their capture gates.",
             },
+            {
+                "name": "habits",
+                "description": "Habits, their windows, streak counters and archival.",
+            },
         ],
         lifespan=lifespan,
     )
@@ -125,6 +130,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.include_router(auth_router)
     app.include_router(tasks_router)
+    app.include_router(habits_router)
     app.include_router(undo_router)
     app.include_router(secrets_router)
 

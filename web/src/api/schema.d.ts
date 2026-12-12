@@ -380,6 +380,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List habits
+         * @description Returns habits grouped into `active`, `ended` and `archived` buckets plus their counts. `include` is repeatable and selects which buckets to fill; it defaults to `active` only. Each habit carries its streaks, `skip_warning` (true when one more skip ends it — HAB-7), `compressions_this_week` and today's occurrence with its block when the planner placed one.
+         */
+        get: operations["list_habits_api_v1_habits_get"];
+        put?: never;
+        /**
+         * Create a habit
+         * @description Creates a habit from the habit sheet (HAB-1). Unset fields come from the `habit_defaults` settings: `min_min`, `compressible`, the window and `priority_key`. A habit whose `min_min` equals `ideal_min` is hard — `compressible` is forced to false (HAB-2). `weekdays` are ISO numbers 1..7; `not_before` must be earlier than `not_after` (422 `INVALID_WINDOW`), `min_min` may not exceed `ideal_min` (422 `MIN_ABOVE_IDEAL`), the priority must be an enabled vocabulary key (422 `UNKNOWN_VOCAB`) and the calendar must exist (404 `CALENDAR_NOT_FOUND`). Every create records activity and enqueues a replan.
+         */
+        post: operations["create_habit_api_v1_habits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/habits/{habit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one habit
+         * @description Returns one habit with its streaks, `skip_warning`, weekly compression count and today's occurrence. Unlike the list this also returns archived habits, so the history stays reachable.
+         */
+        get: operations["get_habit_api_v1_habits__habit_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a habit
+         * @description Archives the habit (HAB-11): `state='archived'`, `archived_at` stamped, future `scheduled` occurrences removed and their blocks released by the next plan. Past occurrences and the streak history stay and nothing is marked missed. Because the action is permanent, it needs `?confirm=true`; without it the API answers 409 `CONFIRM_REQUIRED` with the consequence text in `details.consequence` (UX-3).
+         */
+        delete: operations["delete_habit_api_v1_habits__habit_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a habit
+         * @description Applies only the fields present in the body. The window, the floor and the priority are re-validated against the merged result, and a habit edited down to its floor becomes hard and non-compressible (HAB-2, HAB-4). Archived habits are reported as missing.
+         */
+        patch: operations["patch_habit_api_v1_habits__habit_id__patch"];
+        trace?: never;
+    };
     "/api/v1/undo/{token}": {
         parameters: {
             query?: never;
@@ -568,6 +620,183 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HabitIn
+         * @description Everything a caller may set when creating a habit (HAB-1).
+         */
+        HabitIn: {
+            /** Name */
+            name: string;
+            /** Weekdays */
+            weekdays: number[];
+            /** Ideal Min */
+            ideal_min: number;
+            /** Min Min */
+            min_min?: number | null;
+            /** Not Before */
+            not_before?: string | null;
+            /** Not After */
+            not_after?: string | null;
+            /** Ideal Time */
+            ideal_time?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** Compressible */
+            compressible?: boolean | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+        };
+        /**
+         * HabitListOut
+         * @description Habits grouped by state, as the habits screen renders them.
+         */
+        HabitListOut: {
+            /** Active */
+            active: components["schemas"]["HabitOut"][];
+            /** Ended */
+            ended: components["schemas"]["HabitOut"][];
+            /** Archived */
+            archived: components["schemas"]["HabitOut"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * HabitOut
+         * @description A habit with its streak state and today's occurrence.
+         */
+        HabitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Weekdays */
+            weekdays: number[];
+            /** Ideal Min */
+            ideal_min: number;
+            /** Min Min */
+            min_min: number;
+            /**
+             * Not Before
+             * Format: time
+             */
+            not_before: string;
+            /**
+             * Not After
+             * Format: time
+             */
+            not_after: string;
+            /** Ideal Time */
+            ideal_time: string | null;
+            /** Priority Key */
+            priority_key: string;
+            /** Compressible */
+            compressible: boolean;
+            /** Calendar Id */
+            calendar_id: string | null;
+            /** State */
+            state: string;
+            /** Streak Current */
+            streak_current: number;
+            /** Streak Best */
+            streak_best: number;
+            /** Consecutive Skips */
+            consecutive_skips: number;
+            /** Skip Warning */
+            skip_warning: boolean;
+            /** Compressions This Week */
+            compressions_this_week: number;
+            /** Is Hard */
+            is_hard: boolean;
+            today: components["schemas"]["HabitTodayOut"];
+            /**
+             * Active From
+             * Format: date
+             */
+            active_from: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Archived At */
+            archived_at: string | null;
+            /** Created By */
+            created_by: string;
+            /** Created Auto Approved */
+            created_auto_approved: boolean;
+            /** Updated By */
+            updated_by: string;
+            /** Updated Auto Approved */
+            updated_auto_approved: boolean;
+            /** Is Ai */
+            is_ai: boolean;
+            /** Is Auto */
+            is_auto: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * HabitPatch
+         * @description Every field optional; only the ones sent are applied (`exclude_unset`).
+         */
+        HabitPatch: {
+            /** Name */
+            name?: string | null;
+            /** Weekdays */
+            weekdays?: number[] | null;
+            /** Ideal Min */
+            ideal_min?: number | null;
+            /** Min Min */
+            min_min?: number | null;
+            /** Not Before */
+            not_before?: string | null;
+            /** Not After */
+            not_after?: string | null;
+            /** Ideal Time */
+            ideal_time?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** Compressible */
+            compressible?: boolean | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+        };
+        /**
+         * HabitTodayOut
+         * @description Today's occurrence of a habit, with its block when the planner placed one.
+         */
+        HabitTodayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Occurrence State */
+            occurrence_state?: ("scheduled" | "done" | "skipped" | "missed") | null;
+            /** Planned Min */
+            planned_min?: number | null;
+            /**
+             * Actual Min
+             * @default 0
+             */
+            actual_min: number;
+            /**
+             * Compressed Min
+             * @default 0
+             */
+            compressed_min: number;
+            block?: components["schemas"]["PlacementBrief"] | null;
         };
         /**
          * HealthResponse
@@ -2730,6 +2959,409 @@ export interface operations {
                 };
             };
             /** @description The transition is not allowed. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_habits_api_v1_habits_get: {
+        parameters: {
+            query?: {
+                /** @description Repeat for active, ended and archived. */
+                include?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitListOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_habit_api_v1_habits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitIn"];
+            };
+        };
+        responses: {
+            /** @description The habit is stored with its streak counters and today's occurrence. */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitOut"];
+                };
+            };
+            /** @description The payload failed schema validation. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The calendar does not exist. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A habit rule rejected the request. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_habit_api_v1_habits__habit_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_habit_api_v1_habits__habit_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Required; the UI confirms the consequence. */
+                confirm?: boolean;
+            };
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived; history is intact. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Confirmation is required to delete. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_habit_api_v1_habits__habit_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitPatch"];
+            };
+        };
+        responses: {
+            /** @description The habit is stored and returned. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitOut"];
+                };
+            };
+            /** @description The payload failed schema validation. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such habit or calendar exists. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A habit rule rejected the edit. */
             422: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
