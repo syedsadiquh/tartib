@@ -30,6 +30,17 @@ def test_enqueue_deduplicates_and_pushes_run_after_forward(db_session: Session) 
         reset()
 
 
+def test_repeated_dedupe_survives_psycopg_prepared_statements(db_session: Session) -> None:
+    """The ON CONFLICT predicate must match the index once psycopg prepares the statement."""
+    for attempt in range(8):
+        enqueue(db_session, "replan", {"trigger": f"burst-{attempt}"}, dedupe_key="replan")
+        db_session.flush()
+
+    job = db_session.execute(select(Job)).scalar_one()
+    assert job.payload == {"trigger": "burst-7"}
+    assert job.status == "queued"
+
+
 def test_dedupe_never_moves_an_existing_run_time_earlier(db_session: Session) -> None:
     frozen = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
     set_fixed(frozen)

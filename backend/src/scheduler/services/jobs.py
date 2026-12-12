@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,7 +37,10 @@ def enqueue(
         session.flush()
         return
 
-    queued_predicate = (Job.status == "queued") & Job.dedupe_key.is_not(None)
+    # Must match `ix_job_dedupe_queued` verbatim: a bind parameter here makes the inference
+    # predicate unmatchable once psycopg prepares the statement, and PostgreSQL then rejects
+    # the ON CONFLICT with InvalidColumnReference.
+    queued_predicate = text("status = 'queued' AND dedupe_key IS NOT NULL")
     statement = insert(Job).values(**values)
     statement = statement.on_conflict_do_update(
         index_elements=[Job.dedupe_key],
