@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/syedsadiquh/tartib/compare/v0.4.0...v0.5.0) (2026-12-12)
+
+
+### Features
+
+* **worker:** mark yesterday's undecided habits missed at midnight ([7620a86](https://github.com/syedsadiquh/tartib/commit/7620a863176214abcfbdfc3bcd91be8d66c82162))
+* **worker:** mark yesterday's undecided habits missed at midnight ([03d1670](https://github.com/syedsadiquh/tartib/commit/03d1670a547eec9efdee2313aa8580512f85f498))
+* **worker:** register the timed jobs whose handlers exist ([70224a4](https://github.com/syedsadiquh/tartib/commit/70224a4c9164ab6b76c03f7806a46c18fff7f14e))
+
+
+### Miscellaneous Chores
+
+* **release:** M4 complete ([e47fb5b](https://github.com/syedsadiquh/tartib/commit/e47fb5b477056054fb4b71b1c094b2928b55ec30))
+
 ## [0.4.0](https://github.com/syedsadiquh/tartib/compare/v0.3.0...v0.4.0) (2026-12-12)
 
 
