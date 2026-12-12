@@ -30,6 +30,7 @@ from scheduler.api.errors import (
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
 from scheduler.api.routers.decisions import router as decisions_router
+from scheduler.api.routers.google import router as google_router
 from scheduler.api.routers.habits import router as habits_router
 from scheduler.api.routers.logs import router as logs_router
 from scheduler.api.routers.placements import router as placements_router
@@ -140,6 +141,10 @@ def create_app() -> FastAPI:
             },
             {"name": "plan", "description": "Dry-run schedule proposals and their review history."},
             {"name": "vocab", "description": "Owner-managed field vocabularies."},
+            {
+                "name": "google",
+                "description": "The Google account connection, its token health and disconnection.",
+            },
         ],
         lifespan=lifespan,
     )
@@ -147,6 +152,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.include_router(auth_router)
     app.include_router(decisions_router)
+    app.include_router(google_router)
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)

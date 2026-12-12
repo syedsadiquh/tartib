@@ -1381,3 +1381,30 @@ stacked branch, which tells a reader nothing about which slice is which.
 
 The existing 0.1.0–0.3.0 sections are left as they are: release-please only prepends, so rewriting
 them would be cosmetic history editing, not a fix. The rule applies from the next release on.
+
+## D-81 — IN-02 splits Google I/O from the connection rules, and the callback redirects · PROPOSED (2026-12-12)
+
+The package named two files (`integrations/google/oauth.py`, `api/routers/google.py`), but the
+architecture guard forbids a router from importing models or integrations, and the OAuth code both
+talks to Google and writes `google_account`. It is split three ways: `oauth.py` owns every network
+call and the credential object, `services/google.py` owns the rules (state lifetime, token storage,
+audit, disconnect), and the router owns HTTP and maps service errors to the envelope.
+
+1. **Network calls sit behind module-level seams** (`_fetch_token`, `_post_form`,
+   `_verify_id_token`, `_refresh_credentials`). Tests patch one function per call and the real
+   code paths — PKCE state, `credentials_from_session`, expiry handling — still execute. The
+   alternative, patching google-auth internals, pins the test to a library version.
+2. **`get_credentials` reconciles two datetime conventions.** `google.auth` compares `expiry`
+   against a naive `utcnow`, so the stored aware timestamp is handed over as naive UTC and the
+   refreshed expiry is re-stored aware. Mixing them raises `can't compare offset-naive and
+   offset-aware datetimes` on every refresh, from library code that looks unrelated to the caller.
+3. **The callback redirects on failure instead of returning 4xx.** It is the browser's landing
+   page: a JSON error body strands the user on an API URL. Unknown, used and expired states, a
+   denied consent and a failed exchange all land on `/settings/google?error=<code>`, and only
+   the state (single use, ten minutes) authenticates that route.
+4. **A re-connect keeps a refresh token Google chose not to re-issue.** Google omits
+   `refresh_token` on some repeat consents; overwriting the stored one with `NULL` would leave a
+   connected account that can never refresh, so the old ciphertext stays unless a new token
+   arrives.
+5. **Expired `oauth_state` rows are purged when a new handshake starts.** Abandoned clicks would
+   otherwise accumulate one row per attempt with nothing to expire them.

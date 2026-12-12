@@ -164,7 +164,12 @@ Note: in M3, `scheduler-cli seed --dev-calendars` creates the fake calendars (02
 so plans can be applied end-to-end before real Google exists.
 
 ## M5 — Real Google (IN-05 also registers its `calendar_sync` job in WK-02's schedule)  →  release `v0.6.0`
-- [ ] IN-02 OAuth connect/status/disconnect —
+- [x] IN-02 OAuth connect/status/disconnect — `integrations/google/oauth.py` owns the PKCE
+  handshake, the id_token check, refresh and revoke, each network call behind a seam so tests
+  drive the real paths; `services/google.py` stores the tokens encrypted (D-77), keeps a refresh
+  token Google did not re-issue, and audits `connect`/`disconnect` without recording a token.
+  The callback answers with a redirect, never a JSON error, because it is the browser's landing
+  page; an `invalid_grant` on refresh marks the row `revoked` so the UI can prompt a reconnect.
 - [ ] IN-03 Calendar discovery & routing —
 - [ ] IN-05 Inbound sync —
 - [ ] IN-15 Google push notifications (two-way sync) —
