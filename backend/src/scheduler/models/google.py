@@ -20,7 +20,7 @@ from .base import Base, CreatedAtMixin, UserScopedMixin
 
 
 class GoogleAccount(UserScopedMixin, Base):
-    """One row per user. Tokens are Fernet ciphertext."""
+    """One row per user. Tokens are AES-256-GCM ciphertext (D-77)."""
 
     __tablename__ = "google_account"
     __table_args__ = (

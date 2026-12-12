@@ -71,11 +71,10 @@ filterwarnings = ["error"]
 source = ["scheduler"]
 
 # Gate per 11-testing.md §3: engine/ >= 95, services/ >= 85, total >= 80.
-# The total gate starts at the M0 floor (measured 20.66 % on the skeleton) and is
-# raised by each package that lands tests for what it ships; 80 % binds from M3
-# on. Per-package gates are enforced in CI and skip while a package has no
-# modules (see .github/workflows/ci.yml). Recorded in D-37.
+# The total gate was the M0 floor (20 %) while the API was being built; D-37 makes 80 %
+# bind from M3 on, and the suite now reads 91 % total, so the floor is 80.
+# Per-package gates are enforced in CI (see .github/workflows/ci.yml).
 [tool.coverage.report]
-fail_under = 20
+fail_under = 80
 show_missing = true
 skip_covered = true

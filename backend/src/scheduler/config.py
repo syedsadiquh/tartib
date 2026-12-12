@@ -1,8 +1,9 @@
 """Environment configuration (01-architecture §5).
 
-Every process reads its environment through :func:`get_env`. Values that the owner
-enters in the UI (Google, Notion, LLM, VAPID, Discord) may stay empty in the
-environment; those are stored encrypted in ``app_setting`` instead (D-18).
+Every process reads its environment through :func:`get_env`. Secret values that the
+owner enters in the UI (Google, Notion, LLM, VAPID, Discord) may stay empty in the
+environment; the UI stores them encrypted in the ``secret`` table (D-18). Other
+preferences live in ``app_setting``.
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ class Env(BaseSettings):
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     NOTION_TOKEN: str = ""
+    ALADHAN_BASE_URL: str = "https://api.aladhan.com/v1"
     LLM_API_KEY: str = ""
     LLM_BASE_URL: str = "https://api.deepseek.com"
     LLM_MODEL: str = "deepseek-chat"
