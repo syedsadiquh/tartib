@@ -26,6 +26,9 @@ RETRY_BACKOFF_SEC = (5, 30, 120)
 #: How often the worker polls the ``job`` table (06-worker-and-jobs, D-29).
 JOB_POLL_INTERVAL_SEC = 1
 
+#: SMTP socket timeout for one delivery attempt (IN-13).
+SMTP_TIMEOUT_SEC = 10
+
 #: Outbound calendar write attempts before the change is rolled back (IN-06).
 CALENDAR_WRITE_ATTEMPTS = 2
 
