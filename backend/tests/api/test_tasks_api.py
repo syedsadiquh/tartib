@@ -407,3 +407,78 @@ def test_only_the_user_may_delete(client: TestClient) -> None:
 
     client.app.dependency_overrides[get_actor] = lambda: ActorContext("user")
     assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 200
+
+
+def test_toggling_a_subtask_moves_remaining_proportionally(client: TestClient) -> None:
+    task = _create(
+        client,
+        title="Study chapter",
+        subtasks=[{"name": "Read", "weight_min": 20}, {"name": "Summarise", "weight_min": 25}],
+    )
+    first, second = task["subtasks"][0]["id"], task["subtasks"][1]["id"]
+    assert (task["logged_min"], task["remaining_min"]) == (0, 45)
+
+    ticked = client.post(f"/api/v1/tasks/{task['id']}/subtasks/{first}/toggle")
+    assert ticked.status_code == 200, ticked.text
+    body = ticked.json()
+    assert body["task"]["logged_min"] == 20
+    assert body["task"]["remaining_min"] == 25
+    assert body["task"]["subtasks"][0]["done"] is True
+    assert body["undo"]["label"] == "Ticked 'Read'"
+
+    done = client.post(f"/api/v1/tasks/{task['id']}/subtasks/{second}/toggle")
+    assert done.json()["task"]["logged_min"] == 45
+    assert done.json()["task"]["remaining_min"] == 0
+
+    unticked = client.post(f"/api/v1/tasks/{task['id']}/subtasks/{first}/toggle")
+    assert unticked.json()["task"]["logged_min"] == 25
+    assert unticked.json()["task"]["remaining_min"] == 20
+
+
+def test_subtask_toggle_undo_restores_the_minutes(client: TestClient) -> None:
+    task = _create(client, title="Drill", subtasks=[{"name": "Reps", "weight_min": 30}])
+    subtask = task["subtasks"][0]["id"]
+
+    toggled = client.post(f"/api/v1/tasks/{task['id']}/subtasks/{subtask}/toggle").json()
+    assert toggled["task"]["logged_min"] == 30
+
+    undone = client.post(f"/api/v1/undo/{toggled['undo']['token']}")
+    assert undone.status_code == 200, undone.text
+    restored = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert restored["logged_min"] == 0
+    assert restored["remaining_min"] == 30
+    assert restored["subtasks"][0]["done"] is False
+
+
+def test_toggle_rejects_foreign_and_dropped_subtasks(client: TestClient) -> None:
+    owner = _create(client, title="Owner", subtasks=[{"name": "A", "weight_min": 30}])
+    other = _create(client, title="Other", subtasks=[{"name": "B", "weight_min": 30}])
+
+    foreign = client.post(
+        f"/api/v1/tasks/{owner['id']}/subtasks/{other['subtasks'][0]['id']}/toggle"
+    )
+    assert foreign.status_code == 404
+    assert foreign.json()["error"]["code"] == "SUBTASK_NOT_FOUND"
+
+    dropped = client.patch(
+        f"/api/v1/tasks/{owner['id']}",
+        json={
+            "subtasks": [
+                {"id": owner["subtasks"][0]["id"], "name": "A", "weight_min": 30, "dropped": True}
+            ],
+        },
+    )
+    assert dropped.status_code == 200, dropped.text
+    refused = client.post(
+        f"/api/v1/tasks/{owner['id']}/subtasks/{owner['subtasks'][0]['id']}/toggle"
+    )
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "SUBTASK_DROPPED"
+
+
+def test_swagger_documents_the_subtask_toggle(client: TestClient) -> None:
+    schema = client.get("/api/openapi.json").json()
+
+    operation = schema["paths"]["/api/v1/tasks/{task_id}/subtasks/{subtask_id}/toggle"]["post"]
+    assert operation["summary"] == "Tick or untick a subtask"
+    assert "SubtaskToggleOut" in schema["components"]["schemas"]
