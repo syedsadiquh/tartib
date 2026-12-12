@@ -29,6 +29,7 @@ from scheduler.api.errors import (
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
+from scheduler.api.routers.decisions import router as decisions_router
 from scheduler.api.routers.habits import router as habits_router
 from scheduler.api.routers.logs import router as logs_router
 from scheduler.api.routers.placements import router as placements_router
@@ -140,6 +141,7 @@ def create_app() -> FastAPI:
     app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(auth_router)
+    app.include_router(decisions_router)
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)
