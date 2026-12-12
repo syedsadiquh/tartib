@@ -937,3 +937,17 @@ D-22 without changing the undo token or behavior contract.
 
 **Consequences.** FastAPI's generated schema exposes only the versioned route; clients follow the
 same prefix as every other versioned API operation.
+
+## D-56 — Google client ID belongs in the encrypted secret store · PROPOSED (IN-01)
+
+**Problem.** D-18 says the Google client ID is encrypted in the `secret` table, but the
+`GoogleSettings` schema and IN-02 flow also allowed `google.client_id` in ordinary app settings.
+That creates a plaintext path for a credential D-18 classified for encryption.
+
+**Proposed decision.** Resolve `google_client_id` through `services.secrets.get`, with
+`GOOGLE_CLIENT_ID` as its environment fallback. Keep a null-only `google.client_id` field solely
+for compatibility with seeded settings; reject non-null plaintext values. Add `google_client_id`
+to the encrypted secret allow-list.
+
+**Consequences.** OAuth consumers use the encrypted store consistently with D-18. Existing
+non-null plaintext values fail validation visibly instead of being returned by a settings read.

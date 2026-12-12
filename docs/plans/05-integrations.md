@@ -9,14 +9,24 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 ### IN-01 — Crypto & secrets store
 **Depends on:** DB-01 **Size:** S
 **Spec:** NFR-6, D-18
-**Files:** `integrations/crypto.py`, `services/secrets.py`
+**Files:** `integrations/crypto.py`, `services/secrets.py`, `schemas/secrets.py`,
+`api/routers/secrets.py`, `tests/integrations/test_crypto.py`, `tests/services/test_secrets_service.py`,
+`tests/api/test_secrets.py`, generated OpenAPI JSON and TypeScript schema
 **Steps:**
-1. `encrypt(bytes) -> bytes`, `decrypt(bytes) -> bytes` with `Fernet(APP_ENCRYPTION_KEY)`.
-2. `secrets.get(session, name) -> str | None`: DB `secret` row (decrypted) → else env var fallback
-   (`google_client_secret`→`GOOGLE_CLIENT_SECRET`, etc.).
-3. `secrets.set(session, name, value, actor)` → encrypt + upsert + audit (`after` = `"••••" + last 4`).
-4. API: `PUT /api/v1/settings/secrets/{name} {value}` (user only), `GET /api/v1/settings/secrets` → names + `is_set` + source (`db|env|none`). Never return values.
-**Tests:** round-trip; wrong key → clear error; GET never leaks value.
+1. `integrations.crypto.encrypt(bytes) -> bytes`, `decrypt(bytes) -> bytes` use the operator's
+   `APP_ENCRYPTION_KEY`; missing/invalid keys and wrong-key ciphertext raise safe, clear errors.
+2. `secrets.get(session, name) -> str | None`: allow-listed DB secret (decrypted) first, then its
+   mapped environment value. Supported names are `google_client_id`, `google_client_secret`,
+   `notion_token`, `llm_api_key`, `vapid_private_key`, `discord_webhook`, `healthcheck_url`, and
+   `smtp_password`.
+3. `secrets.set(actor, session, name, value)` → encrypt + upsert + actor-attributed audit; audit
+   snapshots contain only `"••••" + last 4` (short values are fully masked). Actor comes first per
+   D-54.
+4. User-only API: `PUT /api/v1/settings/secrets/{name}` accepts a write-only `value`; `GET
+   /api/v1/settings/secrets` returns the supported names with `is_set` and source (`db|env|none`).
+   Neither response nor logs expose secret values. Document all operations and errors in Swagger.
+**Tests:** round-trip; empty/invalid key; wrong key → clear error; DB beats env; audit is redacted;
+agent writes rejected; GET never leaks values and OpenAPI shows the write-only request.
 
 ---
 
@@ -29,8 +39,8 @@ not test-only: `FAKE_GOOGLE=1` makes the whole app run end-to-end without Google
 **Scopes:** `https://www.googleapis.com/auth/calendar` (read+write events and list calendars),
 `openid`, `email`. (If later adding Drive pg_dump: `drive.file`.)
 **Flow:**
-1. `POST /api/v1/google/connect` → build flow with client id (settings.google.client_id or env) and
-   secret (secrets), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/v1/google/callback`),
+1. `POST /api/v1/google/connect` → build flow with client id and secret from `secrets` (env fallback
+   included), redirect URI (`settings.google.redirect_uri` or `APP_BASE_URL/api/v1/google/callback`),
    `access_type=offline`, `prompt=consent`, PKCE; store `oauth_state`; return `{auth_url}`.
    The UI navigates there.
 2. `GET /api/v1/google/callback?state&code` → verify state (≤10 min old), exchange code, read

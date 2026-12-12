@@ -1,8 +1,9 @@
 """Environment configuration (01-architecture §5).
 
-Every process reads its environment through :func:`get_env`. Values that the owner
-enters in the UI (Google, Notion, LLM, VAPID, Discord) may stay empty in the
-environment; those are stored encrypted in ``app_setting`` instead (D-18).
+Every process reads its environment through :func:`get_env`. Secret values that the
+owner enters in the UI (Google, Notion, LLM, VAPID, Discord) may stay empty in the
+environment; the UI stores them encrypted in the ``secret`` table (D-18). Other
+preferences live in ``app_setting``.
 """
 
 from __future__ import annotations

@@ -67,7 +67,7 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
 - [x] BE-02 Actor, activity, audit — the plan put sessions before attribution context; D-54 records actor-first calls, implemented for activity, audit and stamping with AGT-6 tests
 - [x] BE-05 Settings read service — no validated reader or engine projection existed; added section-aware validation, session memoization and full projection from stored settings/vocabulary, with `make check` green
 - [x] BE-06 Undo & idempotency — implemented actor-bound 15-second inverses, registered handlers, atomic 48-hour idempotent JSON replay, replan enqueueing, and documented the versioned undo route in Swagger/OpenAPI; `make check` green
-- [ ] IN-01 Crypto & secrets —
+- [x] IN-01 Crypto & secrets — added Fernet-backed encrypted storage, allow-listed env fallbacks, user-only metadata/write APIs, redacted audit records, and detailed Swagger/OpenAPI schemas; corrected Google client ID storage contract in D-56; `make check` green (2026-12-11)
 - [ ] IN-13 Email sender —
 - [ ] BE-03 Sessions & magic link —
 - [ ] BE-04 Passkeys —
