@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from scheduler.clock import now
 from scheduler.db import SessionLocal
 from scheduler.models import ScheduledRun
-from scheduler.services import planning, prayers
+from scheduler.services import habits, planning, prayers
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 from scheduler.worker.queue import session_scope_from
@@ -134,6 +134,13 @@ def ensure_prayer_instances(session: Session) -> None:
     )
 
 
+def rollover_habit_misses(session: Session) -> None:
+    """WK-03: mark yesterday's undecided occurrences missed, in the settings timezone."""
+    settings = get_settings(session)
+    yesterday = now().astimezone(ZoneInfo(settings.general.timezone)).date() - timedelta(days=1)
+    habits.rollover_misses(ENGINE_ACTOR, session, yesterday)
+
+
 # ---------- registry ----------
 
 
@@ -151,6 +158,7 @@ SPECS: tuple[JobSpec, ...] = (
     JobSpec(
         "prayer_instances", ensure_prayer_instances, {"trigger": "cron", "hour": 0, "minute": 1}
     ),
+    JobSpec("habit_rollover", rollover_habit_misses, {"trigger": "cron", "hour": 0, "minute": 5}),
 )
 
 

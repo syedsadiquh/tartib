@@ -88,9 +88,9 @@ def test_register_only_schedules_jobs_whose_handler_exists(
     finally:
         scheduler.shutdown(wait=False)
 
-    assert set(jobs) == {"hourly_plan", "prayer_instances"}
+    assert set(jobs) == {"hourly_plan", "prayer_instances", "habit_rollover"}
     # Each later package registers its own row when its handler lands.
-    for absent in ("calendar_sync", "habit_rollover", "notifications_tick", "watchdog"):
+    for absent in ("calendar_sync", "notifications_tick", "heartbeat", "watchdog"):
         assert absent not in jobs
 
     hourly = jobs["hourly_plan"]
@@ -150,6 +150,27 @@ def test_prayer_handler_tops_up_the_planning_window(
     assert len(dates) == window
     assert dates[0] == today
     assert dates[-1] == today + timedelta(days=window - 1)
+
+
+def test_habit_rollover_targets_yesterday_in_the_settings_timezone(
+    db_session: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed(db_session)
+    db_session.commit()
+    called: list[tuple[str, Any]] = []
+
+    def fake_rollover(actor: Any, session: Session, day: Any) -> list[Any]:
+        called.append((actor.actor, day))
+        return []
+
+    monkeypatch.setattr(schedules.habits, "rollover_misses", fake_rollover)
+
+    with factory() as session:
+        settings = schedules.get_settings(session)
+        today = now().astimezone(ZoneInfo(settings.general.timezone)).date()
+        schedules.rollover_habit_misses(session)
+
+    assert called == [("engine", today - timedelta(days=1))]
 
 
 def test_every_registered_job_is_tracked(factory: sessionmaker[Session]) -> None:
