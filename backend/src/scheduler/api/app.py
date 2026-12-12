@@ -30,6 +30,7 @@ from scheduler.api.errors import (
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
 from scheduler.api.routers.habits import router as habits_router
+from scheduler.api.routers.placements import router as placements_router
 from scheduler.api.routers.plan import router as plan_router
 from scheduler.api.routers.prayers import router as prayers_router
 from scheduler.api.routers.secrets import router as secrets_router
@@ -141,6 +142,7 @@ def create_app() -> FastAPI:
     app.include_router(habits_router)
     app.include_router(prayers_router)
     app.include_router(plan_router)
+    app.include_router(placements_router)
     app.include_router(undo_router)
     app.include_router(secrets_router)
 
