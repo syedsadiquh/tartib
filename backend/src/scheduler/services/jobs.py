@@ -21,6 +21,7 @@ def enqueue(
     run_after: datetime | None = None,
     dedupe_key: str | None = None,
     max_attempts: int = 3,
+    merge_released: bool = False,
 ) -> None:
     """Add a queued job, coalescing queued jobs that share a non-null key."""
     if max_attempts < 1:
@@ -42,25 +43,38 @@ def enqueue(
     # the ON CONFLICT with InvalidColumnReference.
     queued_predicate = text("status = 'queued' AND dedupe_key IS NOT NULL")
     statement = insert(Job).values(**values)
+    update_values: dict[str, Any] = {
+        "run_after": func.greatest(Job.run_after, statement.excluded.run_after),
+        "payload": statement.excluded.payload,
+    }
+    if merge_released:
+        update_values["payload"] = text(
+            "jsonb_set(EXCLUDED.payload, '{released}', "
+            "COALESCE(job.payload->'released', '[]'::jsonb) || "
+            "COALESCE(EXCLUDED.payload->'released', '[]'::jsonb))"
+        )
     statement = statement.on_conflict_do_update(
         index_elements=[Job.dedupe_key],
         index_where=queued_predicate,
-        set_={
-            "run_after": func.greatest(Job.run_after, statement.excluded.run_after),
-            "payload": statement.excluded.payload,
-        },
+        set_=update_values,
     )
     session.execute(statement)
 
 
-def enqueue_replan(session: Session, trigger: str, debounce_sec: int) -> None:
+def enqueue_replan(
+    session: Session,
+    trigger: str,
+    debounce_sec: int,
+    released: list[dict[str, str]] | None = None,
+) -> None:
     """Queue one debounced replan; later triggers move its run time forward."""
     if debounce_sec < 0:
         raise ValueError("debounce_sec cannot be negative")
     enqueue(
         session,
         "replan",
-        {"trigger": trigger},
+        {"trigger": trigger, "released": released or []},
         run_after=now() + timedelta(seconds=debounce_sec),
         dedupe_key="replan",
+        merge_released=True,
     )

@@ -24,7 +24,7 @@ def test_enqueue_deduplicates_and_pushes_run_after_forward(db_session: Session) 
         enqueue_replan(db_session, "habit.updated", debounce_sec=2)
         job = db_session.execute(select(Job)).scalar_one()
         assert job.kind == "replan"
-        assert job.payload == {"trigger": "habit.updated"}
+        assert job.payload == {"trigger": "habit.updated", "released": []}
         assert job.run_after == frozen + timedelta(seconds=2)
     finally:
         reset()
@@ -39,6 +39,24 @@ def test_repeated_dedupe_survives_psycopg_prepared_statements(db_session: Sessio
     job = db_session.execute(select(Job)).scalar_one()
     assert job.payload == {"trigger": "burst-7"}
     assert job.status == "queued"
+
+
+def test_replan_coalescing_keeps_all_released_intervals(db_session: Session) -> None:
+    enqueue_replan(
+        db_session,
+        "habit.skip",
+        debounce_sec=1,
+        released=[{"start": "2026-12-11T10:00:00+00:00", "end": "2026-12-11T10:30:00+00:00"}],
+    )
+    enqueue_replan(
+        db_session,
+        "prayer.prayed",
+        debounce_sec=1,
+        released=[{"start": "2026-12-11T11:00:00+00:00", "end": "2026-12-11T11:30:00+00:00"}],
+    )
+    job = db_session.execute(select(Job)).scalar_one()
+    assert job.payload["trigger"] == "prayer.prayed"
+    assert len(job.payload["released"]) == 2
 
 
 def test_dedupe_never_moves_an_existing_run_time_earlier(db_session: Session) -> None:

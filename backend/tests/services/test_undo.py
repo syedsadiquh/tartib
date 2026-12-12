@@ -44,7 +44,7 @@ def test_registered_inverse_runs_once_and_queues_a_replan(
     jobs = db_session.scalars(select(Job)).all()
     assert len(jobs) == 1
     assert jobs[0].kind == "replan"
-    assert jobs[0].payload == {"trigger": "undo:task_progress"}
+    assert jobs[0].payload == {"trigger": "undo:task_progress", "released": []}
     with pytest.raises(UndoError, match="already been used"):
         apply(actor, db_session, action.token)
 
