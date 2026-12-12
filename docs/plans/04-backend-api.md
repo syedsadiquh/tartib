@@ -410,6 +410,17 @@ recompute(habit):          replay all occurrences in date order with the rules a
 **Tests:** A6 (weekly habit, 3 skips weeks apart → ended, history intact); A7 (daily habit,
 skip until next week → third occurrence ends the streak, remaining dates not marked);
 log resets skip counter; preview message exact text; undo of skip-until restores streak.
+**Delivered:** `services/streaks.py` is the single place streaks move — `on_done`, `on_skip`,
+`on_missed` and a `recompute` replay that starts at `active_from` and reports the date that ended
+the streak instead of inventing a timestamp. `POST /habits/{id}/log` ticks (`done: true` counts the
+planned duration) or adds minutes toward the floor, keeps a partial log `scheduled`, and is undoable.
+`POST /habits/{id}/skip` handles `today` and `until`: every pending due date in the span gets one
+`skip_batch_id`, skips apply in date order, and the run stops the moment the habit ends (A7). Both
+return a 15-second undo token whose inverse restores the occurrence rows and the streak snapshot.
+`GET /habits/{id}/skip-preview` returns `{occurrences_in_span, will_end_streak, ends_on, streak_now,
+frees, message}` with HAB-8a's exact wording, and `POST /habits/{id}/reactivate` restarts an ended
+habit at streak 0 from today or tomorrow, keeping history (HAB-10). D-65 records how the HAB-12
+payoff is worded until BE-13 supplies a plan snapshot.
 
 ### BE-12 — Prayers service
 **Depends on:** BE-05, IN-07 **Size:** M

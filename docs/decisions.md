@@ -1110,3 +1110,20 @@ and otherwise answers 409 with the consequence text the UI shows (UX-3). Archive
 **Consequences.** Habit history survives deletion and the streak counters stay truthful, while the
 planner is the only writer of calendar blocks. If the threshold ever needs to be user-tunable it moves
 into a settings section and this constant becomes its default — a plan change, not a silent edit.
+
+## D-65 — Skip payoff wording without a plan snapshot · PROPOSED (BE-11)
+
+**Problem.** HAB-12 wants every skip to show what the freed time enables — the sketch text is
+"frees 18:30 → W2D2 can start today". Producing that sentence needs a counterfactual plan run
+(EN-14's `what_if`), which needs a `PlanInput` built from the database. That snapshot builder is
+BE-13's deliverable, so at BE-11 time the API cannot name the task that would benefit.
+
+**Decision.** `GET /habits/{id}/skip-preview` and `POST /habits/{id}/skip` report `frees` as the
+stored placement intervals inside the span and word the payoff as
+"Frees 18:30–19:15 today." — real, computed from rows the planner already wrote, and never
+speculative. The "→ <task> can start today" clause is added in BE-13 when the snapshot builder
+exists, in the service, with the interval list unchanged so the client keeps working.
+
+**Consequences.** The payoff shown is always true, but it is immediately weaker than the sketch;
+the client must not hard-code the sentence shape. Revisit this decision when BE-13 lands: the
+`frees` array is already the right input for the enrichment, so only the message string changes.

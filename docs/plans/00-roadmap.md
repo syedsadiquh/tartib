@@ -87,7 +87,11 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   (HAB-2), `INVALID_WINDOW`/`MIN_ABOVE_IDEAL`/`UNKNOWN_VOCAB` validation, streak and
   `skip_warning` reporting, and a 409 `CONFIRM_REQUIRED` delete that keeps history (HAB-11); D-64
   records the payload extension and threshold constant; `make check` green (2026-12-12)
-- [ ] BE-11 Habit log/skip/streaks/reactivate —
+- [x] BE-11 Habit log/skip/streaks/reactivate — `services/streaks.py` owns `on_done`/`on_skip`/
+  `on_missed`/`recompute`; log (tick or minutes, partial stays scheduled), skip `today`/`until` with
+  ordered skips that stop at the break (A6, A7), skip-preview with HAB-8a's exact message and freed
+  blocks, reactivate at streak 0 keeping history; both mutations undoable; D-65 records the payoff
+  wording until BE-13; `make check` green (2026-12-12)
 - [ ] IN-07 Prayer times & drift — spec revised: AlAdhan API replaces `adhanpy` (D-35)
 - [ ] BE-12 Prayers service —
 - [ ] BE-13 Snapshot & plan run —
