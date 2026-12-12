@@ -47,6 +47,7 @@ EXEMPT_ROUTES: dict[str, str] = {
     "/api/v1/settings/secrets/{name}": "credentials only; no schedule data",
     "/api/v1/google/connect": "connection admin; the schedule is untouched until IN-03",
     "/api/v1/google/disconnect": "connection admin; stored events stay until deleted",
+    "/api/v1/calendars/{calendar_id}": "routing flags only; a calendar change replans on sync",
     "/api/v1/settings/precedence/preview": "read-only what-if; nothing is written",
     "/api/v1/plan/run": "dry run; the planner itself does not replan",
     "/api/v1/plan/apply": "the replan consumer; applying must not queue another replan",

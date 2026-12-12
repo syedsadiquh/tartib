@@ -1408,3 +1408,26 @@ audit, disconnect), and the router owns HTTP and maps service errors to the enve
    arrives.
 5. **Expired `oauth_state` rows are purged when a new handshake starts.** Abandoned clicks would
    otherwise accumulate one row per attempt with nothing to expire them.
+
+## D-82 — Discovery resolves names by exact match, and the first queued job kind · PROPOSED (2026-12-12)
+
+IN-03 leaves four things implicit that the code now decides.
+
+1. **A route resolves only on an exact, case-insensitive summary match** (`Prayers` → `Prayers`).
+   A near miss ("Prayer", "Tasks") stays a *name*, and the routing table reports `calendar_id:
+   null` — SET-3 forbids guessing and a wrong calendar silently writes blocks into the owner's
+   work calendar. Resolution re-runs on every discovery pass, so a calendar created later still
+   wires itself up without a second first-run rule.
+2. **A subject default resolves in place**, through `vocab.patch`, so the change is versioned,
+   audited and bumps the vocabulary change counter like any other edit. Writes to the
+   `calendars` section go through `settings_admin.patch` for the same reason (optimistic
+   version, audit row) rather than a bare UPDATE.
+3. **A demoted calendar loses `writable` immediately.** Google can turn a writer into a reader;
+   the table's CHECK constraint would reject the row on the next save anyway, and leaving it
+   writable would have the writer fail against Google on every apply. `read_meetings` and
+   `treat_as_busy` are left alone — they are the owner's choices, not Google's.
+4. **`discover_calendars` is the first queue-only job kind.** WK-02 registered only cron entries;
+   discovery is triggered by the OAuth callback, so it is enqueued with a dedupe key and its
+   handler is registered in the worker's `HANDLERS` map. `calendar_sync` is deliberately not
+   queued here: IN-05 owns that handler, and a job kind without a handler is retried and then
+   recorded as failed every hour.

@@ -29,6 +29,7 @@ from scheduler.api.errors import (
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
 from scheduler.api.routers.auth import router as auth_router
+from scheduler.api.routers.calendars import router as calendars_router
 from scheduler.api.routers.decisions import router as decisions_router
 from scheduler.api.routers.google import router as google_router
 from scheduler.api.routers.habits import router as habits_router
@@ -145,6 +146,10 @@ def create_app() -> FastAPI:
                 "name": "google",
                 "description": "The Google account connection, its token health and disconnection.",
             },
+            {
+                "name": "calendars",
+                "description": "Discovered calendars, their routing flags and the routing table.",
+            },
         ],
         lifespan=lifespan,
     )
@@ -153,6 +158,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(decisions_router)
     app.include_router(google_router)
+    app.include_router(calendars_router)
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)

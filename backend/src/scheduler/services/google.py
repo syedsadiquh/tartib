@@ -23,7 +23,7 @@ from scheduler.integrations.google import oauth
 from scheduler.integrations.google.oauth import GoogleAuthError
 from scheduler.models import OWNER_ID, GoogleAccount, OAuthState
 from scheduler.schemas.google import GoogleConnectOut, GoogleStatusOut
-from scheduler.services import audit
+from scheduler.services import audit, jobs
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 
@@ -141,6 +141,7 @@ def complete(actor: ActorContext, session: Session, *, state: str, code: str) ->
         existing.last_ok_at = now()
 
     session.delete(row)
+    jobs.enqueue(session, "discover_calendars", dedupe_key="discover_calendars")
     audit.record(
         actor,
         session,

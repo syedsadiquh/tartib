@@ -170,7 +170,13 @@ so plans can be applied end-to-end before real Google exists.
   token Google did not re-issue, and audits `connect`/`disconnect` without recording a token.
   The callback answers with a redirect, never a JSON error, because it is the browser's landing
   page; an `invalid_grant` on refresh marks the row `revoked` so the UI can prompt a reconnect.
-- [ ] IN-03 Calendar discovery & routing —
+- [x] IN-03 Calendar discovery & routing — `integrations/google/calendars.py` lists the account
+  through the port; `services/calendars.py` upserts by `google_calendar_id` with `read_meetings`
+  and `writable` false on a new calendar (no guessing), clears `writable` when Google demotes the
+  role, and resolves `calendars.seed_names` plus subject `meta.default_calendar` names to ids by
+  exact case-insensitive summary — an unmatched name stays a name and shows as unrouted.
+  `GET /calendars`, `GET /calendars/routing` and `PATCH /calendars/{id}` expose it; the OAuth
+  callback queues `discover_calendars`, the first job kind registered outside the cron list.
 - [ ] IN-05 Inbound sync —
 - [ ] IN-15 Google push notifications (two-way sync) —
 - [ ] BE-25 Onboarding support —

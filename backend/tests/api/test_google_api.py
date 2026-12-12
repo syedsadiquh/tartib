@@ -20,7 +20,7 @@ import scheduler.services.secrets as secrets_service
 from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
-from scheduler.models import OWNER_ID, AuditEntry, GoogleAccount, OAuthState
+from scheduler.models import OWNER_ID, AuditEntry, GoogleAccount, Job, OAuthState
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
 
@@ -234,3 +234,22 @@ def test_google_endpoints_are_user_only(client: TestClient) -> None:
         )
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "FORBIDDEN_SCOPE"
+
+
+def test_callback_queues_calendar_discovery(
+    client: TestClient, db_engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """IN-03: connecting is what triggers the first discovery pass."""
+    _stub_google(monkeypatch)
+    url = _start(client)
+    state = url.split("state=")[1].split("&")[0]
+
+    client.get(
+        "/api/v1/google/callback",
+        params={"state": state, "code": "the-code"},
+        follow_redirects=False,
+    )
+
+    with sessionmaker(db_engine)() as session:
+        kinds = [job.kind for job in session.scalars(select(Job)).all()]
+        assert "discover_calendars" in kinds

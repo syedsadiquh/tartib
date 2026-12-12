@@ -26,8 +26,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from scheduler.clock import now
 from scheduler.db import SessionLocal
-from scheduler.models import ScheduledRun
-from scheduler.services import habits, planning, prayers
+from scheduler.models import Job, ScheduledRun
+from scheduler.services import calendars, habits, planning, prayers
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 from scheduler.worker.queue import session_scope_from
@@ -160,6 +160,22 @@ SPECS: tuple[JobSpec, ...] = (
     ),
     JobSpec("habit_rollover", rollover_habit_misses, {"trigger": "cron", "hour": 0, "minute": 5}),
 )
+
+
+def discover_calendars(session: Session) -> None:
+    """IN-03: refresh the calendar list; queued by the OAuth callback, not on a timer."""
+    result = calendars.discover(ActorContext("user"), session)
+    logger.info(
+        "calendar discovery: %d found, %d new, %d resolved",
+        result.calendars,
+        result.created,
+        len(result.resolved),
+    )
+
+
+def discover_calendars_job(session: Session, _job: Job) -> None:
+    """Queue entry point for ``discover_calendars``."""
+    discover_calendars(session)
 
 
 def _fire(spec: JobSpec, factory: sessionmaker[Session]) -> None:
