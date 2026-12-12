@@ -123,6 +123,12 @@ def create_app() -> FastAPI:
                 "name": "habits",
                 "description": "Habits, their windows, streak counters and archival.",
             },
+            {
+                "name": "prayers",
+                "description": "Daily prayer anchors, validity windows, qada and completion.",
+            },
+            {"name": "plan", "description": "Dry-run schedule proposals and their review history."},
+            {"name": "vocab", "description": "Owner-managed field vocabularies."},
         ],
         lifespan=lifespan,
     )
