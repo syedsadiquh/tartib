@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,10 +13,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 import scheduler.api.middleware as middleware
+from scheduler import clock
 from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
-from scheduler.models import OWNER_ID, Activity, Habit, HabitOccurrence
+from scheduler.models import OWNER_ID, Activity, Calendar, DayOverride, Habit, HabitOccurrence
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
 
@@ -301,7 +303,7 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
     _seed_occurrences(db_engine, habit["id"], [(0, "scheduled")])
 
     with sessionmaker(db_engine)() as session:
-        from scheduler.models import Calendar, Placement
+        from scheduler.models import Calendar, HabitOccurrence, Placement
 
         calendar = Calendar(
             user_id=OWNER_ID,
@@ -316,13 +318,20 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
         row = session.get(Habit, UUID(habit["id"]))
         assert row is not None
         row.calendar_id = calendar.id
+        occurrence = session.scalar(
+            select(HabitOccurrence).where(
+                HabitOccurrence.habit_id == row.id,
+                HabitOccurrence.date == _today(),
+            )
+        )
+        assert occurrence is not None
 
         start = now().replace(hour=18, minute=30, second=0, microsecond=0)
         session.add(
             Placement(
                 user_id=OWNER_ID,
                 ref_type="habit",
-                ref_id=UUID(habit["id"]),
+                ref_id=occurrence.id,
                 kind="habit",
                 local_date=_today(),
                 start_at=start,
@@ -342,6 +351,69 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
     assert len(body["frees"]) == 1
     assert body["frees"][0]["end"] > body["frees"][0]["start"]
     assert body["message"].endswith("Frees 18:30–19:15 today.")
+
+
+def test_skip_preview_names_task_enabled_by_freed_time(client: TestClient, db_engine) -> None:
+    day = _today()
+    clock.set_fixed(datetime.combine(day, time(12), tzinfo=ZoneInfo("Asia/Kolkata")))
+    try:
+        habit = _create(
+            client,
+            name="Reading",
+            weekdays=[day.isoweekday()],
+            ideal_min=60,
+            min_min=60,
+            not_before="21:00",
+            not_after="22:00",
+            ideal_time="21:00",
+        )
+        calendar = Calendar(
+            user_id=OWNER_ID,
+            google_calendar_id="payoff-calendar",
+            summary="Tartib",
+            color="#1d76db",
+            access_role="owner",
+            writable=True,
+        )
+        with sessionmaker(db_engine)() as session:
+            session.add(calendar)
+            session.flush()
+            session.add(
+                DayOverride(
+                    user_id=OWNER_ID,
+                    date=day,
+                    earliest_block=time(21),
+                    latest_block_end=time(22),
+                    reason="test window",
+                    created_by="user",
+                )
+            )
+            session.commit()
+            calendar_id = str(calendar.id)
+
+        task = client.post(
+            "/api/v1/tasks",
+            json={
+                "title": "Review notes",
+                "est_min": 30,
+                "priority_key": "high",
+                "calendar_id": calendar_id,
+                "deadline": datetime.combine(
+                    day, time(22), tzinfo=ZoneInfo("Asia/Kolkata")
+                ).isoformat(),
+            },
+        )
+        assert task.status_code == 201, task.text
+
+        preview = client.get(f"/api/v1/habits/{habit['id']}/skip-preview")
+        assert preview.status_code == 200, preview.text
+        assert "→ Review notes can start today." in preview.json()["message"]
+
+        skipped = client.post(f"/api/v1/habits/{habit['id']}/skip", json={"scope": "today"})
+        assert skipped.status_code == 200, skipped.text
+        assert "→ Review notes can start today." in skipped.json()["consequence"]
+    finally:
+        clock.reset()
 
 
 def test_reactivate_starts_a_fresh_streak_and_keeps_history(client: TestClient, db_engine) -> None:

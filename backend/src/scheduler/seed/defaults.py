@@ -103,6 +103,9 @@ MEETING_GAP_MIN = 5
 DRIFT_THRESHOLD_MIN = 10
 PRAYER_WINDOW_EDGE_MIN = 10
 PRAYER_NOTIFY_LEAD_MIN = 0
+# BE-13: keep an additional week of prayer instances for post-Isha qada placement.
+PRAYER_SNAPSHOT_BUFFER_DAYS = 7
+SUPPRESSED_CHANGE_TTL_HOURS = 24
 
 #: IN-07: AlAdhan method names, recorded from ``GET /methods`` on 2026-12-12. Used only as the
 #: offline fallback for the settings picker — id 6 is not published by the API.

@@ -7,6 +7,7 @@ compression is silently corrected rather than rejected (HAB-2).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -16,6 +17,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from scheduler.clock import now
+from scheduler.engine import OccurrenceIn, PlanInput, plan, what_if
 from scheduler.models import (
     OWNER_ID,
     Calendar,
@@ -40,6 +42,7 @@ from scheduler.schemas.habits import (
 from scheduler.schemas.undo import UndoOut
 from scheduler.seed.defaults import HABIT_SKIP_BREAK_THRESHOLD
 from scheduler.services import activity, jobs, streaks, undo
+from scheduler.services import snapshot as snapshot_service
 from scheduler.services.actor import ActorContext, stamp
 from scheduler.services.settings import AppSettings, get_settings
 
@@ -485,9 +488,11 @@ def _freed(session: Session, habit: Habit, days: list[date]) -> list[FreedInterv
         return []
     rows = session.scalars(
         select(Placement)
+        .join(HabitOccurrence, Placement.ref_id == HabitOccurrence.id)
         .where(
             Placement.ref_type == "habit",
-            Placement.ref_id == habit.id,
+            HabitOccurrence.habit_id == habit.id,
+            HabitOccurrence.date.in_(days),
             Placement.status == "active",
             Placement.local_date.in_(days),
         )
@@ -761,6 +766,88 @@ def _skip_message(
     return text
 
 
+def _skip_payoff(
+    session: Session,
+    habit_id: UUID,
+    pending: list[tuple[date, HabitOccurrence | None]],
+    ends_on: date | None,
+    today: date,
+) -> str | None:
+    """Name the task enabled by skipping, when the pure what-if finds one."""
+    if not pending:
+        return None
+    effective = [
+        (day, occurrence) for day, occurrence in pending if ends_on is None or day <= ends_on
+    ]
+    if not effective:
+        return None
+    plan_input, _current = snapshot_service.build(session, now())
+    habit_input = next((item for item in plan_input.habits if item.id == habit_id), None)
+    if habit_input is None:
+        return None
+
+    def skip_days(base: PlanInput) -> PlanInput:
+        changed_habit = next(item for item in base.habits if item.id == habit_id)
+        occurrences = dict(changed_habit.occurrences)
+        for day, occurrence in effective:
+            existing = occurrences.get(day)
+            occurrences[day] = OccurrenceIn(
+                date=day,
+                state="skipped",
+                occurrence_id=(
+                    occurrence.id
+                    if occurrence is not None
+                    else existing.occurrence_id
+                    if existing is not None
+                    else None
+                ),
+            )
+        return replace(
+            base,
+            habits=tuple(
+                replace(item, occurrences=dict(occurrences)) if item.id == habit_id else item
+                for item in base.habits
+            ),
+        )
+
+    base_output = plan(plan_input)
+    changed_input = skip_days(plan_input)
+    changed_output = plan(changed_input)
+    result = what_if(plan_input, base_output, skip_days)
+    for gain in result.gains:
+        if gain.first_new_chunk_start is None:
+            continue
+        start = gain.first_new_chunk_start.astimezone(plan_input.settings.tz)
+        day = "today" if start.date() == today else start.strftime("%a")
+        return f" → {gain.title} can start {day}."
+    released = [
+        block
+        for block in base_output.blocks
+        if block.ref_type == "habit"
+        and block.ref_id == habit_id
+        and block.occurrence_date in {day for day, _occurrence in effective}
+    ]
+    previous_task_blocks = [block for block in base_output.blocks if block.ref_type == "task"]
+    task_titles = {task.id: task.title for task in plan_input.tasks}
+    newly_earlier = [
+        block
+        for block in changed_output.blocks
+        if block.ref_type == "task"
+        and any(block.start < old.end and old.start < block.end for old in released)
+        and not any(
+            old.ref_id == block.ref_id and old.start == block.start and old.end == block.end
+            for old in previous_task_blocks
+        )
+    ]
+    if newly_earlier:
+        block = min(newly_earlier, key=lambda item: (item.start, item.ref_id.int))
+        start = block.start.astimezone(plan_input.settings.tz)
+        day = "today" if start.date() == today else start.strftime("%a")
+        title = task_titles.get(block.ref_id, block.title)
+        return f" → {title} can start {day}."
+    return None
+
+
 def skip_preview(
     session: Session, habit_id: UUID, until: date | None
 ) -> HabitSkipPreviewOut | None:
@@ -781,6 +868,8 @@ def skip_preview(
     pending = _pending_dates(session, habit, days)
     will_end, ends_on = _simulate_skip(habit, pending)
     freed = _freed(session, habit, [day for day, _row in pending])
+    message = _skip_message(habit, pending, ends_on, freed, today)
+    payoff = _skip_payoff(session, habit.id, pending, ends_on, today)
     return HabitSkipPreviewOut(
         until=target,
         occurrences_in_span=len(pending),
@@ -788,7 +877,7 @@ def skip_preview(
         ends_on=ends_on,
         streak_now=habit.streak_current,
         frees=freed,
-        message=_skip_message(habit, pending, ends_on, freed, today),
+        message=message + payoff if payoff else message,
     )
 
 
@@ -813,6 +902,9 @@ def skip(
     freed = _freed(session, habit, [day for day, _row in pending])
     _will_end, ends_on = _simulate_skip(habit, pending)
     message = _skip_message(habit, pending, ends_on, freed, today)
+    payoff = _skip_payoff(session, habit.id, pending, ends_on, today)
+    if payoff:
+        message += payoff
     habit_snapshot = _habit_snapshot(habit)
     batch_id = uuid4()
     decided_at = now()
@@ -829,6 +921,7 @@ def skip(
         occurrence.decided_by = actor.actor
         occurrence.decided_auto_approved = actor.auto_approved
         skipped.append(day)
+    released_for_replan = _freed(session, habit, skipped)
     stamp(actor, habit)
     activity.record(
         actor,
@@ -845,7 +938,15 @@ def skip(
             "consequence": message,
         },
     )
-    jobs.enqueue_replan(session, "habit_change", settings.block_rules.replan_debounce_sec)
+    jobs.enqueue_replan(
+        session,
+        "habit_change",
+        settings.block_rules.replan_debounce_sec,
+        [
+            {"start": interval.start.isoformat(), "end": interval.end.isoformat()}
+            for interval in released_for_replan
+        ],
+    )
     token = undo.register(
         actor,
         session,
