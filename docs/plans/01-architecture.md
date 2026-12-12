@@ -233,7 +233,7 @@ request_id?, job_id?, plan_run_id?`. Never log tokens, codes or the encryption k
 | `NOTION_TOKEN` | no (UI) | | IN-08 |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | no (UI) | `https://api.deepseek.com` / `deepseek-chat` | IN-12 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | no (generated on first boot if absent, stored encrypted) | `mailto:owner@example.com` | IN-10 |
-| `SMTP_HOST/PORT/USER/PASSWORD/FROM` | no | | IN-13 |
+| `SMTP_HOST/PORT/USER/PASSWORD/FROM` | no | blank `SMTP_HOST` disables email; STARTTLS is used when advertised (D-57) | IN-13 |
 | `DISCORD_ALERT_WEBHOOK_URL` | no (UI) | | IN-11 |
 | `HEALTHCHECK_PING_URL` | no (UI) | `https://hc-ping.com/<uuid>` | WK-05 |
 | `ALADHAN_BASE_URL` | no | `https://api.aladhan.com/v1` | IN-07 prayer times; tests use the in-memory port, never the network |

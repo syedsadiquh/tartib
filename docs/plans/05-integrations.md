@@ -345,8 +345,24 @@ resumable upload, deletes files older than `retention_days`.
 
 ### IN-13 — Email sender (magic link)
 **Depends on:** IN-01 **Size:** S
-SMTP via stdlib `smtplib` (STARTTLS) using settings/env; dev uses mailpit. If SMTP is not
-configured, `POST /api/v1/auth/magic-link` logs "SMTP not configured — use scheduler-cli login-link".
+**Spec:** D-23, NFR-6
+**Files:** `integrations/email.py`, `tests/integrations/test_email.py`, `constants.py` (SMTP timeout)
+**Steps:**
+1. `integrations.email.send_email(to, subject, body_text, body_html=None, session=None)` sends via
+   stdlib `smtplib` to `SMTP_HOST:SMTP_PORT` with the `SMTP_TIMEOUT_SEC` socket timeout, upgrading
+   to STARTTLS when the server advertises it (`mailpit` does not, so dev stays plaintext) and
+   logging in only when `SMTP_USER` is set.
+2. `is_configured()` is false when `SMTP_HOST` is blank; `send_email` then raises
+   `EmailNotConfigured` carrying `NOT_CONFIGURED_MESSAGE`, which BE-03's route logs as
+   "SMTP not configured — use scheduler-cli login-link". Nothing pretends to have sent mail.
+3. The password resolves through `services.secrets.get(session, "smtp_password")` first (D-18),
+   falling back to `SMTP_PASSWORD`; a refused connection becomes `EmailDeliveryError` naming the
+   host and port, never the credential.
+4. `send_magic_link(to, link)` composes the single subject/text/HTML message and states the
+   `MAGIC_LINK_TTL_MIN` expiry, so BE-03 only mints the token and calls it.
+**Tests:** unconfigured host → console fallback and no connection; mailpit path is plain and
+carries From/To/Subject; advertised STARTTLS is negotiated before login; stored password beats
+the environment; SMTP failure → `EmailDeliveryError`; magic-link mail contains the URL and TTL.
 
 ### IN-15 — Google push notifications (two-way, near-instant)
 **Depends on:** IN-05, BE-27 **Size:** M

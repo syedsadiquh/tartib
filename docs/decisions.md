@@ -951,3 +951,19 @@ to the encrypted secret allow-list.
 
 **Consequences.** OAuth consumers use the encrypted store consistently with D-18. Existing
 non-null plaintext values fail validation visibly instead of being returned by a settings read.
+
+## D-57 — SMTP is disabled by a blank host, not by a missing flag · PROPOSED (IN-13)
+
+**Problem.** IN-13 says "if SMTP is not configured" the magic-link route falls back to the console
+link, but `SMTP_HOST` has a default (`localhost`) and no plan says how "not configured" is
+detected. A real provider also needs STARTTLS while Mailpit does not support it.
+
+**Decision.** Treat a blank `SMTP_HOST` as "email disabled" and raise `EmailNotConfigured` with the
+exact console-fallback line; Mailpit and providers are distinguished by the server's own
+`STARTTLS` capability rather than a second env flag. Credentials come from the encrypted
+`smtp_password` secret when a session is available, then `SMTP_PASSWORD`. The socket timeout is
+`SMTP_TIMEOUT_SEC` in `constants.py` (SET-0).
+
+**Consequences.** Deployments that want email must set a host explicitly; dev keeps working against
+Mailpit unchanged. A provider that requires implicit TLS (port 465) is not supported and would need
+its own transport option, recorded here rather than guessed at.
