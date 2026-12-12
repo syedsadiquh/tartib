@@ -61,6 +61,10 @@ make test-e2e      # Playwright against the compose stack
   Areas: `engine`, `api`, `worker`, `web`, `db`, `deploy`, `bot`, `ci`, `docs`, `plans`,
   `release`, `deps`, `repo`. The package ID (`EN-05`) belongs in the PR body, the roadmap line
   and the decision log — it reads as an internal ticket in `git log` (D-39).
+- One commit, one subject, and **never reuse a subject**: each commit's subject states the
+  change it actually makes, so `git log` and the release changelog read as a list of changes
+  rather than the same line repeated. Reusing a subject (even for "the next slice of the same
+  outline") is a defect, not brevity — see D-80.
   Breaking change → `feat(engine)!: …` plus a `BREAKING CHANGE:` footer. Versions and the
   changelog are produced by release-please; never edit version numbers by hand
   (`docs/plans/12-versioning.md`).
