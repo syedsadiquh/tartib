@@ -1307,3 +1307,30 @@ unchanged — a new `APP_ENCRYPTION_KEY` still invalidates every stored secret a
 pre-quantum surface is documented rather than hidden: replacing VAPID or passkey signatures is a
 protocol upgrade for the owner to schedule when FIDO2 publishes its PQC profile, and TLS certificate
 signatures follow the CA/Browser Forum. `SECURITY.md` carries the short version for reporters.
+
+## D-78 — WK-02 registers only the jobs it can run, and records failures instead of alerting · PROPOSED (2026-12-12)
+
+WK-02's table names thirteen jobs; two have handlers today (`hourly_plan` → `planning.run`,
+`prayer_instances` → `prayers.ensure_instances`). The other eleven are registered by the package
+that writes their handler (IN-05, WK-03, WK-04, WK-05, IN-08, BE-24, DP-07, and the `purge`
+sweep) — a job registered ahead of its handler fires into `UnknownJobKind` every hour and trains
+the operator to ignore `scheduled_run`.
+
+Three consequences worth writing down:
+
+1. **`calendar_sync` is not registered although a fake Google exists.** The fake has no
+   `sync_all` entry point that anything else consumes; registering a sync against it would write
+   `external_event` rows no reader trusts yet. IN-05 lands the job together with the adapter.
+2. **A failed run is recorded, not alerted.** `run_tracked` commits a `started` row, runs the
+   handler in its own transaction, then marks `ok` or `failed` with the exception **class name**
+   (messages can carry credentials, as in the queue). Alerting a human is `notifications_tick`
+   (WK-04) — there is no notification table yet — so the failure surfaces in `scheduled_run.error`
+   and the worker log, and WK-05's watchdog reads the same rows.
+3. **`scheduled_for` is the fire time the wrapper stamps**, not the cron slot. APScheduler hands a
+   slot to a listener, not to the callable, and the watchdog compares hour buckets, so a run at
+   `10:00:00.4` still answers for the 10:00 slot. `misfire_grace_time` is NFR-3's five minutes.
+
+The `started` row commits before the handler runs, deliberately: a job that hangs or kills the
+process leaves evidence, which is the whole point of the table. The cost is three short
+transactions per firing instead of one — irrelevant next to an hourly plan pass.
+
