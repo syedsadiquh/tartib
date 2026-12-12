@@ -96,7 +96,7 @@ def test_register_requires_a_trusted_handler(db_session: Session) -> None:
             ActorContext("user"),
             db_session,
             "task_progress",
-            {"service": "tasks.unprogress"},
+            {"service": "tasks.not_a_real_inverse"},
             "Undo progress",
         )
 

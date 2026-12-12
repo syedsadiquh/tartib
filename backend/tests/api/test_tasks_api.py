@@ -15,7 +15,7 @@ import scheduler.api.middleware as middleware
 from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
-from scheduler.models import OWNER_ID, Calendar, Task, VocabItem
+from scheduler.models import OWNER_ID, Calendar, Job, Placement, Task, VocabItem
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
 
@@ -482,3 +482,189 @@ def test_swagger_documents_the_subtask_toggle(client: TestClient) -> None:
     operation = schema["paths"]["/api/v1/tasks/{task_id}/subtasks/{subtask_id}/toggle"]["post"]
     assert operation["summary"] == "Tick or untick a subtask"
     assert "SubtaskToggleOut" in schema["components"]["schemas"]
+
+
+def test_progress_logs_minutes_and_leaves_a_partial_task(client: TestClient) -> None:
+    task = _create(client, title="Write chapter", est_min=90)
+    assert task["remaining_min"] == 90
+
+    logged = client.post(f"/api/v1/tasks/{task['id']}/progress", json={"minutes": 45})
+    assert logged.status_code == 200, logged.text
+    body = logged.json()
+    assert body["task"]["logged_min"] == 45
+    assert body["task"]["remaining_min"] == 45
+    assert body["task"]["state"] == "partial"
+    assert body["undo"]["label"] == "Logged progress"
+
+    undone = client.post(f"/api/v1/undo/{body['undo']['token']}")
+    assert undone.status_code == 200, undone.text
+    restored = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert restored["logged_min"] == 0
+    assert restored["state"] == "inbox"
+
+
+def test_progress_can_finish_a_task(client: TestClient) -> None:
+    task = _create(client, title="File taxes", est_min=60)
+
+    finished = client.post(f"/api/v1/tasks/{task['id']}/progress", json={"minutes": 60})
+    body = finished.json()["task"]
+    assert body["state"] == "done"
+    assert body["logged_min"] == 60
+    assert body["remaining_min"] == 0
+    assert body["completed_at"] is not None
+
+    estimate_free = _create(client, title="Call bank")
+    forced = client.post(f"/api/v1/tasks/{estimate_free['id']}/progress", json={"done": True})
+    assert forced.status_code == 200, forced.text
+    assert forced.json()["task"]["state"] == "done"
+    assert forced.json()["task"]["remaining_min"] is None
+
+
+def test_progress_ticks_subtasks_in_one_call(client: TestClient) -> None:
+    task = _create(
+        client,
+        title="Study",
+        subtasks=[{"name": "Read", "weight_min": 20}, {"name": "Summarise", "weight_min": 25}],
+    )
+    first, second = task["subtasks"][0]["id"], task["subtasks"][1]["id"]
+
+    ticked = client.post(
+        f"/api/v1/tasks/{task['id']}/progress", json={"subtask_ids": [first, second]}
+    )
+    assert ticked.status_code == 200, ticked.text
+    body = ticked.json()["task"]
+    assert [item["done"] for item in body["subtasks"]] == [True, True]
+    assert body["logged_min"] == 45
+    assert body["state"] == "done"
+
+    undone = client.post(f"/api/v1/undo/{ticked.json()['undo']['token']}").json()
+    assert undone["undone"] is True
+    restored = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert restored["logged_min"] == 0
+    assert [item["done"] for item in restored["subtasks"]] == [False, False]
+    assert restored["state"] == "inbox"
+
+
+def test_progress_rejects_zero_or_two_forms(client: TestClient) -> None:
+    task = _create(client, title="One", est_min=30)
+
+    empty = client.post(f"/api/v1/tasks/{task['id']}/progress", json={})
+    assert empty.status_code == 400
+    assert empty.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    both = client.post(f"/api/v1/tasks/{task['id']}/progress", json={"minutes": 10, "done": True})
+    assert both.status_code == 400
+
+
+def test_progress_marks_in_progress_while_a_block_runs(
+    client: TestClient, db_engine, calendar_id: str
+) -> None:
+    task = _create(client, title="Deep work", est_min=90)
+    current = now()
+    with sessionmaker(db_engine)() as session:
+        session.add(
+            Placement(
+                user_id=OWNER_ID,
+                ref_type="task",
+                ref_id=UUID(task["id"]),
+                kind="task_chunk",
+                local_date=current.date(),
+                start_at=current - timedelta(minutes=10),
+                end_at=current + timedelta(minutes=20),
+                calendar_id=UUID(calendar_id),
+                owner="engine",
+                created_by="user",
+                updated_by="user",
+            )
+        )
+        session.commit()
+
+    logged = client.post(f"/api/v1/tasks/{task['id']}/progress", json={"minutes": 10})
+    assert logged.status_code == 200, logged.text
+    assert logged.json()["task"]["state"] == "in_progress"
+
+
+def test_defer_keeps_the_deadline_unless_asked(client: TestClient) -> None:
+    deadline = (now() + timedelta(days=10)).replace(microsecond=0).isoformat()
+    task = _create(client, title="Renew visa", est_min=60, deadline=deadline)
+    until = (now() + timedelta(days=2)).date()
+
+    deferred = client.post(f"/api/v1/tasks/{task['id']}/defer", json={"until": until.isoformat()})
+    assert deferred.status_code == 200, deferred.text
+    body = deferred.json()["task"]
+    assert body["deferred_until"] == until.isoformat()
+    assert body["deadline"].replace("+00:00", "Z") == deadline.replace("+00:00", "Z")
+    assert "deferred" in body["gates"]
+    assert deferred.json()["plan_run_id"] is None
+
+    moved = client.post(
+        f"/api/v1/tasks/{task['id']}/defer",
+        json={"until": until.isoformat(), "move_deadline": True},
+    )
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["task"]["deadline"] > body["deadline"]
+
+    undone = client.post(f"/api/v1/undo/{moved.json()['undo']['token']}")
+    assert undone.status_code == 200, undone.text
+    restored = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert restored["deferred_until"] == until.isoformat()
+    assert restored["deadline"] == body["deadline"]
+
+
+def test_defer_rejects_the_past_and_can_skip_the_debounce(client: TestClient, db_engine) -> None:
+    task = _create(client, title="Later", est_min=30)
+    yesterday = (now() - timedelta(days=1)).date()
+
+    past = client.post(f"/api/v1/tasks/{task['id']}/defer", json={"until": yesterday.isoformat()})
+    assert past.status_code == 422
+    assert past.json()["error"]["code"] == "DEFER_IN_PAST"
+
+    today = now().date()
+    immediate = client.post(
+        f"/api/v1/tasks/{task['id']}/defer",
+        json={"until": today.isoformat(), "replan_now": True},
+    )
+    assert immediate.status_code == 200, immediate.text
+    with sessionmaker(db_engine)() as session:
+        job = session.scalar(select(Job).where(Job.dedupe_key == "replan"))
+        assert job is not None
+        assert job.run_after <= now() + timedelta(seconds=1)
+
+
+def test_state_endpoint_follows_the_transition_table(client: TestClient) -> None:
+    task = _create(client, title="Old plan", est_min=30)
+
+    done = client.post(f"/api/v1/tasks/{task['id']}/state", json={"state": "done"})
+    assert done.status_code == 200, done.text
+    assert done.json()["task"]["state"] == "done"
+    assert done.json()["task"]["completed_at"] is not None
+
+    carried_back = client.post(f"/api/v1/tasks/{task['id']}/state", json={"state": "backlog"})
+    assert carried_back.status_code == 422
+    assert carried_back.json()["error"]["code"] == "INVALID_TRANSITION"
+
+    undone = client.post(f"/api/v1/undo/{done.json()['undo']['token']}")
+    assert undone.status_code == 200, undone.text
+    restored = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert restored["state"] == "inbox"
+    assert restored["completed_at"] is None
+
+    skipped = client.post(f"/api/v1/tasks/{task['id']}/state", json={"state": "skipped"})
+    assert skipped.status_code == 200
+    revived = client.post(f"/api/v1/tasks/{task['id']}/state", json={"state": "inbox"})
+    assert revived.status_code == 200
+    assert revived.json()["task"]["state"] == "inbox"
+
+
+def test_swagger_documents_the_task_actions(client: TestClient) -> None:
+    schema = client.get("/api/openapi.json").json()
+
+    for action, summary in (
+        ("progress", "Log progress"),
+        ("defer", "Defer a task"),
+        ("state", "Change a task's state"),
+    ):
+        operation = schema["paths"][f"/api/v1/tasks/{{task_id}}/{action}"]["post"]
+        assert operation["summary"] == summary
+    assert "TaskActionOut" in schema["components"]["schemas"]
+    assert "ProgressIn" in schema["components"]["schemas"]
