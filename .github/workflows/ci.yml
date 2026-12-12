@@ -71,6 +71,13 @@ jobs:
             || psql "postgresql://tartib:tartib@localhost:5432/tartib" -tAc \
                  "create database tartib_test"
 
+      - name: Migrate the app database
+        # create_app()'s lifespan compares the Alembic heads of DATABASE_URL with the
+        # checked-in ones and refuses to serve when they differ. The suite migrates
+        # TEST_DATABASE_URL only, so CI has to migrate what the app would boot against —
+        # locally a dev DB that is already migrated hid this.
+        run: uv run alembic upgrade head
+
       - name: Lint
         run: uv run ruff check .
 

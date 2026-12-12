@@ -49,6 +49,10 @@ EXEMPT_ROUTES: dict[str, str] = {
     "/api/v1/plan/run": "dry run; the planner itself does not replan",
     "/api/v1/plan/apply": "the replan consumer; applying must not queue another replan",
     "/api/v1/plan/reject": "rejecting a proposal writes no schedule state",
+    # Mounted only by the test-mode router (BE-26): absent from every deployment, and the
+    # fixture loader drives plan runs explicitly instead of asking for one.
+    "/api/v1/__test/clock": "test-only route; the test-mode router never mounts in a deployment",
+    "/api/v1/__test/seed/{scenario}": "test-only fixture loader; plans are run explicitly",
 }
 
 #: Mutating routes that must queue a replan, and the service module that owns the write.
