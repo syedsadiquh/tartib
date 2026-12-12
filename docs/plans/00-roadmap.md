@@ -146,8 +146,19 @@ M6 Web foundation (parallel, MSW mocks) ─► M7 Web core screens ◄───�
   to WK-02, which owns the `replan` handler
 
 ## M4 — Worker  →  release `v0.5.0`
-- [ ] WK-02 Scheduled jobs (register only jobs whose handlers exist) —
-- [ ] WK-03 Nightly habit rollover —
+- [x] WK-02 Scheduled jobs (register only jobs whose handlers exist) — nothing existed to schedule:
+  `worker/schedules.py` now carries the `JobSpec` registry and `run_tracked`, which commits a
+  `started` row, runs the handler in its own transaction and closes the row `ok`/`failed` with the
+  exception class name; `hourly_plan` and `prayer_instances` are the only two whose handlers exist,
+  the other eleven arrive with their packages (IN-05, WK-03/04/05, IN-08, BE-24, DP-07, `purge`) —
+  D-78 records the deferrals, the fire-time `scheduled_for` and why a failure is recorded rather
+  than alerted until WK-04
+- [x] WK-03 Nightly habit rollover — `habits.rollover_misses` marks yesterday's undecided occurrences
+  `missed` through `streaks.on_missed` (streak reset, habit stays active), creating the row when the
+  lazy path never made one, logging `HAB_MISSED` under category `system` plus an activity entry, and
+  leaving ended/archived habits and done/skipped rows untouched; `habit_rollover` registers at 00:05
+  local. Idempotent — the second pass finds nothing to do. D-79 records the rule code and the three
+  implicit behaviours.
 
 Note: in M3, `scheduler-cli seed --dev-calendars` creates the fake calendars (02-data-model §4A)
 so plans can be applied end-to-end before real Google exists.
