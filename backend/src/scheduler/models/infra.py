@@ -189,7 +189,7 @@ class NotificationLog(UserScopedMixin, Base):
 
 
 class Secret(Base):
-    """D-18: a UI-entered secret stored as Fernet ciphertext."""
+    """D-18: a UI-entered secret stored as AES-256-GCM ciphertext (D-77)."""
 
     __tablename__ = "secret"
 

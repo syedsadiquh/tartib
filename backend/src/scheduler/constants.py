@@ -38,6 +38,15 @@ RATE_LIMIT_WINDOW_MIN = 60
 #: Entropy, in bytes, of session and magic-link tokens (BE-03).
 AUTH_TOKEN_BYTES = 32
 
+#: Master-key length behind ``APP_ENCRYPTION_KEY`` and the AES-256 key derived from it (D-77).
+SECRET_KEY_BYTES = 32
+
+#: AES-GCM nonce length, in bytes, for one sealed secret (D-77).
+SECRET_NONCE_BYTES = 12
+
+#: Version tag on secrets-at-rest ciphertext; legacy Fernet tokens carry none (D-77).
+SECRET_CIPHERTEXT_PREFIX = b"v2"
+
 #: Sliding browser-session lifetime (BE-03).
 SESSION_TTL_DAYS = 30
 
