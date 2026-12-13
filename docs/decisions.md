@@ -1568,3 +1568,78 @@ label. Nothing was broken in the database; the presentation lost the offset.
    fails if any of the three regresses.
 3. **No API shape changes.** `FreedIntervalOut.start`/`end` were always timestamps with an offset;
    only the offset is now the owner's instead of the database session's.
+
+## D-89 — The capture parser reports what it cannot decide, and keeps the words it did not eat · PROPOSED (2026-12-13)
+
+BE-22's parser is the first half of the capture promise: the same line must always parse the same
+way, and the review table must show the owner what the parser *could not* work out. Three readings
+of the sketch needed pinning down.
+
+1. **A number with an unrecognised unit costs the estimate, not the title.** `3 pomodoros of
+   study` yields no `est_min`, an `unknown_unit` issue and the note `parsed "3 pomodoros" as
+   unknown unit`; `1h 45` is *not* that case — an hour word followed by a bare count reads as
+   minutes, because that is how people write it. Words that follow a count without ever meaning a
+   duration (`tomorrow`, weekdays, `next`, articles) are deliberately not reported, or every second
+   line would carry a note.
+2. **Estimates are rounded onto the slot grid before they are stored.** The parser is where a
+   human's "7m" becomes something the planner can place; `NOT_ON_GRID` at commit time would turn a
+   rounding question into a rejected row.
+3. **Dependencies only point backwards, and only inside the paste.** `after <title>` resolves
+   against rows *above* it, by case-insensitive title prefix; a forward reference stays unlinked
+   rather than creating a dependency on a row the owner has not confirmed. Linking to an existing
+   task by prefix needs a session, so that belongs to the bulk service, not this module.
+4. **Column splitting is positional by *shape*, not by index.** `title | 2h | High | due Mon`
+   splits on `|`, then each remaining cell is read by the same extractors as prose, so a missing
+   column shifts nothing. A `|` in a title is therefore not supported — the review table edits the
+   row, and the alternative (guessing which cell is a title) is the kind of guess this parser exists
+   to avoid.
+5. **A real em dash survives; the scraps of a cut fragment do not.** `W2D1 — Auth bypass` keeps its
+   dash, while `practice — 30m — high` tidies to `practice`: runs of dashes left behind by a removed
+   fragment collapse, and the result is trimmed at the edges.
+
+## D-90 — A bulk commit *is* the single-capture path, and a rejected row leaves the batch open · PROPOSED (2026-12-13)
+
+The review table's commit has two jobs that pull against each other: create many tasks quickly,
+and never let one bad row cost the owner the twenty good ones. Two rules keep both true.
+
+1. **Each row is created by `tasks_service.create` under a savepoint.** No second write path, so a
+   bulk row obeys precedence, gates, grid and vocabulary exactly as a single capture does (AGT-1);
+   `begin_nested` means a row that raises after writing cannot leave half a task behind for the
+   next row to trip over. A row that fails is reported as `rejected` with the error code; the rows
+   before and after it still land (AGT-5).
+2. **A batch with no created rows stays `draft`.** Marking it committed would hide the reason the
+   owner needs to fix a row and retry; the response still reports every rejection.
+3. **The LLM fills fields, never the calendar.** A subject the model supplies might carry a
+   `default_calendar`, but resolving that here would give the model a second way to choose a
+   calendar; the parser's subject default is the only inferred calendar (SET-3), and the review row
+   shows `no_calendar` for the owner to set in one click.
+4. **`source` is `nl` or `bulk` on this path.** The table's third value, `agent`, belongs to the
+   agent bulk path in the last slice; accepting it now would store batches the agent contract did
+   not create.
+
+## D-91 — One bulk endpoint, two modes; held bulk rows wait in the same review table · PROPOSED (2026-12-13)
+
+`POST /tasks/bulk` carries the owner's parse (D-90) and the agent's commit, because the plan names
+one path and the difference is only which side answers first.
+
+1. **`mode` discriminates the body and the status.** `parse` answers 201 with the draft batch;
+   `commit` answers 200 with per-row results, or **202** with a held proposal. The route is
+   documented as a union, and returning an explicit `JSONResponse` keeps the right status on each
+   branch instead of forcing one code for both.
+2. **`batch_max` comes from the token, not from the request.** A token with no row (`actor`
+   constructed in-process) falls back to `settings.agent.default_batch_max`; the limit is checked
+   before anything is stored, so a too-large batch leaves no orphan batch or proposal
+   (422 `BATCH_TOO_LARGE` with `{batch_max, rows}`).
+3. **The held path stores the batch as well as the proposal.** CAP-4 asks for parity: the owner
+   should approve bulk rows in the same table a paste produces, so the rows live in
+   `import_batch(source='agent', status='draft')` and the proposal carries only its id. Approving
+   replays `capture_bulk.commit` with the agent's own actor, which is why the result reports
+   `created`/`rejected` counts rather than a second creation path (AGT-1).
+4. **The auto-approved path stores no batch.** AGT-11 makes review optional, not mandatory: once
+   the token may write, an extra draft row set would be a second thing to keep clean, and the
+   per-row results already say what landed.
+5. **Auto-approval is stamped on the records.** The bulk path replaces the actor with
+   `auto_approved=True` only when `tasks.create` is in the token's `auto_approve`, so the AUTO
+   marker (AGT-7) is data on each task rather than a property inferred later.
+6. **Row numbers must be unique.** They are the review table's identity and the dependency
+   vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.

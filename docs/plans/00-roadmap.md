@@ -206,8 +206,26 @@ so plans can be applied end-to-end before real Google exists.
   and the enabled vocabulary keys, reads the API key from the secret store and returns
   `LlmParseResult(rows, used, error)` so BE-22 can fall back and still report `llm_used=false`.
   Only the model and the token counts are logged (D-86).
-- [ ] BE-21 Agent tokens, scopes, proposals —
-- [ ] BE-22 NL capture & bulk import (needed by WEB-14) —
+- [x] BE-21 Agent tokens, scopes, limits, proposals — `sch_` tokens are stored as sha256 plus a
+  display prefix and shown once; `auth/scopes.py` allows exactly read, tasks.create, tasks.edit,
+  blocks.move and plan.apply and rejects tasks.delete/habits/settings by name; `api/deps.py`
+  resolves `Authorization: Bearer` into `agent:<name>` (401 unknown or revoked, 429 with
+  `Retry-After` past the hourly limit or the daily row cap) and requires `read` on safe methods;
+  `services/agents.gate` executes a mutating call marked auto-approved, or stores the exact payload
+  as an `agent_proposal` and answers 202; approving replays it through the same service with
+  `auto_approved=false`, so the record carries AI but not AUTO; the owner-only token, activity and
+  proposal routes round it out (D-87).
+- [x] BE-22 NL capture & bulk import (needed by WEB-14) — `services/capture/parser.py` reads one
+  line into a `DraftRow` (duration rounded to the slot grid, priority words, `before|by|due`
+  deadlines in the settings zone, subject → its default calendar and effort, `after <title>`
+  dependencies among the rows of one paste) and splits a paste on lines, bullets, numbered lists
+  and `|` columns (D-89); `services/capture/bulk.py` stores a paste as a draft `import_batch` with
+  the review header's stats, edits one row and recomputes its issues, commits each included row
+  through `tasks_service.create` under a savepoint with per-row `created`/`rejected` and optional
+  `then_plan`, and discards a draft (D-90); `POST /tasks/bulk` `mode=commit` is the agent's
+  one-shot path — `batch_max` enforced, written at once when `tasks.create` is auto-approved, else
+  a `bulk_create` proposal beside an `import_batch(source='agent')` the owner approves in the same
+  review table (D-91).
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [ ] WEB-01 Tokens, fonts, theme —
