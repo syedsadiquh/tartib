@@ -12,7 +12,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from scheduler.clock import now
-from scheduler.models import ScheduledRun
+from scheduler.models import Job, ScheduledRun
 from scheduler.seed.seeder import seed
 from scheduler.worker import schedules
 
@@ -78,8 +78,10 @@ def test_run_tracked_keeps_the_failed_row_when_the_handler_half_wrote(
 
 
 def test_register_only_schedules_jobs_whose_handler_exists(
-    factory: sessionmaker[Session],
+    factory: sessionmaker[Session], db_session: Session
 ) -> None:
+    seed(db_session)
+    db_session.commit()
     scheduler = BackgroundScheduler(timezone=IST)
     schedules.register(scheduler, factory=factory)
     scheduler.start(paused=True)
@@ -88,10 +90,18 @@ def test_register_only_schedules_jobs_whose_handler_exists(
     finally:
         scheduler.shutdown(wait=False)
 
-    assert set(jobs) == {"hourly_plan", "prayer_instances", "habit_rollover"}
+    assert set(jobs) == {
+        "hourly_plan",
+        "prayer_instances",
+        "habit_rollover",
+        "calendar_sync",
+        "google_watch_renew",
+    }
     # Each later package registers its own row when its handler lands.
-    for absent in ("calendar_sync", "notifications_tick", "heartbeat", "watchdog"):
+    for absent in ("notifications_tick", "heartbeat", "watchdog", "recurrences"):
         assert absent not in jobs
+    # IN-05: the sync interval is a setting, not a literal in the worker.
+    assert jobs["calendar_sync"].trigger.interval == timedelta(minutes=5)
 
     hourly = jobs["hourly_plan"]
     assert "minute='0'" in str(hourly.trigger)
@@ -173,8 +183,12 @@ def test_habit_rollover_targets_yesterday_in_the_settings_timezone(
     assert called == [("engine", today - timedelta(days=1))]
 
 
-def test_every_registered_job_is_tracked(factory: sessionmaker[Session]) -> None:
+def test_every_registered_job_is_tracked(
+    factory: sessionmaker[Session], db_session: Session
+) -> None:
     """A job added outside ``run_tracked`` would leave the watchdog blind."""
+    seed(db_session)
+    db_session.commit()
     scheduler = BackgroundScheduler(timezone=IST)
     schedules.register(scheduler, factory=factory)
     scheduler.start(paused=True)
@@ -183,6 +197,72 @@ def test_every_registered_job_is_tracked(factory: sessionmaker[Session]) -> None
     finally:
         scheduler.shutdown(wait=False)
 
-    assert [job.func for job in pending] == [schedules._fire] * len(schedules.SPECS)
-    assert {job.id for job in pending} == {spec.name for spec in schedules.SPECS}
+    names = {spec.name for spec in schedules.SPECS} | {"calendar_sync", "google_watch_renew"}
+    assert [job.func for job in pending] == [schedules._fire] * len(pending)
+    assert {job.id for job in pending} == names
     assert len(schedules.SPECS) == len({spec.name for spec in schedules.SPECS})
+
+
+def test_a_replan_job_runs_the_planner_with_its_payload(
+    factory: sessionmaker[Session], db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-29: the debounced replan is a queue job, and the worker must know its kind."""
+    seed(db_session)
+    db_session.commit()
+    captured: dict[str, Any] = {}
+    job = Job(
+        kind="replan",
+        payload={
+            "trigger": "task_change",
+            "released": [
+                {"start": "2026-12-14T09:00:00+05:30", "end": "2026-12-14T09:30:00+05:30"}
+            ],
+        },
+        run_after=now(),
+        status="queued",
+    )
+
+    def fake_run(actor, session, trigger, *, released=(), **_kwargs):
+        captured["trigger"] = trigger
+        captured["released"] = [(item.start.isoformat(), item.end.isoformat()) for item in released]
+        captured["actor"] = actor.actor
+        return ScheduleRunStub()
+
+    monkeypatch.setattr(schedules.planning, "run", fake_run)
+
+    with factory() as session:
+        schedules.replan_job(session, job)
+
+    assert captured["trigger"] == "task_change"
+    assert captured["actor"] == "engine"
+    assert captured["released"] == [("2026-12-14T09:00:00+05:30", "2026-12-14T09:30:00+05:30")]
+
+
+class ScheduleRunStub:
+    """Just enough of ``PlanRunOut`` for the handler's log line."""
+
+    id = "01a26dab-0000-0000-0000-000000000000"
+    status = "proposed"
+
+
+def test_every_enqueued_job_kind_has_a_handler() -> None:
+    """A kind enqueued with no handler fails `UnknownJobKind` on every attempt.
+
+    The worker's registry is deliberately explicit, so this is the guard that keeps a
+    mutation from queueing work nobody can run (D-93).
+    """
+    import re
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[2] / "src" / "scheduler"
+    pattern = re.compile(r'enqueue\(\s*[A-Za-z_][A-Za-z_0-9]*\s*,\s*"([a-z_]+)"')
+    kinds: dict[str, str] = {}
+    for path in sorted(source.rglob("*.py")):
+        for match in pattern.finditer(path.read_text(encoding="utf-8")):
+            kinds.setdefault(match.group(1), str(path.relative_to(source)))
+
+    from scheduler.worker.__main__ import HANDLERS
+
+    unhandled = {kind: where for kind, where in kinds.items() if kind not in HANDLERS}
+    assert not unhandled, f"job kinds enqueued with no handler: {unhandled}"
+    assert "replan" in kinds, "the guard is scanning nothing"

@@ -70,7 +70,11 @@ agent writes rejected; GET never leaks values and OpenAPI shows the write-only r
    unresolved (shown as "no calendar — unrouted" in the routing table).
 3. `GET /api/v1/calendars` → list with routing info; `PATCH /api/v1/calendars/{id}
    {label?, read_meetings?, writable?, treat_as_busy?, enabled?}` (writable requires role
-   owner/writer → 422).
+   owner/writer → 422). `POST /api/v1/calendars/discover` runs a discovery pass inside the
+   request and returns `DiscoveryOut` (`calendars/created/updated/resolved`) so Settings →
+   Calendars can refresh on demand; the OAuth callback still queues the same work as the
+   `discover_calendars` job, and this is the only way to populate a `FAKE_GOOGLE=1` install
+   (D-92).
 4. Routing table endpoint data (mockup web/07 middle): `GET /api/v1/calendars/routing` →
    rows: prayers, qada, habits (from settings) + one row per subject (from vocab meta) with
    `calendar_id|null`. Editing routes = `PATCH /api/v1/settings/calendars` or `PATCH /api/v1/vocab/subject/{id}`.
@@ -92,6 +96,9 @@ class CalendarPort(Protocol):
     def patch_event(self, cal_id: str, event_id: str, ev: EventBody) -> EventRef: ...
     def delete_event(self, cal_id: str, event_id: str) -> None: ...          # 404/410 = success
     def move_event(self, src_cal: str, event_id: str, dst_cal: str) -> EventRef: ...
+    def watch_events(self, cal_id: str, *, channel_id: str, address: str, token: str,
+                     ttl_seconds: int) -> WatchHandle: ...                  # IN-15: events.watch
+    def stop_channel(self, channel_id: str, resource_id: str) -> None: ...   # channels.stop; 404 = success
 ```
 `EventBody`: `summary, description, start, end (dateTime + timeZone=settings tz), colorId?,
 transparency='opaque', reminders={'useDefault': False}` (the app sends its own pushes; avoid
@@ -383,7 +390,9 @@ the environment; SMTP failure → `EmailDeliveryError`; magic-link mail contains
 **Depends on:** IN-05, BE-27 **Size:** M
 **Spec:** D-29, CAL-3, CAL-4
 **Files:** `integrations/google/watch.py`, `api/routers/google.py` (webhook), worker schedule entry
-1. `ensure_watches()` (after discovery, on calendar PATCH, and daily): for each enabled calendar
+(`services/calendar_watch.py` owns the DB side — the §3 guard keeps integrations free of models and
+routers free of both; D-84)
+1. `ensure_watches()` (`services/calendar_watch.py`; after discovery, on calendar PATCH, and daily): for each enabled calendar
    with `read_meetings or writable`, if no active `calendar_watch` expiring > 48 h from now:
    `events.watch(calendarId, body={id: uuid4, type: "web_hook", address:
    f"{API_PUBLIC_URL}/api/v1/google/webhook", token: <random 32B>, params: {ttl: "604800"}})`; store

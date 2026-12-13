@@ -1355,3 +1355,371 @@ places. It is a contract from here on: renaming it breaks the Log's grouping.
 
 A miss resets `streak_current` to 0 and leaves `streak_best` and `state` alone (HAB-9, D-17) —
 `streaks.on_missed` already encodes that, and the tests pin it.
+
+## D-80 — The changelog lists each change once: no merge-commit bodies, quiet sections, unique subjects · PROPOSED (2026-12-12)
+
+`CHANGELOG.md` had 65 entries for 0.1.0–0.3.0, of which **28 were merge commits** (e.g. `f0cd855`,
+which is `Merge pull request #168 …`). GitHub's merge commit repeats the branch's subject in its
+body, and release-please parses that body line as a second conventional commit, so every PR
+appeared twice under the same text. `git log` had the matching defect from the other end: eleven
+commits all titled `fix(api): keep the calendar port and writer in this slice`, one per slice of a
+stacked branch, which tells a reader nothing about which slice is which.
+
+1. **Merge commits carry the PR title and nothing else.** The repository's merge-commit settings are
+   `merge_commit_title = PR_TITLE` and `merge_commit_message = BLANK` (GitHub only allows
+   `PR_TITLE`+`PR_BODY`, `PR_TITLE`+`BLANK` or `MERGE_MESSAGE`+`PR_TITLE`), so the merge commit's
+   subject is the PR title and its body is empty — nothing for release-please to parse twice. The
+   squash settings are `PR_TITLE`+`BLANK` for the same reason. Merge commits stay enabled:
+   `back-merge.yml` depends on a real merge commit to share the tagged release commit with
+   `develop`.
+2. **Only product-facing sections are shown.** `changelog-sections` in
+   `release-please-config.json` keeps `feat`, `fix`, `perf`, `revert` and `refactor` and hides
+   `docs`, `test`, `ci`, `chore`, `style`, `build` and `deps`. Those commits still reach history
+   and still bump the version; they just stop padding the release notes.
+3. **One commit, one subject, never reused** (AGENTS.md). A reused subject makes `git log` and the
+   changelog lie about how many changes a release contains, and it is unrecoverable after merge.
+
+The existing 0.1.0–0.3.0 sections are left as they are: release-please only prepends, so rewriting
+them would be cosmetic history editing, not a fix. The rule applies from the next release on.
+
+## D-81 — IN-02 splits Google I/O from the connection rules, and the callback redirects · PROPOSED (2026-12-12)
+
+The package named two files (`integrations/google/oauth.py`, `api/routers/google.py`), but the
+architecture guard forbids a router from importing models or integrations, and the OAuth code both
+talks to Google and writes `google_account`. It is split three ways: `oauth.py` owns every network
+call and the credential object, `services/google.py` owns the rules (state lifetime, token storage,
+audit, disconnect), and the router owns HTTP and maps service errors to the envelope.
+
+1. **Network calls sit behind module-level seams** (`_fetch_token`, `_post_form`,
+   `_verify_id_token`, `_refresh_credentials`). Tests patch one function per call and the real
+   code paths — PKCE state, `credentials_from_session`, expiry handling — still execute. The
+   alternative, patching google-auth internals, pins the test to a library version.
+2. **`get_credentials` reconciles two datetime conventions.** `google.auth` compares `expiry`
+   against a naive `utcnow`, so the stored aware timestamp is handed over as naive UTC and the
+   refreshed expiry is re-stored aware. Mixing them raises `can't compare offset-naive and
+   offset-aware datetimes` on every refresh, from library code that looks unrelated to the caller.
+3. **The callback redirects on failure instead of returning 4xx.** It is the browser's landing
+   page: a JSON error body strands the user on an API URL. Unknown, used and expired states, a
+   denied consent and a failed exchange all land on `/settings/google?error=<code>`, and only
+   the state (single use, ten minutes) authenticates that route.
+4. **A re-connect keeps a refresh token Google chose not to re-issue.** Google omits
+   `refresh_token` on some repeat consents; overwriting the stored one with `NULL` would leave a
+   connected account that can never refresh, so the old ciphertext stays unless a new token
+   arrives.
+5. **Expired `oauth_state` rows are purged when a new handshake starts.** Abandoned clicks would
+   otherwise accumulate one row per attempt with nothing to expire them.
+
+## D-82 — Discovery resolves names by exact match, and the first queued job kind · PROPOSED (2026-12-12)
+
+IN-03 leaves four things implicit that the code now decides.
+
+1. **A route resolves only on an exact, case-insensitive summary match** (`Prayers` → `Prayers`).
+   A near miss ("Prayer", "Tasks") stays a *name*, and the routing table reports `calendar_id:
+   null` — SET-3 forbids guessing and a wrong calendar silently writes blocks into the owner's
+   work calendar. Resolution re-runs on every discovery pass, so a calendar created later still
+   wires itself up without a second first-run rule.
+2. **A subject default resolves in place**, through `vocab.patch`, so the change is versioned,
+   audited and bumps the vocabulary change counter like any other edit. Writes to the
+   `calendars` section go through `settings_admin.patch` for the same reason (optimistic
+   version, audit row) rather than a bare UPDATE.
+3. **A demoted calendar loses `writable` immediately.** Google can turn a writer into a reader;
+   the table's CHECK constraint would reject the row on the next save anyway, and leaving it
+   writable would have the writer fail against Google on every apply. `read_meetings` and
+   `treat_as_busy` are left alone — they are the owner's choices, not Google's.
+4. **`discover_calendars` is the first queue-only job kind.** WK-02 registered only cron entries;
+   discovery is triggered by the OAuth callback, so it is enqueued with a dedupe key and its
+   handler is registered in the worker's `HANDLERS` map. `calendar_sync` is deliberately not
+   queued here: IN-05 owns that handler, and a job kind without a handler is retried and then
+   recorded as failed every hour.
+
+## D-83 — IN-05 releases a deleted block, records orphans, and defers the restore guard · PROPOSED (2026-12-12)
+
+The plan's algorithm leaves three behaviours to the implementer.
+
+1. **A block the owner deleted in Google is `removed`, not punished.** The placement flips to
+   `status='removed'` and an `deleted_in_google` activity row names it; no task counter is touched,
+   because "remaining" is derived from the active chunks and the next plan simply proposes the
+   work again. A habit occurrence stays `scheduled` — the conservative reading the plan asks for.
+2. **Stray app events are recorded, never deleted.** An app-owned event whose `sch_pid` matches no
+   placement becomes a `calendar_orphan` row and an activity entry; deleting it is a `delete`
+   change with `PRECLEAN_ORPHAN` that the owner approves (IN-05, always `ask`). A cancelled stray
+   event clears its own row, so a user who removes it by hand does not leave a phantom.
+3. **The restore guard is deferred to IN-09.** The orphan scan is supposed to be disabled while a
+   `restore_apply` backup run is in flight, but no `backup_run` kind exists yet, so the condition
+   cannot be evaluated and no code is written for it. IN-09 adds the check with the restore flow it
+   depends on; until then a sync during a restore would record orphans, which that operation
+   already recreates.
+4. **A declined meeting stops being an obstacle.** `response_status='declined'` removes the
+   `external_event` row instead of storing it, so a meeting the owner refused does not block time.
+
+## D-84 — Push channels speak through the port, and a failed watch *is* the polling fallback · PROPOSED (2026-12-13)
+
+IN-15 sketches `integrations/google/watch.py` as the home of `ensure_watches()`, but the §3 guard
+forbids integrations from importing models and routers from importing either, and the function
+reads `calendar` rows and writes `calendar_watch`. The work is split: the port gained
+`watch_events()` → `WatchHandle(channel_id, resource_id, expires_at)` and
+`stop_channel(channel_id, resource_id)` (real client, fake and Protocol), and
+`services/calendar_watch.py` owns the table, the 48-hour renewal margin, the token hash and the
+webhook lookup. `integrations/google/watch.py` is not created; the plan file records the split.
+
+1. **The channel token is stored as sha256, never in clear.** Google echoes it back on every
+   notification; the webhook compares it with `hmac.compare_digest`. An unknown channel, a stopped
+   channel, a missing token and a wrong token all answer the same 404, so the endpoint tells an
+   attacker nothing about which check failed.
+2. **A refused watch writes no error row.** Step 4 asks for `last_error` and a 1-minute fallback,
+   but `calendar_watch` has no such column (§2.9) and a failed `events.watch` produces no
+   `resource_id` to hang a row on. The absence of a healthy watch is therefore the fallback
+   signal: `calendar_watch.sync_interval_minutes()` returns the 1-minute floor whenever any
+   calendar that is read or written lacks a watch expiring > 48 h out, and the refusal logs one
+   warning per pass. Adding a `last_error` column later is additive; inventing a placeholder
+   `resource_id` to hold it would make the table lie.
+3. **The new interval only takes effect when the worker registers its jobs.** APScheduler fixes an
+   interval trigger at registration, so a watch that fails at 03:20 changes the stored decision but
+   not the running schedule until the next worker start. The daily renewal job therefore logs the
+   failure and the fallback, and the worker's next start polls every minute; a live reschedule is
+   worth building when a heartbeat/watchdog exists to own it (WK-05).
+4. **States other than `exists`/`not_exists` are acknowledged, not refused.** Google retries any
+   non-2xx and a retry storm on an unknown state would be worse than an ignored ping; the
+   `sync` handshake and anything unrecognised answer 200 with no side effect.
+
+## D-85 — `CalendarEvent` carries `recurring_event_id`, and onboarding reads it read-only · PROPOSED (2026-12-13)
+
+BE-25's habit suggestions need Google's `recurringEventId` to collapse expanded instances into one
+series, and the port's `CalendarEvent` did not carry it: IN-04 lists the fields but the field only
+matters to this package, so it was added rather than derived twice from `extendedProperties`.
+
+1. **`recurring_event_id: str | None = None` on `CalendarEvent`, parsed by the real client.** It
+   defaults to `None`, so every existing construction (fake, tests, sync) keeps working without a
+   value that lies.
+2. **Suggestions read; they never write.** The endpoint scans enabled calendars the app reads or
+   writes, groups the instances in the planning window by series id, and returns proposal rows.
+   Accepting one is the ordinary `POST /api/v1/habits`, so there is no second creation path to
+   validate or audit.
+3. **The window slack is a constant, not a setting.** The 30-minute `not_before`/`not_after`
+   padding (`ONBOARDING_WINDOW_PAD_MIN`) is a presentation heuristic, not a scheduling rule the
+   owner tunes; `habit_defaults.min_min` still caps `min_min`, and `planning_window_days` sets how
+   far ahead the scan looks.
+4. **Cancelled, all-day and one-off events are skipped.** A cancelled instance must not vote on a
+   weekday, an all-day series has no clock window to suggest, and a one-off event is a task, not a
+   habit.
+
+## D-86 — The LLM client answers with a result object, not a bare row list · PROPOSED (2026-12-13)
+
+IN-12 sketches `parse_tasks(text, vocab, today) -> list[dict]`, but BE-22 must report
+`llm_used=false` together with the reason when the model cannot be asked (CAP-7's silent
+fallback), and an empty list cannot carry that. The capture service therefore returns
+`LlmParseResult(rows, used, error)`; callers that only want rows read `.rows`.
+
+1. **One failure type.** `LlmUnavailable` covers transport errors, non-200 responses, a body
+   that is not JSON, a message that is not the promised JSON object, and empty choices, so the
+   caller has no provider-specific branch to keep current.
+2. **The prompt is a `string.Template`, not `str.format`.** The prompt contains a JSON schema
+   with `{`/`}` on almost every line; `.format` would either need every brace doubled or silently
+   break when someone edits it. `$today` and friends are unambiguous.
+3. **Content is never logged.** Only `model`, `prompt_tokens` and `completion_tokens` reach the
+   log, which is enough to see cost and nothing that records what the owner typed (NFR-6).
+4. **The client lives in `integrations/llm.py`, a module rather than a package.** IN-12 names no
+   file; `integrations/` is flat apart from the Google and Notion packages, and this client has
+   one endpoint.
+
+## D-87 — Agent requests log a status, the gate refuses to invent a token, and `read` is checked centrally · PROPOSED (2026-12-13)
+
+BE-21's sketch leaves three loose ends that the model and the existing routes decide for us.
+
+1. **`agent_request_log.status` is filled in after the fact.** AGT-10 counts rows in the window
+   and AGT-7 wants AUTO/HELD badges, but the log is written when the token authenticates and the
+   outcome is only known after the handler runs. The row therefore starts at `status = 0`
+   ("accepted, in flight"); `gate` sets 202 when it holds an action, `approve` sets 200 when it
+   replays one, and the activity feed renders `held = status == 202` and reports `0` as 200. The
+   alternative — a middleware that rewrites every response — would have to know which requests
+   were agent requests before the actor is resolved.
+2. **An agent actor with no token row passes the gate untouched.** `agent_proposal.token_id` is
+   NOT NULL, so holding an action is impossible without a token; such an `ActorContext` can only
+   be constructed inside the process (the existing attribution test does exactly that), and
+   whoever built it has already decided the action may proceed. A *token* actor always carries
+   `token_id`, so the HTTP path is unaffected.
+3. **`read` is enforced in one place for every safe method.** Marking each A:read route with its
+   own dependency invites a new route shipping without it; `get_actor` refuses a bearer token that
+   lacks `read` on GET/HEAD, and the user-only routes then answer their own 403.
+4. **`DomainError` grew optional response headers.** AGT-10 requires `Retry-After` on a 429 and the
+   envelope handler had no way to emit one; the field is empty by default, so every existing error
+   response is byte-identical.
+5. **`plan.apply` proposals are replayable, but a held plan apply stores only the run id and the
+   accepted keys.** Re-applying is `apply(actor, …, confirm=True)` with the agent's own actor, which
+   is the same call the UI makes. A replay that fails rolls the transaction back, so the proposal
+   stays `pending` (the 422 names the exception type) and the owner can reject it or fix the cause
+   and approve again — marking it approved before the action succeeded would lose the retry.
+## D-88 — A freed interval is reported in the settings timezone, not the session zone · PROPOSED (2026-12-13)
+
+`_skip_message` printed the block it frees in the zone the value arrived in: `Placement.start_at`
+is ``timestamptz``, Postgres returns it in the session zone (UTC), and `_freed` passed it straight
+into `FreedIntervalOut`. The owner therefore read **"Frees 13:00–13:45 today"** for a block they
+had at 18:30, and a block late enough in the evening could carry yesterday's or tomorrow's day
+label. Nothing was broken in the database; the presentation lost the offset.
+
+1. **`_freed` converts once, at the boundary.** Both values are moved into
+   `settings.general.timezone` before they reach the DTO, which is the same rule BE-15's placement
+   reads already follow. The message code keeps formatting whatever zone it is handed
+   (`first.start.astimezone(tz)` is now a no-op) and the UI receives `+05:30` offsets instead of
+   UTC ones, so the API stops shipping a value every client has to repair.
+2. **The test builds the block in the owner's zone and asserts the offset.** The previous version
+   put the placement at 18:30 UTC and asserted the message said 18:30 — it pinned the bug as if it
+   were the contract. The assertion now checks `+05:30`, the local date and the local clock, which
+   fails if any of the three regresses.
+3. **No API shape changes.** `FreedIntervalOut.start`/`end` were always timestamps with an offset;
+   only the offset is now the owner's instead of the database session's.
+
+## D-89 — The capture parser reports what it cannot decide, and keeps the words it did not eat · PROPOSED (2026-12-13)
+
+BE-22's parser is the first half of the capture promise: the same line must always parse the same
+way, and the review table must show the owner what the parser *could not* work out. Three readings
+of the sketch needed pinning down.
+
+1. **A number with an unrecognised unit costs the estimate, not the title.** `3 pomodoros of
+   study` yields no `est_min`, an `unknown_unit` issue and the note `parsed "3 pomodoros" as
+   unknown unit`; `1h 45` is *not* that case — an hour word followed by a bare count reads as
+   minutes, because that is how people write it. Words that follow a count without ever meaning a
+   duration (`tomorrow`, weekdays, `next`, articles) are deliberately not reported, or every second
+   line would carry a note.
+2. **Estimates are rounded onto the slot grid before they are stored.** The parser is where a
+   human's "7m" becomes something the planner can place; `NOT_ON_GRID` at commit time would turn a
+   rounding question into a rejected row.
+3. **Dependencies only point backwards, and only inside the paste.** `after <title>` resolves
+   against rows *above* it, by case-insensitive title prefix; a forward reference stays unlinked
+   rather than creating a dependency on a row the owner has not confirmed. Linking to an existing
+   task by prefix needs a session, so that belongs to the bulk service, not this module.
+4. **Column splitting is positional by *shape*, not by index.** `title | 2h | High | due Mon`
+   splits on `|`, then each remaining cell is read by the same extractors as prose, so a missing
+   column shifts nothing. A `|` in a title is therefore not supported — the review table edits the
+   row, and the alternative (guessing which cell is a title) is the kind of guess this parser exists
+   to avoid.
+5. **A real em dash survives; the scraps of a cut fragment do not.** `W2D1 — Auth bypass` keeps its
+   dash, while `practice — 30m — high` tidies to `practice`: runs of dashes left behind by a removed
+   fragment collapse, and the result is trimmed at the edges.
+
+## D-90 — A bulk commit *is* the single-capture path, and a rejected row leaves the batch open · PROPOSED (2026-12-13)
+
+The review table's commit has two jobs that pull against each other: create many tasks quickly,
+and never let one bad row cost the owner the twenty good ones. Two rules keep both true.
+
+1. **Each row is created by `tasks_service.create` under a savepoint.** No second write path, so a
+   bulk row obeys precedence, gates, grid and vocabulary exactly as a single capture does (AGT-1);
+   `begin_nested` means a row that raises after writing cannot leave half a task behind for the
+   next row to trip over. A row that fails is reported as `rejected` with the error code; the rows
+   before and after it still land (AGT-5).
+2. **A batch with no created rows stays `draft`.** Marking it committed would hide the reason the
+   owner needs to fix a row and retry; the response still reports every rejection.
+3. **The LLM fills fields, never the calendar.** A subject the model supplies might carry a
+   `default_calendar`, but resolving that here would give the model a second way to choose a
+   calendar; the parser's subject default is the only inferred calendar (SET-3), and the review row
+   shows `no_calendar` for the owner to set in one click.
+4. **`source` is `nl` or `bulk` on this path.** The table's third value, `agent`, belongs to the
+   agent bulk path in the last slice; accepting it now would store batches the agent contract did
+   not create.
+
+## D-91 — One bulk endpoint, two modes; held bulk rows wait in the same review table · PROPOSED (2026-12-13)
+
+`POST /tasks/bulk` carries the owner's parse (D-90) and the agent's commit, because the plan names
+one path and the difference is only which side answers first.
+
+1. **`mode` discriminates the body and the status.** `parse` answers 201 with the draft batch;
+   `commit` answers 200 with per-row results, or **202** with a held proposal. The route is
+   documented as a union, and returning an explicit `JSONResponse` keeps the right status on each
+   branch instead of forcing one code for both.
+2. **`batch_max` comes from the token, not from the request.** A token with no row (`actor`
+   constructed in-process) falls back to `settings.agent.default_batch_max`; the limit is checked
+   before anything is stored, so a too-large batch leaves no orphan batch or proposal
+   (422 `BATCH_TOO_LARGE` with `{batch_max, rows}`).
+3. **The held path stores the batch as well as the proposal.** CAP-4 asks for parity: the owner
+   should approve bulk rows in the same table a paste produces, so the rows live in
+   `import_batch(source='agent', status='draft')` and the proposal carries only its id. Approving
+   replays `capture_bulk.commit` with the agent's own actor, which is why the result reports
+   `created`/`rejected` counts rather than a second creation path (AGT-1).
+4. **The auto-approved path stores no batch.** AGT-11 makes review optional, not mandatory: once
+   the token may write, an extra draft row set would be a second thing to keep clean, and the
+   per-row results already say what landed.
+5. **Auto-approval is stamped on the records.** The bulk path replaces the actor with
+   `auto_approved=True` only when `tasks.create` is in the token's `auto_approve`, so the AUTO
+   marker (AGT-7) is data on each task rather than a property inferred later.
+6. **Row numbers must be unique.** They are the review table's identity and the dependency
+   vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.
+
+## D-92 — Discovery runs inside `POST /calendars/discover`, and calendars stay owner-only · PROPOSED (2026-12-13)
+
+The endpoint catalogue has listed `POST /api/v1/calendars/discover` since the plan was written, but
+IN-03 shipped only the GET, the PATCH and the `discover_calendars` job the OAuth callback queues —
+so the documented route answered 405. With `FAKE_GOOGLE=1` no callback can run at all, which left a
+fresh install with **no calendars**: every task stayed `TASK_BLOCKED_NO_CALENDAR` and the planner
+produced nothing.
+
+1. **The route runs the pass in the request, synchronously.** The owner clicking "refresh" wants
+   the list when the request returns, not a queue entry; `discover()` is one provider call plus a
+   handful of upserts, and the callback's job path stays as it is for the connect flow.
+2. **Discovery still guesses nothing** (SET-2): a new calendar arrives with `read_meetings` and
+   `writable` false, and the routing flags stay the owner's to set.
+3. **Calendars stay owner-only, and the catalogue's `A:read` note is the stale side.** IN-03's
+   router refuses agents on both the GET and this POST (`FORBIDDEN_SCOPE`), and its test pins that;
+   exposing the list to agent tokens is a permission decision, not a bug fix, so it is recorded here
+   for the owner rather than changed in this PR.
+  
+## D-93 — The worker runs `replan`, and nothing enqueues a kind without a handler · PROPOSED (2026-12-13)
+
+`enqueue_replan` is called after every mutating action (28 call sites) and by the calendar sync,
+but `worker/__main__.HANDLERS` only registered `discover_calendars` and `sync_calendar`. Every
+re-plan therefore failed with `UnknownJobKind` after three attempts: D-29's instant re-plan never
+ran, and only the hourly `hourly_plan` pass kept the schedule roughly current. A live end-to-end
+showed the failing row in the job table.
+
+1. **`replan` has a handler that calls `planning.run` with the merged payload.** The trigger and
+   the `released` intervals travel from `enqueue_replan` through the queue, so the planner gets the
+   same hints the action meant it to have; `planning.run` already applies what is safe
+   (`auto_apply`), which is what makes an edit reach Google in seconds.
+2. **Two enqueues were removed rather than given fake handlers.** `planning.run` enqueued the
+   `push` job for plan approval and `apply` enqueued `push` on failure and `notion_mirror` after a
+   successful apply. Neither kind has a handler because the notification dispatcher (WK-04/IN-10)
+   and the Notion mirror (IN-08) do not exist yet; a queue entry that can only fail trains everyone
+   to ignore the job table. The owning packages add their enqueue back when their handler lands,
+   which is the same rule `worker/schedules.py` already states for timed jobs.
+3. **A test now refuses the class.** `test_every_enqueued_job_kind_has_a_handler` scans `src/` for
+   `enqueue(session, "<kind>"` literals and asserts each kind is in `HANDLERS`, and that the scan
+   found at least `replan` (so the guard cannot pass by scanning nothing).
+
+## D-94 — The dev owner address is sign-in-able, and a missing session secret is named · PROPOSED (2026-12-13)
+
+D-44's fallback address was `owner@localhost`, which `MagicLinkIn` rejects: its validator wants a
+dot in the domain (`email must be a single valid address`). A fresh install — no `.env`, so no
+`OWNER_EMAIL` — therefore could not sign in at all, and the first request instead died as an
+anonymous `500 INTERNAL_ERROR` because `sessions.SessionTokenError` (raised when
+`APP_SESSION_SECRET` is empty) had no mapping in the auth router.
+
+1. **`DEV_OWNER_EMAIL` is now `owner@tartib.local`.** It passes the schema, it is obviously a
+   development address, and `scheduler-cli seed` prints it so the owner knows where the link goes.
+   D-44's rule (blank `OWNER_EMAIL` seeds a placeholder and names it) is unchanged; only the value
+   is.
+2. **A missing `APP_SESSION_SECRET` answers `500 AUTH_NOT_CONFIGURED` with the reason.** The
+   deps layer already mapped `SessionTokenError`; the magic-link route now does too, so the failure
+   names the missing variable instead of surfacing as an internal error.
+3. **`.env.example` explains the secret.** The file shipped with an empty `APP_SESSION_SECRET` and
+   no hint; the comment now says what an empty value costs and gives the `openssl rand -hex 32`
+   one-liner. Generating the file automatically belongs to the dev-stack tooling, not to this fix.
+
+## D-95 — An overlap is refused before Google is touched, not discovered at COMMIT · PROPOSED (2026-12-13)
+
+`placement_no_overlap` is declared `DEFERRABLE INITIALLY DEFERRED` (0001), so a change set that
+claims an occupied interval is only rejected when the request's transaction commits — inside the
+middleware, after `apply` had already written to Google and after its own `IntegrityError` handler
+had been passed. A live end-to-end reproduced it: `POST /plan/apply` answered **500** with
+`psycopg.errors.ExclusionViolation … conflicting key value violates exclusion constraint
+"placement_no_overlap"` for a 30-minute interval that an active placement already held.
+
+1. **`apply` pre-checks the change set before the provider call** (`_assert_no_overlap`): every
+   non-delete target is compared with the active placements of its calendar inside the covered
+   window, and with the other targets in the same set. A collision raises the documented
+   `409 APPLY_CONFLICT`; nothing is written to Google and nothing is left half-applied.
+2. **Placements the same change set removes are not conflicts.** Moving a block from one task to
+   another is a delete plus a create on the same interval; the deferred constraint sees the removal
+   by commit time, so the check ignores rows the set deletes. A *re-applied* create — an already
+   applied run sent again — is a conflict, which is the case the 500 came from.
+3. **The flush backstop got a savepoint.** If a constraint still fires while projecting, the
+   existing handler's calendar rollback now runs on a usable session instead of an aborted
+   transaction.

@@ -28,16 +28,22 @@ from scheduler.api.errors import (
     validation_error_handler,
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
+from scheduler.api.routers.agent import router as agent_router
 from scheduler.api.routers.auth import router as auth_router
+from scheduler.api.routers.calendars import router as calendars_router
+from scheduler.api.routers.capture import router as capture_router
 from scheduler.api.routers.decisions import router as decisions_router
+from scheduler.api.routers.google import router as google_router
 from scheduler.api.routers.habits import router as habits_router
 from scheduler.api.routers.logs import router as logs_router
+from scheduler.api.routers.onboarding import router as onboarding_router
 from scheduler.api.routers.placements import router as placements_router
 from scheduler.api.routers.plan import router as plan_router
 from scheduler.api.routers.prayers import router as prayers_router
 from scheduler.api.routers.read_models import router as read_models_router
 from scheduler.api.routers.secrets import router as secrets_router
 from scheduler.api.routers.settings import router as settings_router
+from scheduler.api.routers.sync import router as sync_router
 from scheduler.api.routers.tasks import router as tasks_router
 from scheduler.api.routers.test_support import router as test_support_router
 from scheduler.api.routers.undo import router as undo_router
@@ -140,16 +146,34 @@ def create_app() -> FastAPI:
             },
             {"name": "plan", "description": "Dry-run schedule proposals and their review history."},
             {"name": "vocab", "description": "Owner-managed field vocabularies."},
+            {
+                "name": "google",
+                "description": "The Google account connection, its token health and disconnection.",
+            },
+            {
+                "name": "calendars",
+                "description": "Discovered calendars, their routing flags and the routing table.",
+            },
+            {
+                "name": "sync",
+                "description": "Inbound Google Calendar sync: meetings, user moves and orphans.",
+            },
         ],
         lifespan=lifespan,
     )
     app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
+    app.include_router(agent_router)
     app.include_router(auth_router)
     app.include_router(decisions_router)
+    app.include_router(google_router)
+    app.include_router(calendars_router)
+    app.include_router(capture_router)
+    app.include_router(sync_router)
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)
+    app.include_router(onboarding_router)
     app.include_router(prayers_router)
     app.include_router(read_models_router)
     app.include_router(plan_router)

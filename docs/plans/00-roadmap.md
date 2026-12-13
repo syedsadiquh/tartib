@@ -164,14 +164,68 @@ Note: in M3, `scheduler-cli seed --dev-calendars` creates the fake calendars (02
 so plans can be applied end-to-end before real Google exists.
 
 ## M5 — Real Google (IN-05 also registers its `calendar_sync` job in WK-02's schedule)  →  release `v0.6.0`
-- [ ] IN-02 OAuth connect/status/disconnect —
-- [ ] IN-03 Calendar discovery & routing —
-- [ ] IN-05 Inbound sync —
-- [ ] IN-15 Google push notifications (two-way sync) —
-- [ ] BE-25 Onboarding support —
-- [ ] IN-12 LLM client —
-- [ ] BE-21 Agent tokens, scopes, proposals —
-- [ ] BE-22 NL capture & bulk import (needed by WEB-14) —
+- [x] IN-02 OAuth connect/status/disconnect — `integrations/google/oauth.py` owns the PKCE
+  handshake, the id_token check, refresh and revoke, each network call behind a seam so tests
+  drive the real paths; `services/google.py` stores the tokens encrypted (D-77), keeps a refresh
+  token Google did not re-issue, and audits `connect`/`disconnect` without recording a token.
+  The callback answers with a redirect, never a JSON error, because it is the browser's landing
+  page; an `invalid_grant` on refresh marks the row `revoked` so the UI can prompt a reconnect.
+- [x] IN-03 Calendar discovery & routing — `integrations/google/calendars.py` lists the account
+  through the port; `services/calendars.py` upserts by `google_calendar_id` with `read_meetings`
+  and `writable` false on a new calendar (no guessing), clears `writable` when Google demotes the
+  role, and resolves `calendars.seed_names` plus subject `meta.default_calendar` names to ids by
+  exact case-insensitive summary — an unmatched name stays a name and shows as unrouted.
+  `GET /calendars`, `GET /calendars/routing` and `PATCH /calendars/{id}` expose it; the OAuth
+  callback queues `discover_calendars`, the first job kind registered outside the cron list.
+- [x] IN-05 Inbound sync — `services/calendar_sync.py` reads every enabled calendar the app reads
+  or writes under the same advisory lock as apply, incrementally where a sync token exists and
+  over the planning window otherwise, falling back to a full read on `410 GONE`. A meeting becomes
+  an `external_event` unless it is declined or cancelled; a block the owner moved in Google is
+  pinned (`owner='user'`, `PINNED_LEFT_ALONE` in the log, CAL-3); one they deleted is released;
+  a stray app event is recorded in `calendar_orphan` and never deleted directly. Any change queues
+  a debounced `calendar_change` re-plan. `POST /sync/calendar` runs it on demand and the
+  `calendar_sync` job runs it every `google.sync_interval_min`.
+- [x] IN-15 Google push notifications (two-way sync) — the port gained `watch_events`/`stop_channel`
+  (real client, fake and `WatchHandle`), `services/calendar_watch.py` opens one channel per
+  calendar that is read or written, renews inside a 48-hour margin and stops the channel it
+  replaces; `POST /api/v1/google/webhook` authenticates on the channel id plus a sha256 token
+  hash, answers 200 to the `sync` handshake, and queues one debounced `sync_calendar` job for
+  `exists`/`not_exists`; the daily `google_watch_renew` job keeps channels alive and an
+  unhealthy watch drops polling to one minute; disconnecting Google stops every channel (D-84).
+- [x] BE-25 Onboarding support — `GET /onboarding/state` reads the four flags in
+  `settings.general.onboarded_steps` (a missing flag counts as not done) and `POST
+  /onboarding/step` writes one through the audited settings writer, so the settings audit trail
+  names who finished it; `GET /onboarding/habit-suggestions` reads the planning window of every
+  calendar the app reads or writes, groups the instances by `recurringEventId` and proposes the
+  median duration, the weekdays, the earliest start and latest end with 30 minutes of slack and
+  the most common start time. Nothing is created until the owner accepts (D-85).
+- [x] IN-12 LLM client — `integrations/llm.py` posts `{base_url}/chat/completions` through httpx
+  with `response_format=json_object`, `temperature=0` and the settings timeout, and folds every
+  failure (transport, non-200, non-JSON, empty choices) into one `LlmUnavailable`;
+  `services/capture/llm_parse.py` renders `services/capture/prompt.txt` with today, the timezone
+  and the enabled vocabulary keys, reads the API key from the secret store and returns
+  `LlmParseResult(rows, used, error)` so BE-22 can fall back and still report `llm_used=false`.
+  Only the model and the token counts are logged (D-86).
+- [x] BE-21 Agent tokens, scopes, limits, proposals — `sch_` tokens are stored as sha256 plus a
+  display prefix and shown once; `auth/scopes.py` allows exactly read, tasks.create, tasks.edit,
+  blocks.move and plan.apply and rejects tasks.delete/habits/settings by name; `api/deps.py`
+  resolves `Authorization: Bearer` into `agent:<name>` (401 unknown or revoked, 429 with
+  `Retry-After` past the hourly limit or the daily row cap) and requires `read` on safe methods;
+  `services/agents.gate` executes a mutating call marked auto-approved, or stores the exact payload
+  as an `agent_proposal` and answers 202; approving replays it through the same service with
+  `auto_approved=false`, so the record carries AI but not AUTO; the owner-only token, activity and
+  proposal routes round it out (D-87).
+- [x] BE-22 NL capture & bulk import (needed by WEB-14) — `services/capture/parser.py` reads one
+  line into a `DraftRow` (duration rounded to the slot grid, priority words, `before|by|due`
+  deadlines in the settings zone, subject → its default calendar and effort, `after <title>`
+  dependencies among the rows of one paste) and splits a paste on lines, bullets, numbered lists
+  and `|` columns (D-89); `services/capture/bulk.py` stores a paste as a draft `import_batch` with
+  the review header's stats, edits one row and recomputes its issues, commits each included row
+  through `tasks_service.create` under a savepoint with per-row `created`/`rejected` and optional
+  `then_plan`, and discards a draft (D-90); `POST /tasks/bulk` `mode=commit` is the agent's
+  one-shot path — `batch_max` enforced, written at once when `tasks.create` is auto-approved, else
+  a `bulk_create` proposal beside an `import_batch(source='agent')` the owner approves in the same
+  review table (D-91).
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [ ] WEB-01 Tokens, fonts, theme —

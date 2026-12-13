@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,8 +17,11 @@ from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
 from scheduler.models import OWNER_ID, Calendar, Job, Placement, Task, VocabItem
+from scheduler.seed.defaults import DEFAULT_TIMEZONE
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
+
+TZ = ZoneInfo(DEFAULT_TIMEZONE)
 
 
 @pytest.fixture()
@@ -151,7 +155,7 @@ def test_dependencies_must_exist_and_incomplete_ones_gate(client: TestClient) ->
 
 
 def test_deferred_tasks_report_the_deferred_gate(client: TestClient) -> None:
-    future = (now().date() + timedelta(days=3)).isoformat()
+    future = (now().astimezone(TZ).date() + timedelta(days=3)).isoformat()
     task = _create(client, title="Renew passport", est_min=30, deferred_until=future)
 
     assert task["deferred_until"] == future
@@ -613,13 +617,13 @@ def test_defer_keeps_the_deadline_unless_asked(client: TestClient) -> None:
 
 def test_defer_rejects_the_past_and_can_skip_the_debounce(client: TestClient, db_engine) -> None:
     task = _create(client, title="Later", est_min=30)
-    yesterday = (now() - timedelta(days=1)).date()
+    yesterday = (now().astimezone(TZ) - timedelta(days=1)).date()
 
     past = client.post(f"/api/v1/tasks/{task['id']}/defer", json={"until": yesterday.isoformat()})
     assert past.status_code == 422
     assert past.json()["error"]["code"] == "DEFER_IN_PAST"
 
-    today = now().date()
+    today = now().astimezone(TZ).date()
     immediate = client.post(
         f"/api/v1/tasks/{task['id']}/defer",
         json={"until": today.isoformat(), "replan_now": True},

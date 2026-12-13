@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -253,3 +253,119 @@ def test_apply_rolls_back_provider_writes_when_later_op_fails(
         port.event(calendar.google_calendar_id, event_id).status == "cancelled"
         for event_id in ("fake-event-1",)
     )
+
+
+def test_apply_refuses_a_change_that_overlaps_an_active_placement(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An overlap is a 409 the caller can act on, never an unhandled database error."""
+    run, task, calendar = _apply_fixture(db_session)
+    # The same interval is already taken by an active placement on the same calendar.
+    start = datetime.fromisoformat("2026-12-14T10:00:00+05:30")
+    db_session.add(
+        Placement(
+            user_id=OWNER_ID,
+            ref_type="task",
+            ref_id=task.id,
+            kind="task_chunk",
+            local_date=start.date(),
+            start_at=start,
+            end_at=start + timedelta(minutes=30),
+            calendar_id=calendar.id,
+            owner="engine",
+            pinned=False,
+            status="active",
+            created_by="engine",
+            updated_by="engine",
+        )
+    )
+    db_session.commit()
+    port = reset_fake_calendar_port([CalendarInfo("tasks-test", "Tasks", None, "owner")], tz=UTC)
+    monkeypatch.setattr("scheduler.services.apply.get_calendar_port", lambda _session: port)
+
+    response = client.post(
+        "/api/v1/plan/apply",
+        json={"plan_run_id": str(run.id), "accept": ["create-test-change"], "confirm": True},
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "APPLY_CONFLICT"
+
+
+def test_apply_may_reuse_an_interval_that_the_same_change_set_deletes(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Moving a block from one task to another is not a conflict: delete first, then insert."""
+    run, task, calendar = _apply_fixture(db_session)
+    other = Task(
+        user_id=OWNER_ID,
+        title="Older task",
+        est_min=30,
+        priority_key="normal",
+        split_key="atomic",
+        calendar_id=calendar.id,
+        min_chunk_min=30,
+        created_by="user",
+        updated_by="user",
+    )
+    db_session.add(other)
+    db_session.flush()
+    start = datetime.fromisoformat("2026-12-14T10:00:00+05:30")
+    held = Placement(
+        user_id=OWNER_ID,
+        ref_type="task",
+        ref_id=other.id,
+        kind="task_chunk",
+        local_date=start.date(),
+        start_at=start,
+        end_at=start + timedelta(minutes=30),
+        calendar_id=calendar.id,
+        owner="engine",
+        pinned=False,
+        status="active",
+        created_by="engine",
+        updated_by="engine",
+    )
+    db_session.add(held)
+    db_session.flush()
+    removal = {
+        **run.changes[0],
+        "id": "delete-held",
+        "kind": "delete",
+        "group_key": f"task:{other.id}",
+        "ref_id": str(other.id),
+        "placement_id": str(held.id),
+        "from_interval": {
+            "start": "2026-12-14T10:00:00+05:30",
+            "end": "2026-12-14T10:30:00+05:30",
+        },
+        "to_interval": None,
+        "delta_min": -30,
+        "requires": [],
+    }
+    run.changes = [removal, run.changes[0]]
+    run.summary = {
+        "create": 1,
+        "move": 0,
+        "resize": 0,
+        "delete": 1,
+        "safe": 0,
+        "ask": 2,
+        "flags": 0,
+    }
+    db_session.commit()
+    port = reset_fake_calendar_port([CalendarInfo("tasks-test", "Tasks", None, "owner")], tz=UTC)
+    monkeypatch.setattr("scheduler.services.apply.get_calendar_port", lambda _session: port)
+
+    response = client.post(
+        "/api/v1/plan/apply",
+        json={
+            "plan_run_id": str(run.id),
+            "accept": ["delete-held", "create-test-change"],
+            "confirm": True,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    rows = db_session.scalars(select(Placement).where(Placement.calendar_id == calendar.id)).all()
+    assert sorted(row.status for row in rows) == ["active", "removed"]

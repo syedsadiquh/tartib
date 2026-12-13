@@ -20,9 +20,12 @@ from scheduler.engine.timeutil import ceil_to_grid
 from scheduler.integrations.google.fake import FakeCalendarPort
 from scheduler.integrations.google.port import CalendarInfo, EventBody
 from scheduler.models import OWNER_ID, Calendar, Job, Placement, PrayerInstance
+from scheduler.seed.defaults import DEFAULT_TIMEZONE
 from scheduler.seed.seeder import seed
 from scheduler.services import prayers as prayer_service
 from scheduler.services.actor import ActorContext
+
+TZ = ZoneInfo(DEFAULT_TIMEZONE)
 
 
 @pytest.fixture()
@@ -85,7 +88,7 @@ def test_mark_prayed_truncates_block_and_undo_restores_it(
     calendar_id: UUID,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    today = now().date()
+    today = now().astimezone(TZ).date()
     response = client.get("/api/v1/prayers", params={"date": today.isoformat()})
     assert response.status_code == 200, response.text
     fajr = next(item for item in response.json()["prayers"] if item["name"] == "fajr")
@@ -161,7 +164,7 @@ def test_calendar_write_failure_leaves_prayer_and_placement_unchanged(
     calendar_id: UUID,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    today = now().astimezone(ZoneInfo("Asia/Kolkata")).date()
+    today = now().astimezone(TZ).date()
     response = client.get("/api/v1/prayers", params={"date": today.isoformat()})
     fajr = next(item for item in response.json()["prayers"] if item["name"] == "fajr")
     prayer_id = UUID(fajr["id"])

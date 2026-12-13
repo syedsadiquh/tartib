@@ -29,7 +29,7 @@ from scheduler.models import (
     Task,
 )
 from scheduler.schemas.plan import PlanRunOut
-from scheduler.services import calendar_writer, jobs, planning
+from scheduler.services import calendar_writer, planning
 from scheduler.services.actor import ActorContext, stamp
 from scheduler.services.calendar_writer import ApplyFailed, Op
 from scheduler.services.settings import get_settings
@@ -254,11 +254,8 @@ def _record_failed_apply(
                 auto_approved=actor.auto_approved,
             )
         )
-        jobs.enqueue(
-            repair_session,
-            "push",
-            {"kind": "apply_failed", "plan_run_id": str(run.id)},
-        )
+        # No notification is enqueued for this failure: the dispatcher owns that kind and
+        # does not exist yet (WK-04/IN-10, D-93). The EngineLog row above is the record.
 
 
 def _repair_restored_ids(session: Session, restored_event_ids: dict[UUID, str], port: Any) -> None:
@@ -439,6 +436,7 @@ def apply(
                     "target": target,
                 }
             )
+        _assert_no_overlap(session, plans)
         journal = calendar_writer.execute(ops, port)
     except ApplyFailed as exc:
         result = calendar_writer.rollback(exc.journal, port)
@@ -583,15 +581,67 @@ def apply(
     if not remaining:
         run.applied_at = now()
     try:
-        session.flush()
+        # The savepoint keeps the session usable if a constraint still fires here, so the
+        # compensation below can write (an aborted transaction would refuse the rollback).
+        with session.begin_nested():
+            session.flush()
     except IntegrityError as exc:
         rollback_result = calendar_writer.rollback(journal, port)
         _repair_restored_ids(session, rollback_result.restored_event_ids, port)
         raise ApplyError(
             "APPLY_CONFLICT", "The plan conflicts with an active placement.", 409
         ) from exc
-    jobs.enqueue(session, "notion_mirror", {"plan_run_id": str(run.id)})
+    # The Notion mirror (IN-08) is not built yet; its job kind has no handler, so enqueueing
+    # it here would only produce a failing row per apply (D-93).
     return planning.to_out(run)
+
+
+def _assert_no_overlap(session: Session, plans: list[dict[str, Any]]) -> None:
+    """Refuse a change set that would claim an interval another placement holds.
+
+    The ``placement_no_overlap`` exclusion constraint is ``DEFERRABLE INITIALLY DEFERRED``, so a
+    collision is only reported at COMMIT — in the request middleware, outside this function's
+    handler — and the request died as a 500 after Google had already been written to. Checking
+    before the provider call turns it into the documented 409 and leaves the calendar untouched
+    (D-95). Rows this same change set deletes are not a conflict: the deferred check sees them as
+    removed by the time it runs.
+    """
+    wanted: list[tuple[UUID, datetime, datetime, UUID]] = []
+    removing: set[UUID] = set()
+    for item in plans:
+        if item["change"]["kind"] == "delete":
+            removing.add(item["placement_id"])
+            continue
+        if item["target"] is None:
+            continue
+        start, end = item["target"]
+        wanted.append((item["calendar"].id, start, end, item["placement_id"]))
+    if not wanted:
+        return
+    # A change this set removes frees its interval in the same transaction (the exclusion
+    # constraint is deferred), so its row is not a conflict; a re-applied create is.
+    touched = {placement_id for _calendar, _start, _end, placement_id in wanted} | removing
+    window_start = min(start for _calendar, start, _end, _pid in wanted)
+    window_end = max(end for _calendar, _start, end, _pid in wanted)
+    existing = session.scalars(
+        select(Placement).where(
+            Placement.calendar_id.in_({calendar for calendar, _s, _e, _p in wanted}),
+            Placement.status == "active",
+            Placement.start_at < window_end,
+            Placement.end_at > window_start,
+        )
+    ).all()
+    conflict = ApplyError("APPLY_CONFLICT", "The plan conflicts with an active placement.", 409)
+    for row in existing:
+        if row.id in touched:
+            continue
+        for calendar_id, start, end, _pid in wanted:
+            if row.calendar_id == calendar_id and row.start_at < end and start < row.end_at:
+                raise conflict
+    ordered = sorted(wanted, key=lambda item: (item[0], item[1], item[3].hex))
+    for first, second in zip(ordered, ordered[1:], strict=False):
+        if first[0] == second[0] and second[1] < first[2] and first[1] < second[2]:
+            raise conflict
 
 
 def auto_apply(session: Session, plan_run_id: UUID) -> PlanRunOut | None:

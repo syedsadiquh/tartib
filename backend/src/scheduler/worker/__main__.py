@@ -13,13 +13,22 @@ from scheduler.db import session_scope
 from scheduler.models import OWNER_ID, AppSetting
 from scheduler.seed.seeder import seed_on_startup
 from scheduler.worker.queue import JobHandler, poll
-from scheduler.worker.schedules import register
+from scheduler.worker.schedules import (
+    discover_calendars_job,
+    register,
+    replan_job,
+    sync_calendar_job,
+)
 
 logger = logging.getLogger(__name__)
 
 # Schedules are registered by WK-02 and later packages. Keep the registry explicit so
 # an unimplemented job kind is retried and eventually reported as failed, never dropped.
-HANDLERS: dict[str, JobHandler] = {}
+HANDLERS: dict[str, JobHandler] = {
+    "discover_calendars": discover_calendars_job,
+    "sync_calendar": sync_calendar_job,
+    "replan": replan_job,
+}
 
 
 def scheduler_timezone() -> ZoneInfo:

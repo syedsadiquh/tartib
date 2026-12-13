@@ -38,6 +38,30 @@ RATE_LIMIT_WINDOW_MIN = 60
 #: Entropy, in bytes, of session and magic-link tokens (BE-03).
 AUTH_TOKEN_BYTES = 32
 
+#: Google push channel lifetime we request, in seconds (IN-15; the provider's maximum).
+GOOGLE_WATCH_TTL_SEC = 604800
+
+#: A channel this close to expiry is renewed before Google drops it (IN-15).
+GOOGLE_WATCH_RENEW_HOURS = 48
+
+#: Entropy, in bytes, of the channel token Google echoes back to the webhook (IN-15).
+GOOGLE_CHANNEL_TOKEN_BYTES = 32
+
+#: Entropy, in bytes, of an agent token's random part (BE-21).
+AGENT_TOKEN_BYTES = 32
+
+#: Agent request rows kept in the rolling-hour window for the rate limit (BE-21).
+AGENT_RATE_WINDOW_MIN = 60
+
+#: Delay before the webhook's queued sync runs, so Google's write lands first (IN-15).
+GOOGLE_WATCH_SYNC_DELAY_SEC = 1
+
+#: Polling fallback while push channels are unhealthy (IN-15).
+GOOGLE_WATCH_FALLBACK_INTERVAL_MIN = 1
+
+#: Slack around a suggested habit window, on each side of the recurring series (BE-25).
+ONBOARDING_WINDOW_PAD_MIN = 30
+
 #: Master-key length behind ``APP_ENCRYPTION_KEY`` and the AES-256 key derived from it (D-77).
 SECRET_KEY_BYTES = 32
 

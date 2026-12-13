@@ -4,6 +4,150 @@
  */
 
 export interface paths {
+    "/api/v1/agent/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List agent tokens
+         * @description Every token, active and revoked. The plaintext is never returned after creation.
+         */
+        get: operations["list_tokens_api_v1_agent_tokens_get"];
+        put?: never;
+        /**
+         * Create an agent token
+         * @description Mints a `sch_` token and returns the plaintext **once**. Scopes are the five grantable permissions; `auto_approve` must be a subset and decides which mutating calls run without a proposal. Deleting tasks, editing habits and settings are not scopes and are rejected by name (AGT-3). Limits default to the `agent` settings section.
+         */
+        post: operations["create_token_api_v1_agent_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an agent token
+         * @description Scopes, auto-approve, limits and the name. Removing a scope also drops it from `auto_approve`. A rename does not rewrite history: records already written keep the old `agent:<name>` actor string (AGT-6).
+         */
+        patch: operations["patch_token_api_v1_agent_tokens__token_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/agent/tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an agent token
+         * @description Forward-only (AGT-9): the token stops working immediately, the row stays, and every record it wrote keeps its AI/AUTO markers.
+         */
+        post: operations["revoke_token_api_v1_agent_tokens__token_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the agent activity feed
+         * @description The last N requests across every token (or one, with `token_id`), newest first, each with whether it ran (`AUTO`) or was stored as a proposal (`HELD`).
+         */
+        get: operations["read_activity_api_v1_agent_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List held agent proposals
+         * @description Actions an agent asked for that its token may not auto-approve. `status=pending` by default; pass `status=` to read decided history.
+         */
+        get: operations["list_proposals_api_v1_agent_proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/proposals/{proposal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a held action
+         * @description Replays the stored payload through the service that owns its kind, with actor `agent:<name>` and `auto_approved=false`, so the record carries the AI marker and not the AUTO one (AGT-1, AGT-6, AGT-7).
+         */
+        post: operations["approve_proposal_api_v1_agent_proposals__proposal_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/proposals/{proposal_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a held action
+         * @description Refuses the proposal; nothing reaches the schedule or Google.
+         */
+        post: operations["reject_proposal_api_v1_agent_proposals__proposal_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/magic-link": {
         parameters: {
             query?: never;
@@ -334,6 +478,328 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the Google authorization flow
+         * @description Creates a single-use `state` (valid ten minutes) with a PKCE verifier and returns the Google consent URL. The browser navigates there; the callback finishes the handshake. Requires the Google client id and secret to be configured (environment or Settings → Secrets).
+         */
+        post: operations["connect_api_v1_google_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish the Google authorization flow
+         * @description Verifies `state` (single use, ten minutes), exchanges the code, stores the tokens encrypted and redirects to the settings screen with `?connected=1` or `?error=<code>`. This route is the redirect target, so it authenticates through the state alone.
+         */
+        get: operations["callback_api_v1_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/google/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report the Google connection
+         * @description SET-1 token health: whether an account is connected, its address, granted scopes, the access-token expiry, when it last worked and the last error. Tokens are never returned.
+         */
+        get: operations["status_api_v1_google_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/google/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect the Google account
+         * @description Revokes the grant at Google (best effort), deletes the stored tokens and audits the removal. Requires `confirm: true`; without it the API answers 409 `CONFIRM_REQUIRED`. Scheduled events already written to Google are left in place — the owner chooses separately whether to delete them (IN-05).
+         */
+        post: operations["disconnect_api_v1_google_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/google/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Google push notification
+         * @description Public endpoint called by Google, not by a browser: it authenticates through the channel id and the token we sent with `events.watch`, so it takes no session. An unknown channel, a stopped channel and a bad token all answer 404 and queue nothing — Google must learn nothing about which check failed. The `sync` handshake answers 200 only; `exists`/`not_exists` queue a debounced per-calendar sync and answer immediately, because Google retries slow endpoints.
+         */
+        post: operations["webhook_api_v1_google_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List discovered calendars
+         * @description SET-2: every calendar on the connected Google account with its colour, access role and the routing flags the owner set. A newly discovered calendar is listed with `read_meetings` and `writable` both false — discovery never guesses.
+         */
+        get: operations["list_calendars_api_v1_calendars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendars/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover calendars now
+         * @description Upserts every calendar on the connected account and re-resolves the routing names (SET-2). A newly discovered calendar keeps `read_meetings` and `writable` false — discovery never guesses which calendar is safe to write. The OAuth callback queues the same work as a job; this endpoint runs it in the request so the Settings screen can refresh on demand, including with `FAKE_GOOGLE=1` where no callback can happen.
+         */
+        post: operations["discover_calendars_api_v1_calendars_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendars/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the routing table
+         * @description One row per block kind (prayers, qada, habits) and per subject: the calendar it routes to, or `calendar_id: null` while the name is unresolved (SET-3 leaves capture unrouted rather than guessing). Edit these through `PATCH /settings/calendars` or the subject vocabulary.
+         */
+        get: operations["routing_table_api_v1_calendars_routing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendars/{calendar_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a calendar's routing flags
+         * @description SET-2: tick which calendars feed meetings (including read-only work calendars), which may be written, whether their events count as busy, and whether the calendar is used at all. `writable` is refused with 422 for a calendar whose Google role is `reader` or `freeBusyReader`.
+         */
+        patch: operations["patch_calendar_api_v1_calendars__calendar_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/capture/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse one captured line
+         * @description Reads a single line with the deterministic parser and returns the draft row it implies: duration, priority, deadline, subject and that subject's calendar and effort, with `issues` naming what it could not decide. Nothing is stored. With `use_llm` and `llm.enabled`, the model fills only the fields the parser left empty; a timeout falls back silently and reports `llm_used=false` with `llm_error`.
+         */
+        post: operations["parse_line_api_v1_capture_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk-capture tasks: parse a paste, or commit rows in one call
+         * @description **`mode=parse`** (201) splits a paste (lines, bullets, numbered lists, `|` columns), stores the rows as a draft `import_batch` and returns them with the header's stats; nothing is created until the batch is committed.
+         *
+         *     **`mode=commit`** is the agent's one-shot path (CAP-4): rows go straight in, at most the caller's `batch_max` (422 `BATCH_TOO_LARGE`), one task per row through the same create service, with a per-row answer. A token whose `tasks.create` is **not** auto-approved gets **202** `{status: held, proposal_id, batch_id}` instead: the rows are stored as an `import_batch(source='agent')` so the owner reviews the same table a paste produces, and approving the proposal replays it.
+         */
+        post: operations["bulk_tasks_api_v1_tasks_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a review batch
+         * @description The stored rows plus the stats, so a reload shows the same table.
+         */
+        get: operations["read_batch_api_v1_import_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/rows/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit one review row
+         * @description Only the fields sent change. Vocabulary keys are validated against the settings, and `issues` is recomputed: filling the estimate clears `missing_estimate`, setting a calendar clears `no_calendar`. `include` untick a row without deleting it.
+         */
+        patch: operations["edit_row_api_v1_import_batches__batch_id__rows__row__patch"];
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a review batch
+         * @description Creates one task per included row (or exactly `rows`) through the ordinary create service, so a bulk row obeys every rule a single capture does. The answer is per row (`created` with its task id, or `rejected` with the error code) and a partial failure never rolls back the rows that succeeded (AGT-5). With `then_plan`, the planner runs afterwards and its run id comes back — the 'Commit & preview plan' button.
+         */
+        post: operations["commit_batch_api_v1_import_batches__batch_id__commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a review batch
+         * @description Throws the draft away; nothing was created, so nothing is undone.
+         */
+        post: operations["discard_batch_api_v1_import_batches__batch_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync the calendar now
+         * @description Reads every enabled calendar the app is configured to read or write, incrementally where a sync token exists and over the planning window otherwise. Meetings become obstacles, a block the owner moved in Google becomes pinned (CAL-3), a block they deleted is released, and a stray app event is recorded for review rather than deleted (IN-05). Any change queues a debounced re-plan (RPL-1). Passing `calendar_id` syncs just that calendar.
+         */
+        post: operations["sync_calendar_api_v1_sync_calendar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks": {
         parameters: {
             query?: never;
@@ -624,6 +1090,78 @@ export interface paths {
         };
         /** List entity activity history */
         get: operations["get_activity_api_v1_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the first-run steps
+         * @description The first-run flow (wireframe 05): which steps are done and, for the last one, habits
+         *     proposed from the recurring series already in the owner's calendars. Nothing is created by
+         *     reading a suggestion — accepting one is an ordinary `POST /api/v1/habits`.
+         *
+         *     A step that was never touched counts as not done.
+         */
+        get: operations["read_state_api_v1_onboarding_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a first-run step done
+         * @description The first-run flow (wireframe 05): which steps are done and, for the last one, habits
+         *     proposed from the recurring series already in the owner's calendars. Nothing is created by
+         *     reading a suggestion — accepting one is an ordinary `POST /api/v1/habits`.
+         *
+         *     Writes through the audited settings writer, so `updated_by` and the settings audit trail record who finished the step.
+         */
+        post: operations["mark_step_api_v1_onboarding_step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/habit-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest habits from recurring calendar events
+         * @description The first-run flow (wireframe 05): which steps are done and, for the last one, habits
+         *     proposed from the recurring series already in the owner's calendars. Nothing is created by
+         *     reading a suggestion — accepting one is an ordinary `POST /api/v1/habits`.
+         *
+         *     Reads the next planning window of every calendar the app reads or writes, groups the instances by `recurringEventId`, and proposes the median duration, the weekdays it lands on, the earliest start and latest end with 30 minutes of slack, and the most common start time. Local times use the settings timezone.
+         */
+        get: operations["read_habit_suggestions_api_v1_onboarding_habit_suggestions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1266,6 +1804,203 @@ export interface components {
             /** Items */
             items: components["schemas"]["ActivityItemOut"][];
         };
+        /** AgentActivityOut */
+        AgentActivityOut: {
+            /** Activity */
+            activity: components["schemas"]["AgentActivityRowOut"][];
+        };
+        /**
+         * AgentActivityRowOut
+         * @description One request the token made, with what it produced.
+         */
+        AgentActivityRowOut: {
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Method */
+            method: string;
+            /** Path */
+            path: string;
+            /** Status */
+            status: number;
+            /** Rows */
+            rows: number;
+            /**
+             * Held
+             * @description True when the action was stored as a proposal (202).
+             */
+            held: boolean;
+        };
+        /**
+         * AgentProposalOut
+         * @description An action an agent asked for and the owner has not answered yet.
+         */
+        AgentProposalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Token Id
+             * Format: uuid
+             */
+            token_id: string;
+            /** Scope */
+            scope: string;
+            /** Kind */
+            kind: string;
+            /** Summary */
+            summary: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Status */
+            status: string;
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+        };
+        /** AgentProposalsOut */
+        AgentProposalsOut: {
+            /** Proposals */
+            proposals: components["schemas"]["AgentProposalOut"][];
+        };
+        /**
+         * AgentTokenCreatedOut
+         * @description The one response that carries the plaintext token.
+         */
+        AgentTokenCreatedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /** Scopes */
+            scopes: string[];
+            /** Auto Approve */
+            auto_approve: string[];
+            /** Rate Limit Per Hour */
+            rate_limit_per_hour: number;
+            /** Daily Cap */
+            daily_cap: number;
+            /** Batch Max */
+            batch_max: number;
+            /** Status */
+            status: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Token
+             * @description Shown once; store it now, it cannot be read again.
+             */
+            token: string;
+        };
+        /**
+         * AgentTokenIn
+         * @description Create a token; limits default to the ``agent`` settings section.
+         */
+        AgentTokenIn: {
+            /** Name */
+            name: string;
+            /**
+             * Scopes
+             * @description Any of read, tasks.create, tasks.edit, blocks.move, plan.apply.
+             */
+            scopes: string[];
+            /**
+             * Auto Approve
+             * @description Scopes this token may use without approval; a subset of `scopes`.
+             */
+            auto_approve?: string[];
+            /** Rate Limit Per Hour */
+            rate_limit_per_hour?: number | null;
+            /** Daily Cap */
+            daily_cap?: number | null;
+            /** Batch Max */
+            batch_max?: number | null;
+        };
+        /**
+         * AgentTokenOut
+         * @description A token as it is listed; the plaintext is not recoverable.
+         */
+        AgentTokenOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /** Scopes */
+            scopes: string[];
+            /** Auto Approve */
+            auto_approve: string[];
+            /** Rate Limit Per Hour */
+            rate_limit_per_hour: number;
+            /** Daily Cap */
+            daily_cap: number;
+            /** Batch Max */
+            batch_max: number;
+            /** Status */
+            status: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AgentTokenPatch
+         * @description Edit a token; the actor string of already-written records keeps the old name.
+         */
+        AgentTokenPatch: {
+            /** Name */
+            name?: string | null;
+            /** Scopes */
+            scopes?: string[] | null;
+            /** Auto Approve */
+            auto_approve?: string[] | null;
+            /** Rate Limit Per Hour */
+            rate_limit_per_hour?: number | null;
+            /** Daily Cap */
+            daily_cap?: number | null;
+            /** Batch Max */
+            batch_max?: number | null;
+        };
+        /** AgentTokensOut */
+        AgentTokensOut: {
+            /** Tokens */
+            tokens: components["schemas"]["AgentTokenOut"][];
+        };
         /** AuditItemOut */
         AuditItemOut: {
             /** Id */
@@ -1296,6 +2031,69 @@ export interface components {
             items: components["schemas"]["AuditItemOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * BatchCommitIn
+         * @description Commit the included rows — or exactly `rows` — into tasks.
+         */
+        BatchCommitIn: {
+            /**
+             * Rows
+             * @description Row numbers to commit; omitted means every included row.
+             */
+            rows?: number[] | null;
+            /**
+             * Then Plan
+             * @description Run the planner after committing.
+             * @default false
+             */
+            then_plan: boolean;
+        };
+        /**
+         * BatchCommitOut
+         * @description Per-row results, and the plan run when `then_plan` was asked for.
+         */
+        BatchCommitOut: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Status */
+            status: string;
+            /** Results */
+            results: components["schemas"]["RowResult"][];
+            /** Plan Run Id */
+            plan_run_id?: string | null;
+        };
+        /**
+         * BatchStats
+         * @description The numbers the review table's header shows before anything is written.
+         */
+        BatchStats: {
+            /** Parsed */
+            parsed: number;
+            /**
+             * Complete
+             * @description Rows with an estimate, a priority and a calendar.
+             */
+            complete: number;
+            /** Missing Est */
+            missing_est: number;
+            /** No Calendar */
+            no_calendar: number;
+            /**
+             * Will Schedule
+             * @description Complete rows the planner can place.
+             */
+            will_schedule: number;
+            /**
+             * Will Flag
+             * @description Rows that land in the inbox needing a decision.
+             */
+            will_flag: number;
+            /** Dependencies */
+            dependencies: number;
         };
         /** BlockOut */
         BlockOut: {
@@ -1373,6 +2171,137 @@ export interface components {
             subtitle: string;
             /** Rule */
             rule?: string | null;
+        };
+        /**
+         * BulkCommitIn
+         * @description `mode: commit` — the agent's one-shot path: rows in, tasks out (CAP-4, AGT-5, AGT-11).
+         */
+        BulkCommitIn: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "commit";
+            /**
+             * Rows
+             * @description Draft rows; `row` numbers must be unique.
+             */
+            rows: components["schemas"]["DraftRow"][];
+        };
+        /**
+         * BulkCommitOut
+         * @description Either the per-row outcomes, or the proposal the owner must approve first.
+         */
+        BulkCommitOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "held";
+            /** Results */
+            results?: components["schemas"]["RowResult"][];
+            /**
+             * Proposal Id
+             * @description Set when the token may not auto-approve bulk creation.
+             */
+            proposal_id?: string | null;
+            /**
+             * Batch Id
+             * @description The review batch stored beside a held proposal (CAP-4 parity).
+             */
+            batch_id?: string | null;
+        };
+        /**
+         * BulkParseIn
+         * @description `mode: parse` — store a paste as a draft batch and return the review table.
+         */
+        BulkParseIn: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "parse";
+            /** Text */
+            text: string;
+            /**
+             * Source
+             * @default bulk
+             * @enum {string}
+             */
+            source: "nl" | "bulk";
+        };
+        /**
+         * CalendarOut
+         * @description One discovered calendar with its per-calendar routing rules.
+         */
+        CalendarOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Google Calendar Id */
+            google_calendar_id: string;
+            /** Summary */
+            summary: string;
+            /** Label */
+            label?: string | null;
+            /** Color */
+            color: string;
+            /** Access Role */
+            access_role: string;
+            /** Read Meetings */
+            read_meetings: boolean;
+            /** Writable */
+            writable: boolean;
+            /** Treat As Busy */
+            treat_as_busy: boolean;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /**
+         * CalendarPatchIn
+         * @description SET-2: the owner decides which calendars feed meetings and which may be written.
+         */
+        CalendarPatchIn: {
+            /** Label */
+            label?: string | null;
+            /** Read Meetings */
+            read_meetings?: boolean | null;
+            /** Writable */
+            writable?: boolean | null;
+            /** Treat As Busy */
+            treat_as_busy?: boolean | null;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /**
+         * CaptureParseIn
+         * @description One line to read, optionally with the model's second opinion (CAP-7).
+         */
+        CaptureParseIn: {
+            /** Text */
+            text: string;
+            /**
+             * Use Llm
+             * @description Only used when `llm.enabled` is true.
+             * @default false
+             */
+            use_llm: boolean;
+        };
+        /**
+         * CaptureParseOut
+         * @description The draft row plus whether the model was asked and what it said if not.
+         */
+        CaptureParseOut: {
+            draft: components["schemas"]["DraftRow"];
+            /**
+             * Llm Used
+             * @default false
+             */
+            llm_used: boolean;
+            /** Llm Error */
+            llm_error?: string | null;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -1632,12 +2561,124 @@ export interface components {
             fully_placed: boolean;
         };
         /**
+         * DiscoveryOut
+         * @description What one discovery pass changed.
+         */
+        DiscoveryOut: {
+            /** Calendars */
+            calendars: number;
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /**
+             * Resolved
+             * @description Names that resolved to a calendar id, keyed by route or `subject:<key>`.
+             */
+            resolved?: {
+                [key: string]: string;
+            };
+        };
+        /**
          * DisplayNameIn
          * @description The only profile field the owner can change.
          */
         DisplayNameIn: {
             /** Display Name */
             display_name: string;
+        };
+        /**
+         * DraftPatch
+         * @description An edit to one draft row; only the fields sent change (like `TaskPatch`).
+         */
+        DraftPatch: {
+            /** Title */
+            title?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Est Min */
+            est_min?: number | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Subject Key */
+            subject_key?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Split Key */
+            split_key?: string | null;
+            /**
+             * Include
+             * @description Unticked rows are skipped by a commit.
+             */
+            include?: boolean | null;
+        };
+        /**
+         * DraftRow
+         * @description One parsed line: the fields it filled, the ones it could not, and why.
+         */
+        DraftRow: {
+            /**
+             * Row
+             * @description 1-based position in the paste; dependencies refer to it.
+             */
+            row: number;
+            /** Title */
+            title: string;
+            /**
+             * Est Min
+             * @description On the slot grid; `null` when absent.
+             */
+            est_min?: number | null;
+            /**
+             * Est Source
+             * @description `parsed`, `last_similar`, or `null` when there is no estimate.
+             */
+            est_source?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /**
+             * Deadline
+             * @description Local date; the time is the default.
+             */
+            deadline?: string | null;
+            /** Subject Key */
+            subject_key?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /**
+             * Calendar Inferred
+             * @description True when the subject's default set it, never a guess.
+             * @default false
+             */
+            calendar_inferred: boolean;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Split Key */
+            split_key?: string | null;
+            /** Depends On Rows */
+            depends_on_rows?: number[];
+            /** Depends On Task Ids */
+            depends_on_task_ids?: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Issues
+             * @description `missing_estimate`, `no_calendar`, `unknown_unit`; the review table's flags.
+             */
+            issues?: string[];
+            /**
+             * Include
+             * @description Unticked rows are skipped by a commit.
+             * @default true
+             */
+            include: boolean;
         };
         /** EngineLogItemOut */
         EngineLogItemOut: {
@@ -1732,6 +2773,54 @@ export interface components {
              * Format: date-time
              */
             end: string;
+        };
+        /**
+         * GoogleConnectOut
+         * @description The consent URL the browser navigates to.
+         */
+        GoogleConnectOut: {
+            /**
+             * Auth Url
+             * @description Google consent URL carrying the PKCE state.
+             */
+            auth_url: string;
+        };
+        /**
+         * GoogleDisconnectIn
+         * @description Disconnecting drops the stored tokens, so it needs an explicit confirmation.
+         */
+        GoogleDisconnectIn: {
+            /**
+             * Confirm
+             * @description Must be `true`; the UI asks first.
+             * @default false
+             */
+            confirm: boolean;
+        };
+        /**
+         * GoogleStatusOut
+         * @description SET-1 token health: who is connected, with which scopes, and whether it still works.
+         */
+        GoogleStatusOut: {
+            /** Connected */
+            connected: boolean;
+            /** Email */
+            email?: string | null;
+            /** Scopes */
+            scopes?: string[];
+            /**
+             * Status
+             * @description `connected`, `expired`, `revoked` or `error`; `null` when never connected.
+             */
+            status?: string | null;
+            /** Token Expires At */
+            token_expires_at?: string | null;
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Redirect Uri */
+            redirect_uri: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2001,6 +3090,54 @@ export interface components {
             message: string;
         };
         /**
+         * HabitSuggestionOut
+         * @description A recurring series the owner already keeps, proposed as a habit (read-only).
+         */
+        HabitSuggestionOut: {
+            /** Name */
+            name: string;
+            /**
+             * Weekdays
+             * @description ISO weekday numbers (1 = Monday).
+             */
+            weekdays: number[];
+            /**
+             * Ideal Min
+             * @description Median occurrence length inside the window, in minutes.
+             */
+            ideal_min: number;
+            /**
+             * Min Min
+             * @description `habit_defaults.min_min`, capped at `ideal_min`.
+             */
+            min_min: number;
+            /**
+             * Not Before
+             * Format: time
+             */
+            not_before: string;
+            /**
+             * Not After
+             * Format: time
+             */
+            not_after: string;
+            /**
+             * Ideal Time
+             * Format: time
+             */
+            ideal_time: string;
+        };
+        /**
+         * HabitSuggestionsOut
+         * @description Suggestions from the planning window; nothing is stored until the owner accepts.
+         */
+        HabitSuggestionsOut: {
+            /** Window Days */
+            window_days: number;
+            /** Suggestions */
+            suggestions: components["schemas"]["HabitSuggestionOut"][];
+        };
+        /**
          * HealthResponse
          * @description Liveness response used by deployment probes.
          */
@@ -2010,6 +3147,24 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * ImportBatchOut
+         * @description A stored paste and its rows.
+         */
+        ImportBatchOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Rows */
+            rows: components["schemas"]["DraftRow"][];
+            stats: components["schemas"]["BatchStats"];
         };
         /** IntervalOut */
         IntervalOut: {
@@ -2107,6 +3262,35 @@ export interface components {
             countdown_min: number;
             /** Progress Pct */
             progress_pct: number;
+        };
+        /**
+         * OnboardingStateOut
+         * @description Which first-run steps are done; `done` is true only when all four are.
+         */
+        OnboardingStateOut: {
+            /** Steps */
+            steps: {
+                [key: string]: boolean;
+            };
+            /** Done */
+            done: boolean;
+        };
+        /**
+         * OnboardingStepIn
+         * @description Mark one step done (or undone, if the owner goes back).
+         */
+        OnboardingStepIn: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "google" | "location" | "office_hours" | "calendars_habits";
+            /**
+             * Done
+             * @description `false` clears a step the owner re-opened.
+             * @default true
+             */
+            done: boolean;
         };
         /**
          * PasskeyLoginIn
@@ -2574,6 +3758,17 @@ export interface components {
             actions: string[];
         };
         /**
+         * ProposalDecisionOut
+         * @description Outcome of approving or rejecting a proposal.
+         */
+        ProposalDecisionOut: {
+            proposal: components["schemas"]["AgentProposalOut"];
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
          * RecurrenceIn
          * @description Template rule materialised into plain instances by the worker (D-20).
          */
@@ -2594,6 +3789,48 @@ export interface components {
             until?: string | null;
             /** Count */
             count?: number | null;
+        };
+        /**
+         * RoutingRowOut
+         * @description One row of the routing table: a block kind or a subject, and its calendar.
+         */
+        RoutingRowOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prayers" | "qada" | "habits" | "subject";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /**
+             * Calendar Name
+             * @description `null` while the route is unresolved (shown as unrouted).
+             */
+            calendar_name?: string | null;
+        };
+        /**
+         * RowResult
+         * @description What happened to one row at commit time (AGT-5: per-row, never all-or-nothing).
+         */
+        RowResult: {
+            /** Row */
+            row: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "rejected";
+            /** Task Id */
+            task_id?: string | null;
+            /**
+             * Reason
+             * @description The error code when rejected.
+             */
+            reason?: string | null;
         };
         /**
          * SecretSetIn
@@ -2814,6 +4051,35 @@ export interface components {
         SubtaskToggleOut: {
             task: components["schemas"]["TaskOut"];
             undo: components["schemas"]["UndoOut"];
+        };
+        /**
+         * SyncIn
+         * @description Sync every routed calendar, or just one.
+         */
+        SyncIn: {
+            /**
+             * Calendar Id
+             * @description Omit to sync every enabled calendar the app reads or writes.
+             */
+            calendar_id?: string | null;
+        };
+        /**
+         * SyncOut
+         * @description What the pass touched, so the UI can say why the plan changed.
+         */
+        SyncOut: {
+            /** Calendars */
+            calendars: number;
+            /** Events */
+            events: number;
+            /** Changed */
+            changed: number;
+            /** Owned */
+            owned: number;
+            /** Orphans */
+            orphans: number;
+            /** Replan Queued */
+            replan_queued: boolean;
         };
         /**
          * TaskActionOut
@@ -3359,6 +4625,548 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_tokens_api_v1_agent_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTokensOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_token_api_v1_agent_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTokenCreatedOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The name is already taken. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A scope is unknown or never grantable. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_token_api_v1_agent_tokens__token_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTokenPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTokenOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No such token. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A scope is unknown or never grantable. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revoke_token_api_v1_agent_tokens__token_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTokenOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_activity_api_v1_agent_activity_get: {
+        parameters: {
+            query?: {
+                token_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentActivityOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_proposals_api_v1_agent_proposals_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProposalsOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the owner may manage agent access. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_proposal_api_v1_agent_proposals__proposal_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalDecisionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reject_proposal_api_v1_agent_proposals__proposal_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalDecisionOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     request_magic_link_api_v1_auth_magic_link_post: {
         parameters: {
             query?: never;
@@ -4485,6 +6293,1223 @@ export interface operations {
             };
             /** @description The request conflicts with current state or key use. */
             409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    connect_api_v1_google_connect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleConnectOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may connect Google. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Google client credentials are not set. */
+            503: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    callback_api_v1_google_callback_get: {
+        parameters: {
+            query: {
+                /** @description OAuth state minted by `POST /connect`. */
+                state: string;
+                /** @description Authorization code from Google. */
+                code?: string | null;
+                /** @description Google error code, if consent failed. */
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect back to the settings screen. */
+            302: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            307: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_google_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStatusOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may read the connection. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_google_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDisconnectIn"];
+            };
+        };
+        responses: {
+            /** @description The connection was removed. */
+            204: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may disconnect Google. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Google account is connected. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The confirmation flag is missing. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    webhook_api_v1_google_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification accepted (or ignored). */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unknown channel or bad token. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_calendars_api_v1_calendars_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOut"][];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may read calendars. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    discover_calendars_api_v1_calendars_discover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may discover calendars. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Google refused the listing. */
+            502: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    routing_table_api_v1_calendars_routing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRowOut"][];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may read the routing table. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_calendar_api_v1_calendars__calendar_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                calendar_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOut"];
+                };
+            };
+            /** @description The request body is invalid. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may change calendars. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The calendar does not exist. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The calendar is read-only on the Google account. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    parse_line_api_v1_capture_parse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureParseOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    bulk_tasks_api_v1_tasks_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkParseIn"] | components["schemas"]["BulkCommitIn"];
+            };
+        };
+        responses: {
+            /** @description `mode=commit`: per-row outcomes. */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCommitOut"];
+                };
+            };
+            /** @description `mode=parse`: the draft batch. */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description `mode=commit`: held for the owner's approval. */
+            202: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCommitOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_batch_api_v1_import_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_row_api_v1_import_batches__batch_id__rows__row__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+                row: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    commit_batch_api_v1_import_batches__batch_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCommitOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    discard_batch_api_v1_import_batches__batch_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    sync_calendar_api_v1_sync_calendar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SyncIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Only the user may trigger a sync. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The calendar does not exist. */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;
@@ -6089,6 +9114,134 @@ export interface operations {
             };
             /** @description Request validation failed. */
             400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_state_api_v1_onboarding_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    mark_step_api_v1_onboarding_step_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The step name is not one of the four. */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_habit_suggestions_api_v1_onboarding_habit_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitSuggestionsOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;
