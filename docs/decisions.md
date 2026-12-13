@@ -1481,3 +1481,24 @@ webhook lookup. `integrations/google/watch.py` is not created; the plan file rec
 4. **States other than `exists`/`not_exists` are acknowledged, not refused.** Google retries any
    non-2xx and a retry storm on an unknown state would be worse than an ignored ping; the
    `sync` handshake and anything unrecognised answer 200 with no side effect.
+
+## D-85 — `CalendarEvent` carries `recurring_event_id`, and onboarding reads it read-only · PROPOSED (2026-12-13)
+
+BE-25's habit suggestions need Google's `recurringEventId` to collapse expanded instances into one
+series, and the port's `CalendarEvent` did not carry it: IN-04 lists the fields but the field only
+matters to this package, so it was added rather than derived twice from `extendedProperties`.
+
+1. **`recurring_event_id: str | None = None` on `CalendarEvent`, parsed by the real client.** It
+   defaults to `None`, so every existing construction (fake, tests, sync) keeps working without a
+   value that lies.
+2. **Suggestions read; they never write.** The endpoint scans enabled calendars the app reads or
+   writes, groups the instances in the planning window by series id, and returns proposal rows.
+   Accepting one is the ordinary `POST /api/v1/habits`, so there is no second creation path to
+   validate or audit.
+3. **The window slack is a constant, not a setting.** The 30-minute `not_before`/`not_after`
+   padding (`ONBOARDING_WINDOW_PAD_MIN`) is a presentation heuristic, not a scheduling rule the
+   owner tunes; `habit_defaults.min_min` still caps `min_min`, and `planning_window_days` sets how
+   far ahead the scan looks.
+4. **Cancelled, all-day and one-off events are skipped.** A cancelled instance must not vote on a
+   weekday, an all-day series has no clock window to suggest, and a one-off event is a task, not a
+   habit.

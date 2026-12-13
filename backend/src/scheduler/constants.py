@@ -53,6 +53,9 @@ GOOGLE_WATCH_SYNC_DELAY_SEC = 1
 #: Polling fallback while push channels are unhealthy (IN-15).
 GOOGLE_WATCH_FALLBACK_INTERVAL_MIN = 1
 
+#: Slack around a suggested habit window, on each side of the recurring series (BE-25).
+ONBOARDING_WINDOW_PAD_MIN = 30
+
 #: Master-key length behind ``APP_ENCRYPTION_KEY`` and the AES-256 key derived from it (D-77).
 SECRET_KEY_BYTES = 32
 

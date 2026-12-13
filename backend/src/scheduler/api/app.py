@@ -34,6 +34,7 @@ from scheduler.api.routers.decisions import router as decisions_router
 from scheduler.api.routers.google import router as google_router
 from scheduler.api.routers.habits import router as habits_router
 from scheduler.api.routers.logs import router as logs_router
+from scheduler.api.routers.onboarding import router as onboarding_router
 from scheduler.api.routers.placements import router as placements_router
 from scheduler.api.routers.plan import router as plan_router
 from scheduler.api.routers.prayers import router as prayers_router
@@ -168,6 +169,7 @@ def create_app() -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(habits_router)
     app.include_router(logs_router)
+    app.include_router(onboarding_router)
     app.include_router(prayers_router)
     app.include_router(read_models_router)
     app.include_router(plan_router)

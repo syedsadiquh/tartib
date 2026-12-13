@@ -192,7 +192,13 @@ so plans can be applied end-to-end before real Google exists.
   hash, answers 200 to the `sync` handshake, and queues one debounced `sync_calendar` job for
   `exists`/`not_exists`; the daily `google_watch_renew` job keeps channels alive and an
   unhealthy watch drops polling to one minute; disconnecting Google stops every channel (D-84).
-- [ ] BE-25 Onboarding support —
+- [x] BE-25 Onboarding support — `GET /onboarding/state` reads the four flags in
+  `settings.general.onboarded_steps` (a missing flag counts as not done) and `POST
+  /onboarding/step` writes one through the audited settings writer, so the settings audit trail
+  names who finished it; `GET /onboarding/habit-suggestions` reads the planning window of every
+  calendar the app reads or writes, groups the instances by `recurringEventId` and proposes the
+  median duration, the weekdays, the earliest start and latest end with 30 minutes of slack and
+  the most common start time. Nothing is created until the owner accepts (D-85).
 - [ ] IN-12 LLM client —
 - [ ] BE-21 Agent tokens, scopes, proposals —
 - [ ] BE-22 NL capture & bulk import (needed by WEB-14) —

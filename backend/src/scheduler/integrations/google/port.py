@@ -52,6 +52,8 @@ class CalendarEvent:
     response_status: str | None
     status: str
     private: dict[str, str] = field(default_factory=dict)
+    #: Set on every instance of a recurring event (Google's ``recurringEventId``).
+    recurring_event_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -191,6 +191,11 @@ class GoogleCalendarClient:
                         response_status=self_attendee.get("responseStatus"),
                         status=str(item.get("status", "confirmed")),
                         private={str(key): str(value) for key, value in private.items()},
+                        recurring_event_id=(
+                            str(item["recurringEventId"])
+                            if isinstance(item.get("recurringEventId"), str)
+                            else None
+                        ),
                     )
                 )
             page_token = result.get("nextPageToken")
