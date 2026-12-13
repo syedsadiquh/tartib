@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.base import BaseScheduler  # type: ignore[import-untyped]
@@ -26,8 +27,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from scheduler.clock import now
 from scheduler.db import SessionLocal
-from scheduler.models import ScheduledRun
-from scheduler.services import habits, planning, prayers
+from scheduler.models import Job, ScheduledRun
+from scheduler.services import calendar_sync, calendar_watch, calendars, habits, planning, prayers
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 from scheduler.worker.queue import session_scope_from
@@ -162,18 +163,86 @@ SPECS: tuple[JobSpec, ...] = (
 )
 
 
+def discover_calendars(session: Session) -> None:
+    """IN-03: refresh the calendar list; queued by the OAuth callback, not on a timer."""
+    result = calendars.discover(ActorContext("user"), session)
+    logger.info(
+        "calendar discovery: %d found, %d new, %d resolved",
+        result.calendars,
+        result.created,
+        len(result.resolved),
+    )
+
+
+def discover_calendars_job(session: Session, _job: Job) -> None:
+    """Queue entry point for ``discover_calendars``."""
+    discover_calendars(session)
+
+
+def sync_calendars(session: Session) -> None:
+    """IN-05: read the calendars on the sync interval and re-plan when something moved."""
+    summary = calendar_sync.sync_all(ENGINE_ACTOR, session)
+    logger.info(
+        "calendar sync: %d calendars, %d events, %d changed",
+        summary.calendars,
+        summary.events,
+        summary.changed,
+    )
+
+
+def sync_calendar(session: Session, calendar_id: UUID) -> None:
+    """IN-05 for one calendar — the push-notification path (IN-15 step 3)."""
+    summary = calendar_sync.sync_calendar_by_id(ENGINE_ACTOR, session, calendar_id)
+    logger.info("calendar sync (one): %d events, %d changed", summary.events, summary.changed)
+
+
+def sync_calendar_job(session: Session, job: Job) -> None:
+    """Queue entry point for ``sync_calendar``: the webhook's per-calendar sync."""
+    sync_calendar(session, UUID(str(job.payload["calendar_id"])))
+
+
+def renew_watches(session: Session) -> None:
+    """IN-15: open or renew a push channel for every calendar that needs one."""
+    summary = calendar_watch.ensure_watches(ENGINE_ACTOR, session)
+    logger.info(
+        "google watches: %d calendars, %d opened, %d renewed, %d failed",
+        summary.calendars,
+        summary.opened,
+        summary.renewed,
+        summary.failed,
+    )
+
+
 def _fire(spec: JobSpec, factory: sessionmaker[Session]) -> None:
     """APScheduler entry point: stamp the firing time, then run the handler tracked."""
     run_tracked(spec.name, now(), spec.handler, factory=factory)
+
+
+def sync_interval_minutes(factory: sessionmaker[Session]) -> int:
+    """IN-15: the configured interval, or the 1-minute fallback while a watch is unhealthy."""
+    with session_scope_from(factory) as session:
+        return calendar_watch.sync_interval_minutes(session)
 
 
 def register(
     scheduler: BaseScheduler,
     *,
     factory: sessionmaker[Session] = SessionLocal,
-    specs: tuple[JobSpec, ...] = SPECS,
+    specs: tuple[JobSpec, ...] | None = None,
 ) -> None:
     """Add every implemented job to ``scheduler`` with the NFR-3 job options."""
+    if specs is None:
+        specs = SPECS + (
+            JobSpec(
+                "calendar_sync",
+                sync_calendars,
+                {"trigger": "interval", "minutes": sync_interval_minutes(factory)},
+            ),
+            # IN-15: renew push channels daily, well inside the 48-hour renewal margin.
+            JobSpec(
+                "google_watch_renew", renew_watches, {"trigger": "cron", "hour": 3, "minute": 20}
+            ),
+        )
     for spec in specs:
         scheduler.add_job(
             _fire,

@@ -21,6 +21,7 @@ from scheduler.clock import set_fixed
 from scheduler.models import OWNER_ID, Heartbeat, Job, PlanRun
 from scheduler.seed.seeder import seed
 from scheduler.services import (
+    calendar_sync,
     day_overrides,
     decisions,
     habits,
@@ -45,6 +46,16 @@ EXEMPT_ROUTES: dict[str, str] = {
     "/api/v1/auth/passkeys/{passkey_id}": "auth only; no schedule data",
     "/api/v1/auth/sessions/{session_id}": "auth only; no schedule data",
     "/api/v1/settings/secrets/{name}": "credentials only; no schedule data",
+    "/api/v1/google/connect": "connection admin; the schedule is untouched until IN-03",
+    "/api/v1/google/disconnect": "connection admin; stored events stay until deleted",
+    "/api/v1/google/webhook": "queues a calendar sync (IN-15); the sync queues the replan itself",
+    "/api/v1/onboarding/step": "first-run bookkeeping only; no schedule data",
+    "/api/v1/agent/tokens": "token management only; no schedule data",
+    "/api/v1/agent/tokens/{token_id}": "token management only; no schedule data",
+    "/api/v1/agent/tokens/{token_id}/revoke": "token management only; no schedule data",
+    "/api/v1/agent/proposals/{proposal_id}/approve": "replays the held action, which replans",
+    "/api/v1/agent/proposals/{proposal_id}/reject": "refusing writes no schedule state",
+    "/api/v1/calendars/{calendar_id}": "routing flags only; a calendar change replans on sync",
     "/api/v1/settings/precedence/preview": "read-only what-if; nothing is written",
     "/api/v1/plan/run": "dry run; the planner itself does not replan",
     "/api/v1/plan/apply": "the replan consumer; applying must not queue another replan",
@@ -66,6 +77,7 @@ REPLAN_SERVICES: tuple[tuple[str, ModuleType], ...] = (
     ("/api/v1/vocab", vocab),
     ("/api/v1/decisions", decisions),
     ("/api/v1/day-overrides", day_overrides),
+    ("/api/v1/sync", calendar_sync),
     ("/api/v1/undo", undo),
 )
 

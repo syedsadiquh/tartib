@@ -5,14 +5,16 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope
 from scheduler.constants import API_PREFIX
+from scheduler.schemas.agent import HeldOut
 from scheduler.schemas.plan import PlanApplyIn, PlanRejectIn, PlanRunIn, PlanRunOut, PlanRunsOut
+from scheduler.services import agents, planning
 from scheduler.services import apply as apply_service
-from scheduler.services import planning
 from scheduler.services.actor import ActorContext
 
 router = APIRouter(prefix=f"{API_PREFIX}/plan", tags=["plan"])
@@ -49,7 +51,21 @@ def apply_plan(
     payload: PlanApplyIn,
     actor: Annotated[ActorContext, Depends(get_actor)],
     session: Annotated[Session, Depends(get_session)],
-) -> PlanRunOut:
+) -> PlanRunOut | Response:
+    decision = agents.gate(
+        actor,
+        session,
+        scope="plan.apply",
+        kind="plan_apply",
+        payload={"plan_run_id": str(payload.plan_run_id), "accept": list(payload.accept)},
+        summary=f"Apply plan run {payload.plan_run_id}",
+    )
+    if isinstance(decision, agents.Held):
+        return JSONResponse(
+            status_code=202,
+            content=HeldOut(proposal_id=decision.proposal_id).model_dump(mode="json"),
+        )
+    actor = decision
     try:
         return apply_service.apply(
             actor,

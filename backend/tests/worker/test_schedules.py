@@ -78,8 +78,10 @@ def test_run_tracked_keeps_the_failed_row_when_the_handler_half_wrote(
 
 
 def test_register_only_schedules_jobs_whose_handler_exists(
-    factory: sessionmaker[Session],
+    factory: sessionmaker[Session], db_session: Session
 ) -> None:
+    seed(db_session)
+    db_session.commit()
     scheduler = BackgroundScheduler(timezone=IST)
     schedules.register(scheduler, factory=factory)
     scheduler.start(paused=True)
@@ -88,10 +90,18 @@ def test_register_only_schedules_jobs_whose_handler_exists(
     finally:
         scheduler.shutdown(wait=False)
 
-    assert set(jobs) == {"hourly_plan", "prayer_instances", "habit_rollover"}
+    assert set(jobs) == {
+        "hourly_plan",
+        "prayer_instances",
+        "habit_rollover",
+        "calendar_sync",
+        "google_watch_renew",
+    }
     # Each later package registers its own row when its handler lands.
-    for absent in ("calendar_sync", "notifications_tick", "heartbeat", "watchdog"):
+    for absent in ("notifications_tick", "heartbeat", "watchdog", "recurrences"):
         assert absent not in jobs
+    # IN-05: the sync interval is a setting, not a literal in the worker.
+    assert jobs["calendar_sync"].trigger.interval == timedelta(minutes=5)
 
     hourly = jobs["hourly_plan"]
     assert "minute='0'" in str(hourly.trigger)
@@ -173,8 +183,12 @@ def test_habit_rollover_targets_yesterday_in_the_settings_timezone(
     assert called == [("engine", today - timedelta(days=1))]
 
 
-def test_every_registered_job_is_tracked(factory: sessionmaker[Session]) -> None:
+def test_every_registered_job_is_tracked(
+    factory: sessionmaker[Session], db_session: Session
+) -> None:
     """A job added outside ``run_tracked`` would leave the watchdog blind."""
+    seed(db_session)
+    db_session.commit()
     scheduler = BackgroundScheduler(timezone=IST)
     schedules.register(scheduler, factory=factory)
     scheduler.start(paused=True)
@@ -183,6 +197,7 @@ def test_every_registered_job_is_tracked(factory: sessionmaker[Session]) -> None
     finally:
         scheduler.shutdown(wait=False)
 
-    assert [job.func for job in pending] == [schedules._fire] * len(schedules.SPECS)
-    assert {job.id for job in pending} == {spec.name for spec in schedules.SPECS}
+    names = {spec.name for spec in schedules.SPECS} | {"calendar_sync", "google_watch_renew"}
+    assert [job.func for job in pending] == [schedules._fire] * len(pending)
+    assert {job.id for job in pending} == names
     assert len(schedules.SPECS) == len({spec.name for spec in schedules.SPECS})
