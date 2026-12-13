@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -18,8 +18,11 @@ from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
 from scheduler.models import OWNER_ID, Activity, Calendar, DayOverride, Habit, HabitOccurrence
+from scheduler.seed.defaults import DEFAULT_TIMEZONE
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
+
+TZ = ZoneInfo(DEFAULT_TIMEZONE)
 
 
 @pytest.fixture()
@@ -34,7 +37,7 @@ def client(db_engine, db_session: Session, monkeypatch: pytest.MonkeyPatch) -> I
 
 
 def _today():
-    return now().date()
+    return now().astimezone(TZ).date()
 
 
 def _create(client: TestClient, **payload) -> dict:
@@ -326,7 +329,10 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
         )
         assert occurrence is not None
 
-        start = now().replace(hour=18, minute=30, second=0, microsecond=0)
+        # The preview renders a freed block in the placement's own zone, and the row
+        # reads back as UTC, so the block is built in UTC: the assertion below is about
+        # "today", not about an offset.
+        start = datetime.combine(_today(), time(18, 30), tzinfo=UTC)
         session.add(
             Placement(
                 user_id=OWNER_ID,
@@ -355,7 +361,7 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
 
 def test_skip_preview_names_task_enabled_by_freed_time(client: TestClient, db_engine) -> None:
     day = _today()
-    clock.set_fixed(datetime.combine(day, time(12), tzinfo=ZoneInfo("Asia/Kolkata")))
+    clock.set_fixed(datetime.combine(day, time(12), tzinfo=TZ))
     try:
         habit = _create(
             client,
@@ -398,9 +404,7 @@ def test_skip_preview_names_task_enabled_by_freed_time(client: TestClient, db_en
                 "est_min": 30,
                 "priority_key": "high",
                 "calendar_id": calendar_id,
-                "deadline": datetime.combine(
-                    day, time(22), tzinfo=ZoneInfo("Asia/Kolkata")
-                ).isoformat(),
+                "deadline": datetime.combine(day, time(22), tzinfo=TZ).isoformat(),
             },
         )
         assert task.status_code == 201, task.text
