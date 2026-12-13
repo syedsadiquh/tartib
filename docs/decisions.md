@@ -1549,3 +1549,22 @@ BE-21's sketch leaves three loose ends that the model and the existing routes de
    is the same call the UI makes. A replay that fails rolls the transaction back, so the proposal
    stays `pending` (the 422 names the exception type) and the owner can reject it or fix the cause
    and approve again — marking it approved before the action succeeded would lose the retry.
+## D-88 — A freed interval is reported in the settings timezone, not the session zone · PROPOSED (2026-12-13)
+
+`_skip_message` printed the block it frees in the zone the value arrived in: `Placement.start_at`
+is ``timestamptz``, Postgres returns it in the session zone (UTC), and `_freed` passed it straight
+into `FreedIntervalOut`. The owner therefore read **"Frees 13:00–13:45 today"** for a block they
+had at 18:30, and a block late enough in the evening could carry yesterday's or tomorrow's day
+label. Nothing was broken in the database; the presentation lost the offset.
+
+1. **`_freed` converts once, at the boundary.** Both values are moved into
+   `settings.general.timezone` before they reach the DTO, which is the same rule BE-15's placement
+   reads already follow. The message code keeps formatting whatever zone it is handed
+   (`first.start.astimezone(tz)` is now a no-op) and the UI receives `+05:30` offsets instead of
+   UTC ones, so the API stops shipping a value every client has to repair.
+2. **The test builds the block in the owner's zone and asserts the offset.** The previous version
+   put the placement at 18:30 UTC and asserted the message said 18:30 — it pinned the bug as if it
+   were the contract. The assertion now checks `+05:30`, the local date and the local clock, which
+   fails if any of the three regresses.
+3. **No API shape changes.** `FreedIntervalOut.start`/`end` were always timestamps with an offset;
+   only the offset is now the owner's instead of the database session's.
