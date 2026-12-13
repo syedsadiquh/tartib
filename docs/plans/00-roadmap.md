@@ -207,7 +207,10 @@ so plans can be applied end-to-end before real Google exists.
   `LlmParseResult(rows, used, error)` so BE-22 can fall back and still report `llm_used=false`.
   Only the model and the token counts are logged (D-86).
 - [ ] BE-21 Agent tokens, scopes, proposals —
-- [ ] BE-22 NL capture & bulk import (needed by WEB-14) —
+- [ ] BE-22 NL capture & bulk import (needed by WEB-14) — slice 1 of 3 shipped: the
+  deterministic parser in `services/capture/parser.py` with its field extractors, bulk splitting
+  and in-paste dependencies (D-89); the parse/import-batch endpoints and the agent bulk path are
+  still owed, in their own PRs.
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [ ] WEB-01 Tokens, fonts, theme —

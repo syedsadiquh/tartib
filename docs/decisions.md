@@ -1568,3 +1568,31 @@ label. Nothing was broken in the database; the presentation lost the offset.
    fails if any of the three regresses.
 3. **No API shape changes.** `FreedIntervalOut.start`/`end` were always timestamps with an offset;
    only the offset is now the owner's instead of the database session's.
+
+## D-89 — The capture parser reports what it cannot decide, and keeps the words it did not eat · PROPOSED (2026-12-13)
+
+BE-22's parser is the first half of the capture promise: the same line must always parse the same
+way, and the review table must show the owner what the parser *could not* work out. Three readings
+of the sketch needed pinning down.
+
+1. **A number with an unrecognised unit costs the estimate, not the title.** `3 pomodoros of
+   study` yields no `est_min`, an `unknown_unit` issue and the note `parsed "3 pomodoros" as
+   unknown unit`; `1h 45` is *not* that case — an hour word followed by a bare count reads as
+   minutes, because that is how people write it. Words that follow a count without ever meaning a
+   duration (`tomorrow`, weekdays, `next`, articles) are deliberately not reported, or every second
+   line would carry a note.
+2. **Estimates are rounded onto the slot grid before they are stored.** The parser is where a
+   human's "7m" becomes something the planner can place; `NOT_ON_GRID` at commit time would turn a
+   rounding question into a rejected row.
+3. **Dependencies only point backwards, and only inside the paste.** `after <title>` resolves
+   against rows *above* it, by case-insensitive title prefix; a forward reference stays unlinked
+   rather than creating a dependency on a row the owner has not confirmed. Linking to an existing
+   task by prefix needs a session, so that belongs to the bulk service, not this module.
+4. **Column splitting is positional by *shape*, not by index.** `title | 2h | High | due Mon`
+   splits on `|`, then each remaining cell is read by the same extractors as prose, so a missing
+   column shifts nothing. A `|` in a title is therefore not supported — the review table edits the
+   row, and the alternative (guessing which cell is a title) is the kind of guess this parser exists
+   to avoid.
+5. **A real em dash survives; the scraps of a cut fragment do not.** `W2D1 — Auth bypass` keeps its
+   dash, while `practice — 30m — high` tidies to `practice`: runs of dashes left behind by a removed
+   fragment collapse, and the result is trimmed at the edges.
