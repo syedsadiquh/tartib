@@ -29,7 +29,7 @@ from scheduler.models import (
     Task,
 )
 from scheduler.schemas.plan import PlanRunOut
-from scheduler.services import calendar_writer, jobs, planning
+from scheduler.services import calendar_writer, planning
 from scheduler.services.actor import ActorContext, stamp
 from scheduler.services.calendar_writer import ApplyFailed, Op
 from scheduler.services.settings import get_settings
@@ -254,11 +254,8 @@ def _record_failed_apply(
                 auto_approved=actor.auto_approved,
             )
         )
-        jobs.enqueue(
-            repair_session,
-            "push",
-            {"kind": "apply_failed", "plan_run_id": str(run.id)},
-        )
+        # No notification is enqueued for this failure: the dispatcher owns that kind and
+        # does not exist yet (WK-04/IN-10, D-93). The EngineLog row above is the record.
 
 
 def _repair_restored_ids(session: Session, restored_event_ids: dict[UUID, str], port: Any) -> None:
@@ -594,7 +591,8 @@ def apply(
         raise ApplyError(
             "APPLY_CONFLICT", "The plan conflicts with an active placement.", 409
         ) from exc
-    jobs.enqueue(session, "notion_mirror", {"plan_run_id": str(run.id)})
+    # The Notion mirror (IN-08) is not built yet; its job kind has no handler, so enqueueing
+    # it here would only produce a failing row per apply (D-93).
     return planning.to_out(run)
 
 

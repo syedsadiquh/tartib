@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from scheduler.clock import now
 from scheduler.db import SessionLocal
+from scheduler.engine.types import Interval
 from scheduler.models import Job, ScheduledRun
 from scheduler.services import calendar_sync, calendar_watch, calendars, habits, planning, prayers
 from scheduler.services.actor import ActorContext
@@ -199,6 +200,33 @@ def sync_calendar(session: Session, calendar_id: UUID) -> None:
 def sync_calendar_job(session: Session, job: Job) -> None:
     """Queue entry point for ``sync_calendar``: the webhook's per-calendar sync."""
     sync_calendar(session, UUID(str(job.payload["calendar_id"])))
+
+
+def replan(session: Session, job: Job) -> None:
+    """D-29: the debounced re-plan every mutating service queues.
+
+    The payload carries the trigger that won the merge and the intervals the action freed, so
+    the planner sees the same hints the mutation meant it to have. ``planning.run`` persists the
+    plan run and applies whatever is safe (`auto_apply`), which is what makes a task edit reach
+    Google within seconds instead of waiting for the hourly pass.
+    """
+    payload = job.payload or {}
+    released = tuple(
+        Interval(
+            start=datetime.fromisoformat(str(item["start"])),
+            end=datetime.fromisoformat(str(item["end"])),
+        )
+        for item in payload.get("released") or []
+        if isinstance(item, dict) and "start" in item and "end" in item
+    )
+    trigger = str(payload.get("trigger", "task_change"))
+    run = planning.run(ENGINE_ACTOR, session, trigger, released=released)
+    logger.info("replan: %s run %s (%s)", trigger, run.id, run.status)
+
+
+def replan_job(session: Session, job: Job) -> None:
+    """Queue entry point for ``replan``."""
+    replan(session, job)
 
 
 def renew_watches(session: Session) -> None:

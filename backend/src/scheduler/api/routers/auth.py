@@ -117,6 +117,10 @@ def request_magic_link(
         magic_link.request_link(session, email=payload.email)
     except magic_link.RateLimited as exc:
         raise DomainError("RATE_LIMITED", str(exc), 429) from exc
+    except sessions.SessionTokenError as exc:
+        # A dev process with no APP_SESSION_SECRET cannot sign anything; say so instead of
+        # letting the request die as an anonymous 500 (D-94).
+        raise DomainError("AUTH_NOT_CONFIGURED", str(exc), 500) from exc
     return AcceptedOut()
 
 

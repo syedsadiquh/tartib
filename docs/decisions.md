@@ -1644,6 +1644,65 @@ one path and the difference is only which side answers first.
 6. **Row numbers must be unique.** They are the review table's identity and the dependency
    vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.
 
+## D-92 — Discovery runs inside `POST /calendars/discover`, and calendars stay owner-only · PROPOSED (2026-12-13)
+
+The endpoint catalogue has listed `POST /api/v1/calendars/discover` since the plan was written, but
+IN-03 shipped only the GET, the PATCH and the `discover_calendars` job the OAuth callback queues —
+so the documented route answered 405. With `FAKE_GOOGLE=1` no callback can run at all, which left a
+fresh install with **no calendars**: every task stayed `TASK_BLOCKED_NO_CALENDAR` and the planner
+produced nothing.
+
+1. **The route runs the pass in the request, synchronously.** The owner clicking "refresh" wants
+   the list when the request returns, not a queue entry; `discover()` is one provider call plus a
+   handful of upserts, and the callback's job path stays as it is for the connect flow.
+2. **Discovery still guesses nothing** (SET-2): a new calendar arrives with `read_meetings` and
+   `writable` false, and the routing flags stay the owner's to set.
+3. **Calendars stay owner-only, and the catalogue's `A:read` note is the stale side.** IN-03's
+   router refuses agents on both the GET and this POST (`FORBIDDEN_SCOPE`), and its test pins that;
+   exposing the list to agent tokens is a permission decision, not a bug fix, so it is recorded here
+   for the owner rather than changed in this PR.
+  
+## D-93 — The worker runs `replan`, and nothing enqueues a kind without a handler · PROPOSED (2026-12-13)
+
+`enqueue_replan` is called after every mutating action (28 call sites) and by the calendar sync,
+but `worker/__main__.HANDLERS` only registered `discover_calendars` and `sync_calendar`. Every
+re-plan therefore failed with `UnknownJobKind` after three attempts: D-29's instant re-plan never
+ran, and only the hourly `hourly_plan` pass kept the schedule roughly current. A live end-to-end
+showed the failing row in the job table.
+
+1. **`replan` has a handler that calls `planning.run` with the merged payload.** The trigger and
+   the `released` intervals travel from `enqueue_replan` through the queue, so the planner gets the
+   same hints the action meant it to have; `planning.run` already applies what is safe
+   (`auto_apply`), which is what makes an edit reach Google in seconds.
+2. **Two enqueues were removed rather than given fake handlers.** `planning.run` enqueued the
+   `push` job for plan approval and `apply` enqueued `push` on failure and `notion_mirror` after a
+   successful apply. Neither kind has a handler because the notification dispatcher (WK-04/IN-10)
+   and the Notion mirror (IN-08) do not exist yet; a queue entry that can only fail trains everyone
+   to ignore the job table. The owning packages add their enqueue back when their handler lands,
+   which is the same rule `worker/schedules.py` already states for timed jobs.
+3. **A test now refuses the class.** `test_every_enqueued_job_kind_has_a_handler` scans `src/` for
+   `enqueue(session, "<kind>"` literals and asserts each kind is in `HANDLERS`, and that the scan
+   found at least `replan` (so the guard cannot pass by scanning nothing).
+
+## D-94 — The dev owner address is sign-in-able, and a missing session secret is named · PROPOSED (2026-12-13)
+
+D-44's fallback address was `owner@localhost`, which `MagicLinkIn` rejects: its validator wants a
+dot in the domain (`email must be a single valid address`). A fresh install — no `.env`, so no
+`OWNER_EMAIL` — therefore could not sign in at all, and the first request instead died as an
+anonymous `500 INTERNAL_ERROR` because `sessions.SessionTokenError` (raised when
+`APP_SESSION_SECRET` is empty) had no mapping in the auth router.
+
+1. **`DEV_OWNER_EMAIL` is now `owner@tartib.local`.** It passes the schema, it is obviously a
+   development address, and `scheduler-cli seed` prints it so the owner knows where the link goes.
+   D-44's rule (blank `OWNER_EMAIL` seeds a placeholder and names it) is unchanged; only the value
+   is.
+2. **A missing `APP_SESSION_SECRET` answers `500 AUTH_NOT_CONFIGURED` with the reason.** The
+   deps layer already mapped `SessionTokenError`; the magic-link route now does too, so the failure
+   names the missing variable instead of surfacing as an internal error.
+3. **`.env.example` explains the secret.** The file shipped with an empty `APP_SESSION_SECRET` and
+   no hint; the comment now says what an empty value costs and gives the `openssl rand -hex 32`
+   one-liner. Generating the file automatically belongs to the dev-stack tooling, not to this fix.
+
 ## D-95 — An overlap is refused before Google is touched, not discovered at COMMIT · PROPOSED (2026-12-13)
 
 `placement_no_overlap` is declared `DEFERRABLE INITIALLY DEFERRED` (0001), so a change set that

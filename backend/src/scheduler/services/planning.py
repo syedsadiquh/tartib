@@ -47,7 +47,6 @@ from scheduler.schemas.plan import (
     PlanSummaryOut,
 )
 from scheduler.seed.defaults import SUPPRESSED_CHANGE_TTL_HOURS
-from scheduler.services import jobs
 from scheduler.services.actor import ActorContext, stamp
 from scheduler.services.settings import AppSettings, get_settings
 from scheduler.services.snapshot import build
@@ -537,15 +536,10 @@ def run(
         pending.status = final_status
 
         _persist_logs(session, pending, actor, inp, out, newly_logged_flags, routed_flags)
-        ask_ids = sorted(change.id for change in changes if change.classification == "ask")
-        if ask_ids:
-            ask_hash = sha256(",".join(ask_ids).encode("utf-8")).hexdigest()
-            jobs.enqueue(
-                session,
-                "push",
-                {"kind": "plan_approval", "plan_run_id": str(pending.id), "change_ids": ask_ids},
-                dedupe_key=f"plan_approval:{ask_hash}",
-            )
+        # The owner is told that a plan needs approval by the notification dispatcher
+        # (WK-04/IN-10). That job kind does not exist yet, and a queue entry that can only
+        # fail trains everyone to ignore the job table, so the notification is not enqueued
+        # until the dispatcher lands (D-93).
         session.flush()
         if pending.status == "proposed":
             from scheduler.services.apply import auto_apply

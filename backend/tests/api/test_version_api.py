@@ -60,6 +60,7 @@ EXEMPT_ROUTES: dict[str, str] = {
     "/api/v1/agent/proposals/{proposal_id}/approve": "replays the held action, which replans",
     "/api/v1/agent/proposals/{proposal_id}/reject": "refusing writes no schedule state",
     "/api/v1/calendars/{calendar_id}": "routing flags only; a calendar change replans on sync",
+    "/api/v1/calendars/discover": "discovery upserts calendars; the sync job replans on changes",
     "/api/v1/settings/precedence/preview": "read-only what-if; nothing is written",
     "/api/v1/plan/run": "dry run; the planner itself does not replan",
     "/api/v1/plan/apply": "the replan consumer; applying must not queue another replan",
