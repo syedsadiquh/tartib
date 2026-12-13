@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.base import BaseScheduler  # type: ignore[import-untyped]
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from scheduler.clock import now
 from scheduler.db import SessionLocal
 from scheduler.models import Job, ScheduledRun
-from scheduler.services import calendar_sync, calendars, habits, planning, prayers
+from scheduler.services import calendar_sync, calendar_watch, calendars, habits, planning, prayers
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 from scheduler.worker.queue import session_scope_from
@@ -189,15 +190,38 @@ def sync_calendars(session: Session) -> None:
     )
 
 
+def sync_calendar(session: Session, calendar_id: UUID) -> None:
+    """IN-05 for one calendar — the push-notification path (IN-15 step 3)."""
+    summary = calendar_sync.sync_calendar_by_id(ENGINE_ACTOR, session, calendar_id)
+    logger.info("calendar sync (one): %d events, %d changed", summary.events, summary.changed)
+
+
+def sync_calendar_job(session: Session, job: Job) -> None:
+    """Queue entry point for ``sync_calendar``: the webhook's per-calendar sync."""
+    sync_calendar(session, UUID(str(job.payload["calendar_id"])))
+
+
+def renew_watches(session: Session) -> None:
+    """IN-15: open or renew a push channel for every calendar that needs one."""
+    summary = calendar_watch.ensure_watches(ENGINE_ACTOR, session)
+    logger.info(
+        "google watches: %d calendars, %d opened, %d renewed, %d failed",
+        summary.calendars,
+        summary.opened,
+        summary.renewed,
+        summary.failed,
+    )
+
+
 def _fire(spec: JobSpec, factory: sessionmaker[Session]) -> None:
     """APScheduler entry point: stamp the firing time, then run the handler tracked."""
     run_tracked(spec.name, now(), spec.handler, factory=factory)
 
 
 def sync_interval_minutes(factory: sessionmaker[Session]) -> int:
-    """IN-05: the interval comes from settings, so it is read once at registration."""
+    """IN-15: the configured interval, or the 1-minute fallback while a watch is unhealthy."""
     with session_scope_from(factory) as session:
-        return get_settings(session).google.sync_interval_min
+        return calendar_watch.sync_interval_minutes(session)
 
 
 def register(
@@ -213,6 +237,10 @@ def register(
                 "calendar_sync",
                 sync_calendars,
                 {"trigger": "interval", "minutes": sync_interval_minutes(factory)},
+            ),
+            # IN-15: renew push channels daily, well inside the 48-hour renewal margin.
+            JobSpec(
+                "google_watch_renew", renew_watches, {"trigger": "cron", "hour": 3, "minute": 20}
             ),
         )
     for spec in specs:

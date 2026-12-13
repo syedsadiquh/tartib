@@ -13,7 +13,7 @@ from scheduler.db import session_scope
 from scheduler.models import OWNER_ID, AppSetting
 from scheduler.seed.seeder import seed_on_startup
 from scheduler.worker.queue import JobHandler, poll
-from scheduler.worker.schedules import discover_calendars_job, register
+from scheduler.worker.schedules import discover_calendars_job, register, sync_calendar_job
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 # an unimplemented job kind is retried and eventually reported as failed, never dropped.
 HANDLERS: dict[str, JobHandler] = {
     "discover_calendars": discover_calendars_job,
+    "sync_calendar": sync_calendar_job,
 }
 
 

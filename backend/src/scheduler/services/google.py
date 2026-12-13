@@ -23,7 +23,7 @@ from scheduler.integrations.google import oauth
 from scheduler.integrations.google.oauth import GoogleAuthError
 from scheduler.models import OWNER_ID, GoogleAccount, OAuthState
 from scheduler.schemas.google import GoogleConnectOut, GoogleStatusOut
-from scheduler.services import audit, jobs
+from scheduler.services import audit, calendar_watch, jobs
 from scheduler.services.actor import ActorContext
 from scheduler.services.settings import get_settings
 
@@ -188,6 +188,8 @@ def disconnect(actor: ActorContext, session: Session, *, confirm: bool) -> None:
         )
     with contextlib.suppress(GoogleAuthError):
         oauth.revoke(oauth.decrypt_token(row.refresh_token_enc))
+    # IN-15 step 5: the account is leaving, so its push channels stop ringing too.
+    calendar_watch.stop_all(actor, session)
     audit.record(
         actor,
         session,

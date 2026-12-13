@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from googleapiclient.discovery import build  # type: ignore[import-untyped]
 from googleapiclient.errors import HttpError  # type: ignore[import-untyped]
 
+from scheduler.clock import now
 from scheduler.integrations.google.port import (
     CalendarEvent,
     CalendarInfo,
@@ -19,6 +20,7 @@ from scheduler.integrations.google.port import (
     EventPage,
     EventRef,
     GoogleApiError,
+    WatchHandle,
     event_datetime,
 )
 
@@ -26,6 +28,20 @@ MAX_RATE_LIMIT_ATTEMPTS = 3
 MAX_RATE_LIMIT_BACKOFF_SEC = 8.0
 INITIAL_RATE_LIMIT_BACKOFF_SEC = 1.0
 RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
+
+#: Google answers ``channels.stop`` with 404 once the channel has already expired.
+CHANNEL_ALREADY_GONE = 404
+
+#: Google reports a channel's expiry as epoch milliseconds.
+EPOCH_MILLISECONDS = 1000
+
+
+def _channel_expiry(response: dict[str, Any], ttl_seconds: int) -> datetime:
+    """Read ``expiration`` (epoch ms) and fall back to the requested TTL."""
+    raw = response.get("expiration")
+    if raw is None:
+        return now() + timedelta(seconds=ttl_seconds)
+    return datetime.fromtimestamp(int(raw) / EPOCH_MILLISECONDS, UTC)
 
 
 class GoogleCalendarClient:
@@ -221,3 +237,39 @@ class GoogleCalendarClient:
             self._api().events().move(calendarId=src_cal, eventId=event_id, destination=dst_cal)
         )
         return EventRef(id=str(result["id"]), etag=result.get("etag"))
+
+    def watch_events(
+        self,
+        cal_id: str,
+        *,
+        channel_id: str,
+        address: str,
+        token: str,
+        ttl_seconds: int,
+    ) -> WatchHandle:
+        """Open an ``events.watch`` channel and read the expiry Google chose."""
+        body: dict[str, Any] = {
+            "id": channel_id,
+            "type": "web_hook",
+            "address": address,
+            "token": token,
+            "params": {"ttl": str(ttl_seconds)},
+        }
+        result = self._execute(self._api().events().watch(calendarId=cal_id, body=body))
+        resource_id = result.get("resourceId")
+        if not resource_id:
+            raise GoogleApiError(502, "Google did not return a channel resource id")
+        return WatchHandle(
+            channel_id=channel_id,
+            resource_id=str(resource_id),
+            expires_at=_channel_expiry(result, ttl_seconds),
+        )
+
+    def stop_channel(self, channel_id: str, resource_id: str) -> None:
+        """Close a channel; 404 means Google already forgot it, which is success."""
+        body = {"id": channel_id, "resourceId": resource_id}
+        try:
+            self._execute(self._api().channels().stop(body=body))
+        except GoogleApiError as error:
+            if error.status != CHANNEL_ALREADY_GONE:
+                raise

@@ -1451,3 +1451,33 @@ The plan's algorithm leaves three behaviours to the implementer.
    already recreates.
 4. **A declined meeting stops being an obstacle.** `response_status='declined'` removes the
    `external_event` row instead of storing it, so a meeting the owner refused does not block time.
+
+## D-84 — Push channels speak through the port, and a failed watch *is* the polling fallback · PROPOSED (2026-12-13)
+
+IN-15 sketches `integrations/google/watch.py` as the home of `ensure_watches()`, but the §3 guard
+forbids integrations from importing models and routers from importing either, and the function
+reads `calendar` rows and writes `calendar_watch`. The work is split: the port gained
+`watch_events()` → `WatchHandle(channel_id, resource_id, expires_at)` and
+`stop_channel(channel_id, resource_id)` (real client, fake and Protocol), and
+`services/calendar_watch.py` owns the table, the 48-hour renewal margin, the token hash and the
+webhook lookup. `integrations/google/watch.py` is not created; the plan file records the split.
+
+1. **The channel token is stored as sha256, never in clear.** Google echoes it back on every
+   notification; the webhook compares it with `hmac.compare_digest`. An unknown channel, a stopped
+   channel, a missing token and a wrong token all answer the same 404, so the endpoint tells an
+   attacker nothing about which check failed.
+2. **A refused watch writes no error row.** Step 4 asks for `last_error` and a 1-minute fallback,
+   but `calendar_watch` has no such column (§2.9) and a failed `events.watch` produces no
+   `resource_id` to hang a row on. The absence of a healthy watch is therefore the fallback
+   signal: `calendar_watch.sync_interval_minutes()` returns the 1-minute floor whenever any
+   calendar that is read or written lacks a watch expiring > 48 h out, and the refusal logs one
+   warning per pass. Adding a `last_error` column later is additive; inventing a placeholder
+   `resource_id` to hold it would make the table lie.
+3. **The new interval only takes effect when the worker registers its jobs.** APScheduler fixes an
+   interval trigger at registration, so a watch that fails at 03:20 changes the stored decision but
+   not the running schedule until the next worker start. The daily renewal job therefore logs the
+   failure and the fallback, and the worker's next start polls every minute; a live reschedule is
+   worth building when a heartbeat/watchdog exists to own it (WK-05).
+4. **States other than `exists`/`not_exists` are acknowledged, not refused.** Google retries any
+   non-2xx and a retry storm on an unknown state would be worse than an ignored ping; the
+   `sync` handshake and anything unrecognised answer 200 with no side effect.

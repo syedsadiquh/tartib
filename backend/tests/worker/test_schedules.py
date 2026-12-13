@@ -95,9 +95,10 @@ def test_register_only_schedules_jobs_whose_handler_exists(
         "prayer_instances",
         "habit_rollover",
         "calendar_sync",
+        "google_watch_renew",
     }
     # Each later package registers its own row when its handler lands.
-    for absent in ("notifications_tick", "heartbeat", "watchdog", "google_watch_renew"):
+    for absent in ("notifications_tick", "heartbeat", "watchdog", "recurrences"):
         assert absent not in jobs
     # IN-05: the sync interval is a setting, not a literal in the worker.
     assert jobs["calendar_sync"].trigger.interval == timedelta(minutes=5)
@@ -196,7 +197,7 @@ def test_every_registered_job_is_tracked(
     finally:
         scheduler.shutdown(wait=False)
 
-    names = {spec.name for spec in schedules.SPECS} | {"calendar_sync"}
+    names = {spec.name for spec in schedules.SPECS} | {"calendar_sync", "google_watch_renew"}
     assert [job.func for job in pending] == [schedules._fire] * len(pending)
     assert {job.id for job in pending} == names
     assert len(schedules.SPECS) == len({spec.name for spec in schedules.SPECS})

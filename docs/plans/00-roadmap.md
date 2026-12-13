@@ -185,7 +185,13 @@ so plans can be applied end-to-end before real Google exists.
   a stray app event is recorded in `calendar_orphan` and never deleted directly. Any change queues
   a debounced `calendar_change` re-plan. `POST /sync/calendar` runs it on demand and the
   `calendar_sync` job runs it every `google.sync_interval_min`.
-- [ ] IN-15 Google push notifications (two-way sync) —
+- [x] IN-15 Google push notifications (two-way sync) — the port gained `watch_events`/`stop_channel`
+  (real client, fake and `WatchHandle`), `services/calendar_watch.py` opens one channel per
+  calendar that is read or written, renews inside a 48-hour margin and stops the channel it
+  replaces; `POST /api/v1/google/webhook` authenticates on the channel id plus a sha256 token
+  hash, answers 200 to the `sync` handshake, and queues one debounced `sync_calendar` job for
+  `exists`/`not_exists`; the daily `google_watch_renew` job keeps channels alive and an
+  unhealthy watch drops polling to one minute; disconnecting Google stops every channel (D-84).
 - [ ] BE-25 Onboarding support —
 - [ ] IN-12 LLM client —
 - [ ] BE-21 Agent tokens, scopes, proposals —

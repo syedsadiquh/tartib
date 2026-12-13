@@ -115,6 +115,15 @@ class EventBody:
         return result
 
 
+@dataclass(frozen=True, slots=True)
+class WatchHandle:
+    """A Google push channel we opened, as the provider described it."""
+
+    channel_id: str
+    resource_id: str
+    expires_at: datetime
+
+
 class CalendarPort(Protocol):
     """Operations used by sync and the single calendar writer."""
 
@@ -136,6 +145,22 @@ class CalendarPort(Protocol):
     def delete_event(self, cal_id: str, event_id: str) -> None: ...
 
     def move_event(self, src_cal: str, event_id: str, dst_cal: str) -> EventRef: ...
+
+    def watch_events(
+        self,
+        cal_id: str,
+        *,
+        channel_id: str,
+        address: str,
+        token: str,
+        ttl_seconds: int,
+    ) -> WatchHandle:
+        """Open an ``events.watch`` channel for ``cal_id`` (IN-15)."""
+        ...
+
+    def stop_channel(self, channel_id: str, resource_id: str) -> None:
+        """Close a push channel; an already-expired channel is not an error."""
+        ...
 
 
 def event_datetime(value: dict[str, str] | None, tz: ZoneInfo) -> tuple[datetime | None, bool]:

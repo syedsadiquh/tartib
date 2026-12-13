@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -11,9 +12,14 @@ from starlette.responses import Response
 
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope, Forbidden
+from scheduler.clock import now
 from scheduler.config import get_env
-from scheduler.constants import API_PREFIX
+from scheduler.constants import (
+    API_PREFIX,
+    GOOGLE_WATCH_SYNC_DELAY_SEC,
+)
 from scheduler.schemas.google import GoogleConnectOut, GoogleDisconnectIn, GoogleStatusOut
+from scheduler.services import calendar_watch, jobs
 from scheduler.services import google as google_service
 from scheduler.services.actor import ActorContext
 from scheduler.services.google import GoogleAuthError
@@ -157,3 +163,56 @@ def disconnect(
     except google_service.GoogleValidationError as exc:
         raise _validation_error(exc) from exc
     return Response(status_code=204)
+
+
+# --- IN-15: Google push notifications --------------------------------------------
+
+#: Headers Google sends on every push notification.
+CHANNEL_ID_HEADER = "X-Goog-Channel-ID"
+CHANNEL_TOKEN_HEADER = "X-Goog-Channel-Token"
+RESOURCE_STATE_HEADER = "X-Goog-Resource-State"
+#: The one-time handshake Google sends right after ``events.watch`` succeeds.
+HANDSHAKE_STATE = "sync"
+#: States that mean "the resource moved — go read it".
+CHANGED_STATES = {"exists", "not_exists"}
+
+
+@router.post(
+    "/webhook",
+    status_code=200,
+    summary="Receive a Google push notification",
+    description=(
+        "Public endpoint called by Google, not by a browser: it authenticates through the "
+        "channel id and the token we sent with `events.watch`, so it takes no session. An "
+        "unknown channel, a stopped channel and a bad token all answer 404 and queue "
+        "nothing — Google must learn nothing about which check failed. The `sync` handshake "
+        "answers 200 only; `exists`/`not_exists` queue a debounced per-calendar sync and "
+        "answer immediately, because Google retries slow endpoints."
+    ),
+    responses={
+        200: {"description": "Notification accepted (or ignored)."},
+        404: {"model": ErrorEnvelope, "description": "Unknown channel or bad token."},
+    },
+)
+def webhook(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Queue a per-calendar sync when Google says something changed."""
+    calendar = calendar_watch.calendar_for_notification(
+        session,
+        request.headers.get(CHANNEL_ID_HEADER, ""),
+        request.headers.get(CHANNEL_TOKEN_HEADER),
+    )
+    if calendar is None:
+        raise DomainError("CHANNEL_NOT_FOUND", "Unknown notification channel.", 404)
+    state = request.headers.get(RESOURCE_STATE_HEADER, "")
+    if state in CHANGED_STATES:
+        jobs.enqueue(
+            session,
+            "sync_calendar",
+            {"calendar_id": str(calendar.id)},
+            run_after=now() + timedelta(seconds=GOOGLE_WATCH_SYNC_DELAY_SEC),
+            dedupe_key=f"sync:{calendar.id}",
+        )
+    return Response(status_code=200)
