@@ -1643,3 +1643,25 @@ one path and the difference is only which side answers first.
    marker (AGT-7) is data on each task rather than a property inferred later.
 6. **Row numbers must be unique.** They are the review table's identity and the dependency
    vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.
+
+## D-93 — The worker runs `replan`, and nothing enqueues a kind without a handler · PROPOSED (2026-12-13)
+
+`enqueue_replan` is called after every mutating action (28 call sites) and by the calendar sync,
+but `worker/__main__.HANDLERS` only registered `discover_calendars` and `sync_calendar`. Every
+re-plan therefore failed with `UnknownJobKind` after three attempts: D-29's instant re-plan never
+ran, and only the hourly `hourly_plan` pass kept the schedule roughly current. A live end-to-end
+showed the failing row in the job table.
+
+1. **`replan` has a handler that calls `planning.run` with the merged payload.** The trigger and
+   the `released` intervals travel from `enqueue_replan` through the queue, so the planner gets the
+   same hints the action meant it to have; `planning.run` already applies what is safe
+   (`auto_apply`), which is what makes an edit reach Google in seconds.
+2. **Two enqueues were removed rather than given fake handlers.** `planning.run` enqueued the
+   `push` job for plan approval and `apply` enqueued `push` on failure and `notion_mirror` after a
+   successful apply. Neither kind has a handler because the notification dispatcher (WK-04/IN-10)
+   and the Notion mirror (IN-08) do not exist yet; a queue entry that can only fail trains everyone
+   to ignore the job table. The owning packages add their enqueue back when their handler lands,
+   which is the same rule `worker/schedules.py` already states for timed jobs.
+3. **A test now refuses the class.** `test_every_enqueued_job_kind_has_a_handler` scans `src/` for
+   `enqueue(session, "<kind>"` literals and asserts each kind is in `HANDLERS`, and that the scan
+   found at least `replan` (so the guard cannot pass by scanning nothing).
