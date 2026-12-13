@@ -18,8 +18,11 @@ from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
 from scheduler.models import OWNER_ID, Activity, Calendar, DayOverride, Habit, HabitOccurrence
+from scheduler.seed.defaults import DEFAULT_TIMEZONE
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
+
+TZ = ZoneInfo(DEFAULT_TIMEZONE)
 
 
 @pytest.fixture()
@@ -34,7 +37,7 @@ def client(db_engine, db_session: Session, monkeypatch: pytest.MonkeyPatch) -> I
 
 
 def _today():
-    return now().date()
+    return now().astimezone(TZ).date()
 
 
 def _create(client: TestClient, **payload) -> dict:
@@ -326,7 +329,9 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
         )
         assert occurrence is not None
 
-        start = now().replace(hour=18, minute=30, second=0, microsecond=0)
+        # A block the owner placed at 18:30 IST; the preview must report it in that zone,
+        # not in the session zone Postgres reads it back in.
+        start = datetime.combine(_today(), time(18, 30), tzinfo=TZ)
         session.add(
             Placement(
                 user_id=OWNER_ID,
@@ -350,12 +355,15 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
 
     assert len(body["frees"]) == 1
     assert body["frees"][0]["end"] > body["frees"][0]["start"]
+    # The DTO itself carries the owner's clock, so the UI needs no conversion of its own.
+    assert body["frees"][0]["start"].endswith("+05:30")
+    assert body["frees"][0]["start"].startswith(f"{_today().isoformat()}T18:30")
     assert body["message"].endswith("Frees 18:30–19:15 today.")
 
 
 def test_skip_preview_names_task_enabled_by_freed_time(client: TestClient, db_engine) -> None:
     day = _today()
-    clock.set_fixed(datetime.combine(day, time(12), tzinfo=ZoneInfo("Asia/Kolkata")))
+    clock.set_fixed(datetime.combine(day, time(12), tzinfo=TZ))
     try:
         habit = _create(
             client,
@@ -398,9 +406,7 @@ def test_skip_preview_names_task_enabled_by_freed_time(client: TestClient, db_en
                 "est_min": 30,
                 "priority_key": "high",
                 "calendar_id": calendar_id,
-                "deadline": datetime.combine(
-                    day, time(22), tzinfo=ZoneInfo("Asia/Kolkata")
-                ).isoformat(),
+                "deadline": datetime.combine(day, time(22), tzinfo=TZ).isoformat(),
             },
         )
         assert task.status_code == 201, task.text

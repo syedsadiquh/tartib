@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,8 +16,11 @@ from scheduler.api.app import create_app
 from scheduler.api.deps import get_actor
 from scheduler.clock import now
 from scheduler.models import Habit, HabitOccurrence
+from scheduler.seed.defaults import DEFAULT_TIMEZONE
 from scheduler.seed.seeder import seed
 from scheduler.services.actor import ActorContext
+
+TZ = ZoneInfo(DEFAULT_TIMEZONE)
 
 
 @pytest.fixture()
@@ -148,7 +152,7 @@ def test_list_groups_by_state_and_include_selects_buckets(client: TestClient, db
 
 def test_delete_needs_confirmation_and_keeps_history(client: TestClient, db_engine) -> None:
     habit = _create(client, name="Reading", ideal_min=60, min_min=60)
-    today = now().date()
+    today = now().astimezone(TZ).date()
     with sessionmaker(db_engine)() as session:
         session.add_all(
             [
@@ -205,7 +209,7 @@ def test_skip_warning_and_compressions(client: TestClient, db_engine) -> None:
         session.add(
             HabitOccurrence(
                 habit_id=row.id,
-                date=now().date(),
+                date=now().astimezone(TZ).date(),
                 state="done",
                 actual_min=20,
                 planned_min=30,

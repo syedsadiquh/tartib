@@ -539,7 +539,13 @@ def _require_active(habit: Habit) -> None:
 
 
 def _freed(session: Session, habit: Habit, days: list[date]) -> list[FreedIntervalOut]:
-    """Blocks the pause releases, in start order (HAB-6, HAB-12)."""
+    """Blocks the pause releases, in start order, in the settings timezone (HAB-6, HAB-12).
+
+    Postgres hands ``timestamptz`` back in the session zone, which is UTC, so a block the
+    owner sees as 18:30–19:15 would be reported as 13:00–13:45 and its day label could land
+    on the wrong date. The conversion happens here, once, so every reader of the DTO — the
+    message and the UI — gets the owner's clock.
+    """
     if not days:
         return []
     rows = session.scalars(
@@ -554,7 +560,11 @@ def _freed(session: Session, habit: Habit, days: list[date]) -> list[FreedInterv
         )
         .order_by(Placement.start_at)
     ).all()
-    return [FreedIntervalOut(start=row.start_at, end=row.end_at) for row in rows]
+    zone = ZoneInfo(get_settings(session).general.timezone)
+    return [
+        FreedIntervalOut(start=row.start_at.astimezone(zone), end=row.end_at.astimezone(zone))
+        for row in rows
+    ]
 
 
 def _habit_snapshot(habit: Habit) -> dict[str, Any]:
