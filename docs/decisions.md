@@ -1643,3 +1643,24 @@ one path and the difference is only which side answers first.
    marker (AGT-7) is data on each task rather than a property inferred later.
 6. **Row numbers must be unique.** They are the review table's identity and the dependency
    vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.
+
+## D-95 — An overlap is refused before Google is touched, not discovered at COMMIT · PROPOSED (2026-12-13)
+
+`placement_no_overlap` is declared `DEFERRABLE INITIALLY DEFERRED` (0001), so a change set that
+claims an occupied interval is only rejected when the request's transaction commits — inside the
+middleware, after `apply` had already written to Google and after its own `IntegrityError` handler
+had been passed. A live end-to-end reproduced it: `POST /plan/apply` answered **500** with
+`psycopg.errors.ExclusionViolation … conflicting key value violates exclusion constraint
+"placement_no_overlap"` for a 30-minute interval that an active placement already held.
+
+1. **`apply` pre-checks the change set before the provider call** (`_assert_no_overlap`): every
+   non-delete target is compared with the active placements of its calendar inside the covered
+   window, and with the other targets in the same set. A collision raises the documented
+   `409 APPLY_CONFLICT`; nothing is written to Google and nothing is left half-applied.
+2. **Placements the same change set removes are not conflicts.** Moving a block from one task to
+   another is a delete plus a create on the same interval; the deferred constraint sees the removal
+   by commit time, so the check ignores rows the set deletes. A *re-applied* create — an already
+   applied run sent again — is a conflict, which is the case the 500 came from.
+3. **The flush backstop got a savepoint.** If a constraint still fires while projecting, the
+   existing handler's calendar rollback now runs on a usable session instead of an aborted
+   transaction.
