@@ -199,7 +199,13 @@ so plans can be applied end-to-end before real Google exists.
   calendar the app reads or writes, groups the instances by `recurringEventId` and proposes the
   median duration, the weekdays, the earliest start and latest end with 30 minutes of slack and
   the most common start time. Nothing is created until the owner accepts (D-85).
-- [ ] IN-12 LLM client —
+- [x] IN-12 LLM client — `integrations/llm.py` posts `{base_url}/chat/completions` through httpx
+  with `response_format=json_object`, `temperature=0` and the settings timeout, and folds every
+  failure (transport, non-200, non-JSON, empty choices) into one `LlmUnavailable`;
+  `services/capture/llm_parse.py` renders `services/capture/prompt.txt` with today, the timezone
+  and the enabled vocabulary keys, reads the API key from the secret store and returns
+  `LlmParseResult(rows, used, error)` so BE-22 can fall back and still report `llm_used=false`.
+  Only the model and the token counts are logged (D-86).
 - [ ] BE-21 Agent tokens, scopes, proposals —
 - [ ] BE-22 NL capture & bulk import (needed by WEB-14) —
 

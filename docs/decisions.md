@@ -1502,3 +1502,22 @@ matters to this package, so it was added rather than derived twice from `extende
 4. **Cancelled, all-day and one-off events are skipped.** A cancelled instance must not vote on a
    weekday, an all-day series has no clock window to suggest, and a one-off event is a task, not a
    habit.
+
+## D-86 — The LLM client answers with a result object, not a bare row list · PROPOSED (2026-12-13)
+
+IN-12 sketches `parse_tasks(text, vocab, today) -> list[dict]`, but BE-22 must report
+`llm_used=false` together with the reason when the model cannot be asked (CAP-7's silent
+fallback), and an empty list cannot carry that. The capture service therefore returns
+`LlmParseResult(rows, used, error)`; callers that only want rows read `.rows`.
+
+1. **One failure type.** `LlmUnavailable` covers transport errors, non-200 responses, a body
+   that is not JSON, a message that is not the promised JSON object, and empty choices, so the
+   caller has no provider-specific branch to keep current.
+2. **The prompt is a `string.Template`, not `str.format`.** The prompt contains a JSON schema
+   with `{`/`}` on almost every line; `.format` would either need every brace doubled or silently
+   break when someone edits it. `$today` and friends are unambiguous.
+3. **Content is never logged.** Only `model`, `prompt_tokens` and `completion_tokens` reach the
+   log, which is enough to see cost and nothing that records what the owner typed (NFR-6).
+4. **The client lives in `integrations/llm.py`, a module rather than a package.** IN-12 names no
+   file; `integrations/` is flat apart from the Google and Notion packages, and this client has
+   one endpoint.
