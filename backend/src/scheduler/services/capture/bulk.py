@@ -20,11 +20,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from scheduler.clock import now
-from scheduler.models import OWNER_ID, ImportBatch
+from scheduler.models import OWNER_ID, AgentToken, ImportBatch
 from scheduler.schemas.capture import DraftRow
 from scheduler.schemas.capture_bulk import (
     BatchCommitOut,
     BatchStats,
+    BulkCommitOut,
     CaptureParseOut,
     DraftPatch,
     ImportBatchOut,
@@ -343,6 +344,93 @@ def commit(
         results=results,
         plan_run_id=plan_run_id,
     )
+
+
+def _batch_max(actor: ActorContext, session: Session) -> int:
+    """The token's batch maximum, or the ``agent`` settings default for the owner."""
+    if actor.token_id is not None:
+        token = session.get(AgentToken, actor.token_id)
+        if token is not None:
+            return token.batch_max
+    return get_settings(session).agent.default_batch_max
+
+
+def _unique_rows(rows: Sequence[DraftRow]) -> list[DraftRow]:
+    numbers = [row.row for row in rows]
+    if len(set(numbers)) != len(numbers):
+        raise CaptureError(
+            "DUPLICATE_ROW",
+            "Two rows share a row number.",
+            422,
+            {"rows": numbers},
+        )
+    return sorted(rows, key=lambda item: item.row)
+
+
+def bulk_commit(actor: ActorContext, session: Session, rows: Sequence[DraftRow]) -> BulkCommitOut:
+    """The agent's one-shot path: create the rows now, or store them for approval (AGT-11).
+
+    A token whose ``tasks.create`` is auto-approved writes immediately (AGT-4's typical grant);
+    one that is not gets a ``bulk_create`` proposal **and** an ``import_batch``, so the owner
+    reviews the same table a paste would produce (CAP-4 parity).
+    """
+    from scheduler.models import AgentProposal  # noqa: PLC0415
+
+    ordered = _unique_rows(rows)
+    limit = _batch_max(actor, session)
+    if len(ordered) > limit:
+        raise CaptureError(
+            "BATCH_TOO_LARGE",
+            f"This caller may submit at most {limit} rows at once.",
+            422,
+            {"batch_max": limit, "rows": len(ordered)},
+        )
+
+    if actor.is_agent and actor.token_id is not None:
+        token = session.get(AgentToken, actor.token_id)
+        approved = token is not None and "tasks.create" in token.auto_approve
+        if token is None or token.status != "active":
+            raise CaptureError("AGENT_TOKEN_INVALID", "The agent token is revoked.", 401)
+        if approved:
+            # AGT-4/AGT-7: the AUTO marker is data on the record, not a note in the log.
+            from dataclasses import replace  # noqa: PLC0415
+
+            actor = replace(actor, auto_approved=True)
+        else:
+            batch = ImportBatch(
+                user_id=OWNER_ID,
+                source="agent",
+                raw_text="",
+                rows=[row.model_dump(mode="json") for row in ordered],
+                created_by=actor.actor,
+            )
+            session.add(batch)
+            session.flush()
+            proposal = AgentProposal(
+                user_id=OWNER_ID,
+                token_id=token.id,
+                scope="tasks.create",
+                kind="bulk_create",
+                payload={"batch_id": str(batch.id)},
+                summary=f"Create {len(ordered)} tasks from an agent bulk import",
+                status="pending",
+            )
+            session.add(proposal)
+            session.flush()
+            return BulkCommitOut(status="held", proposal_id=proposal.id, batch_id=batch.id)
+
+    results: list[RowResult] = []
+    linked: dict[int, UUID] = {}
+    for draft in ordered:
+        try:
+            with session.begin_nested():
+                created = tasks_service.create(actor, session, _task_in(session, draft, linked))
+            linked[draft.row] = created.id
+            results.append(RowResult(row=draft.row, status="created", task_id=created.id))
+        except tasks_service.TaskValidationError as error:
+            results.append(RowResult(row=draft.row, status="rejected", reason=error.code))
+    session.flush()
+    return BulkCommitOut(status="created", results=results)
 
 
 def latest_draft(session: Session) -> ImportBatchOut | None:

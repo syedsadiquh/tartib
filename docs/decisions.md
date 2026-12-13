@@ -1616,3 +1616,30 @@ and never let one bad row cost the owner the twenty good ones. Two rules keep bo
 4. **`source` is `nl` or `bulk` on this path.** The table's third value, `agent`, belongs to the
    agent bulk path in the last slice; accepting it now would store batches the agent contract did
    not create.
+
+## D-91 — One bulk endpoint, two modes; held bulk rows wait in the same review table · PROPOSED (2026-12-13)
+
+`POST /tasks/bulk` carries the owner's parse (D-90) and the agent's commit, because the plan names
+one path and the difference is only which side answers first.
+
+1. **`mode` discriminates the body and the status.** `parse` answers 201 with the draft batch;
+   `commit` answers 200 with per-row results, or **202** with a held proposal. The route is
+   documented as a union, and returning an explicit `JSONResponse` keeps the right status on each
+   branch instead of forcing one code for both.
+2. **`batch_max` comes from the token, not from the request.** A token with no row (`actor`
+   constructed in-process) falls back to `settings.agent.default_batch_max`; the limit is checked
+   before anything is stored, so a too-large batch leaves no orphan batch or proposal
+   (422 `BATCH_TOO_LARGE` with `{batch_max, rows}`).
+3. **The held path stores the batch as well as the proposal.** CAP-4 asks for parity: the owner
+   should approve bulk rows in the same table a paste produces, so the rows live in
+   `import_batch(source='agent', status='draft')` and the proposal carries only its id. Approving
+   replays `capture_bulk.commit` with the agent's own actor, which is why the result reports
+   `created`/`rejected` counts rather than a second creation path (AGT-1).
+4. **The auto-approved path stores no batch.** AGT-11 makes review optional, not mandatory: once
+   the token may write, an extra draft row set would be a second thing to keep clean, and the
+   per-row results already say what landed.
+5. **Auto-approval is stamped on the records.** The bulk path replaces the actor with
+   `auto_approved=True` only when `tasks.create` is in the token's `auto_approve`, so the AUTO
+   marker (AGT-7) is data on each task rather than a property inferred later.
+6. **Row numbers must be unique.** They are the review table's identity and the dependency
+   vocabulary; a duplicate is 422 `DUPLICATE_ROW` before any task is written.

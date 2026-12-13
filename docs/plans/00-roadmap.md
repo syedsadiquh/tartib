@@ -215,12 +215,17 @@ so plans can be applied end-to-end before real Google exists.
   as an `agent_proposal` and answers 202; approving replays it through the same service with
   `auto_approved=false`, so the record carries AI but not AUTO; the owner-only token, activity and
   proposal routes round it out (D-87).
-- [ ] BE-22 NL capture & bulk import (needed by WEB-14) — slices 1-2 of 3 shipped: the
-  deterministic parser (`services/capture/parser.py`) with its field extractors, bulk splitting and
-  in-paste dependencies (D-89), then the capture and review endpoints — `POST /capture/parse` with
-  the LLM merge, `POST /tasks/bulk` parse mode storing an `import_batch`, row edit, commit with
-  per-row outcomes and `then_plan`, discard (D-90). Still owed: the agent bulk path (`mode=commit`,
-  `batch_max`, `bulk_create` proposals).
+- [x] BE-22 NL capture & bulk import (needed by WEB-14) — `services/capture/parser.py` reads one
+  line into a `DraftRow` (duration rounded to the slot grid, priority words, `before|by|due`
+  deadlines in the settings zone, subject → its default calendar and effort, `after <title>`
+  dependencies among the rows of one paste) and splits a paste on lines, bullets, numbered lists
+  and `|` columns (D-89); `services/capture/bulk.py` stores a paste as a draft `import_batch` with
+  the review header's stats, edits one row and recomputes its issues, commits each included row
+  through `tasks_service.create` under a savepoint with per-row `created`/`rejected` and optional
+  `then_plan`, and discards a draft (D-90); `POST /tasks/bulk` `mode=commit` is the agent's
+  one-shot path — `batch_max` enforced, written at once when `tasks.create` is auto-approved, else
+  a `bulk_create` proposal beside an `import_batch(source='agent')` the owner approves in the same
+  review table (D-91).
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [ ] WEB-01 Tokens, fonts, theme —

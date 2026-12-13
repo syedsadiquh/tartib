@@ -88,6 +88,17 @@ class BatchCommitIn(BaseModel):
     then_plan: bool = Field(default=False, description="Run the planner after committing.")
 
 
+class BulkCommitIn(BaseModel):
+    """`mode: commit` — the agent's one-shot path: rows in, tasks out (CAP-4, AGT-5, AGT-11)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["commit"]
+    rows: list[DraftRow] = Field(
+        min_length=1, description="Draft rows; `row` numbers must be unique."
+    )
+
+
 class RowResult(BaseModel):
     """What happened to one row at commit time (AGT-5: per-row, never all-or-nothing)."""
 
@@ -104,3 +115,16 @@ class BatchCommitOut(BaseModel):
     status: str
     results: list[RowResult]
     plan_run_id: UUID | None = None
+
+
+class BulkCommitOut(BaseModel):
+    """Either the per-row outcomes, or the proposal the owner must approve first."""
+
+    status: Literal["created", "held"]
+    results: list[RowResult] = Field(default_factory=list)
+    proposal_id: UUID | None = Field(
+        default=None, description="Set when the token may not auto-approve bulk creation."
+    )
+    batch_id: UUID | None = Field(
+        default=None, description="The review batch stored beside a held proposal (CAP-4 parity)."
+    )

@@ -392,6 +392,17 @@ def _replay(actor: ActorContext, session: Session, row: AgentProposal) -> dict[s
             confirm=True,
         )
         return {"plan_run_id": str(run.id), "status": run.status}
+    if row.kind == "bulk_create":
+        from scheduler.services.capture import bulk as capture_bulk  # noqa: PLC0415
+
+        batch = capture_bulk.get_batch(session, UUID(str(payload["batch_id"])))
+        outcome = capture_bulk.commit(actor, session, batch.id)
+        created = [item for item in outcome.results if item.status == "created"]
+        return {
+            "batch_id": str(batch.id),
+            "created": len(created),
+            "rejected": len(outcome.results) - len(created),
+        }
     raise AgentError("PROPOSAL_UNSUPPORTED", f"'{row.kind}' cannot be replayed.", 422)
 
 

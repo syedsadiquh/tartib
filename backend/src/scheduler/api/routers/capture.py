@@ -10,7 +10,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from starlette.responses import Response
 
 from scheduler.api.deps import get_actor, get_session, require_scope
 from scheduler.api.errors import DomainError, ErrorEnvelope
@@ -18,6 +20,8 @@ from scheduler.constants import API_PREFIX
 from scheduler.schemas.capture_bulk import (
     BatchCommitIn,
     BatchCommitOut,
+    BulkCommitIn,
+    BulkCommitOut,
     BulkParseIn,
     CaptureParseIn,
     CaptureParseOut,
@@ -62,29 +66,50 @@ def parse_line(
 
 @router.post(
     "/tasks/bulk",
-    response_model=ImportBatchOut,
-    status_code=201,
-    summary="Parse a paste into a review batch",
+    response_model=ImportBatchOut | BulkCommitOut,
+    summary="Bulk-capture tasks: parse a paste, or commit rows in one call",
     description=(
-        "`mode=parse` splits the paste (lines, bullets, numbered lists, `|` columns), stores "
-        "the rows as a draft `import_batch` and returns them with the header's stats: how many "
-        "are complete, how many miss an estimate or a calendar, how many will schedule, how "
-        "many will land in the inbox needing a decision, and how many dependencies. Nothing is "
-        "created until the batch is committed."
+        "**`mode=parse`** (201) splits a paste (lines, bullets, numbered lists, `|` columns), "
+        "stores the rows as a draft `import_batch` and returns them with the header's stats; "
+        "nothing is created until the batch is committed.\n\n"
+        "**`mode=commit`** is the agent's one-shot path (CAP-4): rows go straight in, at most the "
+        "caller's `batch_max` (422 `BATCH_TOO_LARGE`), one task per row through the same create "
+        "service, with a per-row answer. A token whose `tasks.create` is **not** auto-approved "
+        "gets **202** `{status: held, proposal_id, batch_id}` instead: the rows are stored as an "
+        "`import_batch(source='agent')` so the owner reviews the same table a paste produces, and "
+        "approving the proposal replays it."
     ),
-    responses={**_UNAUTHORISED, **_SCOPE, 422: {"model": ErrorEnvelope}},
+    responses={
+        201: {"model": ImportBatchOut, "description": "`mode=parse`: the draft batch."},
+        200: {"model": BulkCommitOut, "description": "`mode=commit`: per-row outcomes."},
+        202: {
+            "model": BulkCommitOut,
+            "description": "`mode=commit`: held for the owner's approval.",
+        },
+        **_UNAUTHORISED,
+        **_SCOPE,
+        422: {"model": ErrorEnvelope},
+    },
     dependencies=[Depends(require_scope("tasks.create"))],
 )
-def bulk_parse(
-    payload: BulkParseIn,
+def bulk_tasks(
+    payload: BulkParseIn | BulkCommitIn,
     actor: Annotated[ActorContext, Depends(get_actor)],
     session: Annotated[Session, Depends(get_session)],
-) -> ImportBatchOut:
-    """Store a paste as an editable draft batch."""
+) -> Response:
+    """Parse a paste into a review batch, or commit rows directly."""
+    if isinstance(payload, BulkCommitIn):
+        try:
+            outcome = capture_bulk.bulk_commit(actor, session, payload.rows)
+        except capture_bulk.CaptureError as exc:
+            raise _error(exc) from exc
+        status = 202 if outcome.status == "held" else 200
+        return JSONResponse(status_code=status, content=outcome.model_dump(mode="json"))
     try:
-        return capture_bulk.start_batch(actor, session, payload.text, source=payload.source)
+        batch = capture_bulk.start_batch(actor, session, payload.text, source=payload.source)
     except capture_bulk.CaptureError as exc:
         raise _error(exc) from exc
+    return JSONResponse(status_code=201, content=batch.model_dump(mode="json"))
 
 
 @router.get(
