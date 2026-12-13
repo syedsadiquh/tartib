@@ -1382,6 +1382,173 @@ stacked branch, which tells a reader nothing about which slice is which.
 The existing 0.1.0–0.3.0 sections are left as they are: release-please only prepends, so rewriting
 them would be cosmetic history editing, not a fix. The rule applies from the next release on.
 
+## D-81 — IN-02 splits Google I/O from the connection rules, and the callback redirects · PROPOSED (2026-12-12)
+
+The package named two files (`integrations/google/oauth.py`, `api/routers/google.py`), but the
+architecture guard forbids a router from importing models or integrations, and the OAuth code both
+talks to Google and writes `google_account`. It is split three ways: `oauth.py` owns every network
+call and the credential object, `services/google.py` owns the rules (state lifetime, token storage,
+audit, disconnect), and the router owns HTTP and maps service errors to the envelope.
+
+1. **Network calls sit behind module-level seams** (`_fetch_token`, `_post_form`,
+   `_verify_id_token`, `_refresh_credentials`). Tests patch one function per call and the real
+   code paths — PKCE state, `credentials_from_session`, expiry handling — still execute. The
+   alternative, patching google-auth internals, pins the test to a library version.
+2. **`get_credentials` reconciles two datetime conventions.** `google.auth` compares `expiry`
+   against a naive `utcnow`, so the stored aware timestamp is handed over as naive UTC and the
+   refreshed expiry is re-stored aware. Mixing them raises `can't compare offset-naive and
+   offset-aware datetimes` on every refresh, from library code that looks unrelated to the caller.
+3. **The callback redirects on failure instead of returning 4xx.** It is the browser's landing
+   page: a JSON error body strands the user on an API URL. Unknown, used and expired states, a
+   denied consent and a failed exchange all land on `/settings/google?error=<code>`, and only
+   the state (single use, ten minutes) authenticates that route.
+4. **A re-connect keeps a refresh token Google chose not to re-issue.** Google omits
+   `refresh_token` on some repeat consents; overwriting the stored one with `NULL` would leave a
+   connected account that can never refresh, so the old ciphertext stays unless a new token
+   arrives.
+5. **Expired `oauth_state` rows are purged when a new handshake starts.** Abandoned clicks would
+   otherwise accumulate one row per attempt with nothing to expire them.
+
+## D-82 — Discovery resolves names by exact match, and the first queued job kind · PROPOSED (2026-12-12)
+
+IN-03 leaves four things implicit that the code now decides.
+
+1. **A route resolves only on an exact, case-insensitive summary match** (`Prayers` → `Prayers`).
+   A near miss ("Prayer", "Tasks") stays a *name*, and the routing table reports `calendar_id:
+   null` — SET-3 forbids guessing and a wrong calendar silently writes blocks into the owner's
+   work calendar. Resolution re-runs on every discovery pass, so a calendar created later still
+   wires itself up without a second first-run rule.
+2. **A subject default resolves in place**, through `vocab.patch`, so the change is versioned,
+   audited and bumps the vocabulary change counter like any other edit. Writes to the
+   `calendars` section go through `settings_admin.patch` for the same reason (optimistic
+   version, audit row) rather than a bare UPDATE.
+3. **A demoted calendar loses `writable` immediately.** Google can turn a writer into a reader;
+   the table's CHECK constraint would reject the row on the next save anyway, and leaving it
+   writable would have the writer fail against Google on every apply. `read_meetings` and
+   `treat_as_busy` are left alone — they are the owner's choices, not Google's.
+4. **`discover_calendars` is the first queue-only job kind.** WK-02 registered only cron entries;
+   discovery is triggered by the OAuth callback, so it is enqueued with a dedupe key and its
+   handler is registered in the worker's `HANDLERS` map. `calendar_sync` is deliberately not
+   queued here: IN-05 owns that handler, and a job kind without a handler is retried and then
+   recorded as failed every hour.
+
+## D-83 — IN-05 releases a deleted block, records orphans, and defers the restore guard · PROPOSED (2026-12-12)
+
+The plan's algorithm leaves three behaviours to the implementer.
+
+1. **A block the owner deleted in Google is `removed`, not punished.** The placement flips to
+   `status='removed'` and an `deleted_in_google` activity row names it; no task counter is touched,
+   because "remaining" is derived from the active chunks and the next plan simply proposes the
+   work again. A habit occurrence stays `scheduled` — the conservative reading the plan asks for.
+2. **Stray app events are recorded, never deleted.** An app-owned event whose `sch_pid` matches no
+   placement becomes a `calendar_orphan` row and an activity entry; deleting it is a `delete`
+   change with `PRECLEAN_ORPHAN` that the owner approves (IN-05, always `ask`). A cancelled stray
+   event clears its own row, so a user who removes it by hand does not leave a phantom.
+3. **The restore guard is deferred to IN-09.** The orphan scan is supposed to be disabled while a
+   `restore_apply` backup run is in flight, but no `backup_run` kind exists yet, so the condition
+   cannot be evaluated and no code is written for it. IN-09 adds the check with the restore flow it
+   depends on; until then a sync during a restore would record orphans, which that operation
+   already recreates.
+4. **A declined meeting stops being an obstacle.** `response_status='declined'` removes the
+   `external_event` row instead of storing it, so a meeting the owner refused does not block time.
+
+## D-84 — Push channels speak through the port, and a failed watch *is* the polling fallback · PROPOSED (2026-12-13)
+
+IN-15 sketches `integrations/google/watch.py` as the home of `ensure_watches()`, but the §3 guard
+forbids integrations from importing models and routers from importing either, and the function
+reads `calendar` rows and writes `calendar_watch`. The work is split: the port gained
+`watch_events()` → `WatchHandle(channel_id, resource_id, expires_at)` and
+`stop_channel(channel_id, resource_id)` (real client, fake and Protocol), and
+`services/calendar_watch.py` owns the table, the 48-hour renewal margin, the token hash and the
+webhook lookup. `integrations/google/watch.py` is not created; the plan file records the split.
+
+1. **The channel token is stored as sha256, never in clear.** Google echoes it back on every
+   notification; the webhook compares it with `hmac.compare_digest`. An unknown channel, a stopped
+   channel, a missing token and a wrong token all answer the same 404, so the endpoint tells an
+   attacker nothing about which check failed.
+2. **A refused watch writes no error row.** Step 4 asks for `last_error` and a 1-minute fallback,
+   but `calendar_watch` has no such column (§2.9) and a failed `events.watch` produces no
+   `resource_id` to hang a row on. The absence of a healthy watch is therefore the fallback
+   signal: `calendar_watch.sync_interval_minutes()` returns the 1-minute floor whenever any
+   calendar that is read or written lacks a watch expiring > 48 h out, and the refusal logs one
+   warning per pass. Adding a `last_error` column later is additive; inventing a placeholder
+   `resource_id` to hold it would make the table lie.
+3. **The new interval only takes effect when the worker registers its jobs.** APScheduler fixes an
+   interval trigger at registration, so a watch that fails at 03:20 changes the stored decision but
+   not the running schedule until the next worker start. The daily renewal job therefore logs the
+   failure and the fallback, and the worker's next start polls every minute; a live reschedule is
+   worth building when a heartbeat/watchdog exists to own it (WK-05).
+4. **States other than `exists`/`not_exists` are acknowledged, not refused.** Google retries any
+   non-2xx and a retry storm on an unknown state would be worse than an ignored ping; the
+   `sync` handshake and anything unrecognised answer 200 with no side effect.
+
+## D-85 — `CalendarEvent` carries `recurring_event_id`, and onboarding reads it read-only · PROPOSED (2026-12-13)
+
+BE-25's habit suggestions need Google's `recurringEventId` to collapse expanded instances into one
+series, and the port's `CalendarEvent` did not carry it: IN-04 lists the fields but the field only
+matters to this package, so it was added rather than derived twice from `extendedProperties`.
+
+1. **`recurring_event_id: str | None = None` on `CalendarEvent`, parsed by the real client.** It
+   defaults to `None`, so every existing construction (fake, tests, sync) keeps working without a
+   value that lies.
+2. **Suggestions read; they never write.** The endpoint scans enabled calendars the app reads or
+   writes, groups the instances in the planning window by series id, and returns proposal rows.
+   Accepting one is the ordinary `POST /api/v1/habits`, so there is no second creation path to
+   validate or audit.
+3. **The window slack is a constant, not a setting.** The 30-minute `not_before`/`not_after`
+   padding (`ONBOARDING_WINDOW_PAD_MIN`) is a presentation heuristic, not a scheduling rule the
+   owner tunes; `habit_defaults.min_min` still caps `min_min`, and `planning_window_days` sets how
+   far ahead the scan looks.
+4. **Cancelled, all-day and one-off events are skipped.** A cancelled instance must not vote on a
+   weekday, an all-day series has no clock window to suggest, and a one-off event is a task, not a
+   habit.
+
+## D-86 — The LLM client answers with a result object, not a bare row list · PROPOSED (2026-12-13)
+
+IN-12 sketches `parse_tasks(text, vocab, today) -> list[dict]`, but BE-22 must report
+`llm_used=false` together with the reason when the model cannot be asked (CAP-7's silent
+fallback), and an empty list cannot carry that. The capture service therefore returns
+`LlmParseResult(rows, used, error)`; callers that only want rows read `.rows`.
+
+1. **One failure type.** `LlmUnavailable` covers transport errors, non-200 responses, a body
+   that is not JSON, a message that is not the promised JSON object, and empty choices, so the
+   caller has no provider-specific branch to keep current.
+2. **The prompt is a `string.Template`, not `str.format`.** The prompt contains a JSON schema
+   with `{`/`}` on almost every line; `.format` would either need every brace doubled or silently
+   break when someone edits it. `$today` and friends are unambiguous.
+3. **Content is never logged.** Only `model`, `prompt_tokens` and `completion_tokens` reach the
+   log, which is enough to see cost and nothing that records what the owner typed (NFR-6).
+4. **The client lives in `integrations/llm.py`, a module rather than a package.** IN-12 names no
+   file; `integrations/` is flat apart from the Google and Notion packages, and this client has
+   one endpoint.
+
+## D-87 — Agent requests log a status, the gate refuses to invent a token, and `read` is checked centrally · PROPOSED (2026-12-13)
+
+BE-21's sketch leaves three loose ends that the model and the existing routes decide for us.
+
+1. **`agent_request_log.status` is filled in after the fact.** AGT-10 counts rows in the window
+   and AGT-7 wants AUTO/HELD badges, but the log is written when the token authenticates and the
+   outcome is only known after the handler runs. The row therefore starts at `status = 0`
+   ("accepted, in flight"); `gate` sets 202 when it holds an action, `approve` sets 200 when it
+   replays one, and the activity feed renders `held = status == 202` and reports `0` as 200. The
+   alternative — a middleware that rewrites every response — would have to know which requests
+   were agent requests before the actor is resolved.
+2. **An agent actor with no token row passes the gate untouched.** `agent_proposal.token_id` is
+   NOT NULL, so holding an action is impossible without a token; such an `ActorContext` can only
+   be constructed inside the process (the existing attribution test does exactly that), and
+   whoever built it has already decided the action may proceed. A *token* actor always carries
+   `token_id`, so the HTTP path is unaffected.
+3. **`read` is enforced in one place for every safe method.** Marking each A:read route with its
+   own dependency invites a new route shipping without it; `get_actor` refuses a bearer token that
+   lacks `read` on GET/HEAD, and the user-only routes then answer their own 403.
+4. **`DomainError` grew optional response headers.** AGT-10 requires `Retry-After` on a 429 and the
+   envelope handler had no way to emit one; the field is empty by default, so every existing error
+   response is byte-identical.
+5. **`plan.apply` proposals are replayable, but a held plan apply stores only the run id and the
+   accepted keys.** Re-applying is `apply(actor, …, confirm=True)` with the agent's own actor, which
+   is the same call the UI makes. A replay that fails rolls the transaction back, so the proposal
+   stays `pending` (the 422 names the exception type) and the owner can reject it or fix the cause
+   and approve again — marking it approved before the action succeeded would lose the retry.
 ## D-88 — A freed interval is reported in the settings timezone, not the session zone · PROPOSED (2026-12-13)
 
 `_skip_message` printed the block it frees in the zone the value arrived in: `Placement.start_at`

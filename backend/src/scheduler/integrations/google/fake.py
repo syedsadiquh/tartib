@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from scheduler.clock import now
 from scheduler.integrations.google.port import (
     CalendarEvent,
     CalendarInfo,
@@ -13,6 +14,7 @@ from scheduler.integrations.google.port import (
     EventPage,
     EventRef,
     GoogleApiError,
+    WatchHandle,
     event_datetime,
 )
 
@@ -83,6 +85,12 @@ class FakeCalendarPort:
         self._version = 0
         self._next_event_id = 1
         self._failures: dict[str, int] = {}
+        #: Waves of push channels this fake was asked to open, in order (IN-15).
+        self.watches: list[WatchHandle] = []
+        #: The raw arguments of each ``events.watch`` call, for assertions.
+        self.watch_requests: list[dict[str, str]] = []
+        #: Channels closed through ``channels.stop``, as ``(channel_id, resource_id)``.
+        self.stopped_channels: list[tuple[str, str]] = []
 
     def add_calendar(self, calendar: CalendarInfo) -> None:
         """Add or replace a fake calendar without changing existing events."""
@@ -222,6 +230,32 @@ class FakeCalendarPort:
         self._version += 1
         self._events[dst_cal][event_id] = (event, self._version)
         return EventRef(event.id, event.etag)
+
+    def watch_events(
+        self,
+        cal_id: str,
+        *,
+        channel_id: str,
+        address: str,
+        token: str,
+        ttl_seconds: int,
+    ) -> WatchHandle:
+        self._before("watch_events")
+        self._require_calendar(cal_id)
+        self.watch_requests.append(
+            {"calendar_id": cal_id, "channel_id": channel_id, "address": address, "token": token}
+        )
+        handle = WatchHandle(
+            channel_id=channel_id,
+            resource_id=f"fake-resource-{channel_id[:8]}",
+            expires_at=now() + timedelta(seconds=ttl_seconds),
+        )
+        self.watches.append(handle)
+        return handle
+
+    def stop_channel(self, channel_id: str, resource_id: str) -> None:
+        self._before("stop_channel")
+        self.stopped_channels.append((channel_id, resource_id))
 
     def event(self, cal_id: str, event_id: str) -> CalendarEvent | None:
         """Return a stored event to make fake state assertions easy in tests."""
