@@ -28,6 +28,7 @@ from scheduler.api.errors import (
     validation_error_handler,
 )
 from scheduler.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
+from scheduler.api.routers.agent import router as agent_router
 from scheduler.api.routers.auth import router as auth_router
 from scheduler.api.routers.calendars import router as calendars_router
 from scheduler.api.routers.decisions import router as decisions_router
@@ -161,6 +162,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(RequestContextMiddleware)
+    app.include_router(agent_router)
     app.include_router(auth_router)
     app.include_router(decisions_router)
     app.include_router(google_router)

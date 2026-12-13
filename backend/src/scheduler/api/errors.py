@@ -43,12 +43,16 @@ class DomainError(Exception):
         message: str,
         status: int,
         details: dict[str, Any] | None = None,
+        *,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status = status
         self.details = details or {}
+        #: Extra response headers, e.g. a 429's ``Retry-After`` (AGT-10).
+        self.headers = headers or {}
 
 
 class NotFound(DomainError):
@@ -85,7 +89,11 @@ async def domain_error_handler(_request: Request, exc: Exception) -> JSONRespons
     envelope = ErrorEnvelope(
         error=ErrorBody(code=exc.code, message=exc.message, details=exc.details)
     )
-    return JSONResponse(status_code=exc.status, content=envelope.model_dump(mode="json"))
+    return JSONResponse(
+        status_code=exc.status,
+        content=envelope.model_dump(mode="json"),
+        headers=exc.headers or None,
+    )
 
 
 async def validation_error_handler(_request: Request, exc: Exception) -> JSONResponse:

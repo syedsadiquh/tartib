@@ -47,6 +47,12 @@ GOOGLE_WATCH_RENEW_HOURS = 48
 #: Entropy, in bytes, of the channel token Google echoes back to the webhook (IN-15).
 GOOGLE_CHANNEL_TOKEN_BYTES = 32
 
+#: Entropy, in bytes, of an agent token's random part (BE-21).
+AGENT_TOKEN_BYTES = 32
+
+#: Agent request rows kept in the rolling-hour window for the rate limit (BE-21).
+AGENT_RATE_WINDOW_MIN = 60
+
 #: Delay before the webhook's queued sync runs, so Google's write lands first (IN-15).
 GOOGLE_WATCH_SYNC_DELAY_SEC = 1
 

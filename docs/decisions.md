@@ -1521,3 +1521,31 @@ fallback), and an empty list cannot carry that. The capture service therefore re
 4. **The client lives in `integrations/llm.py`, a module rather than a package.** IN-12 names no
    file; `integrations/` is flat apart from the Google and Notion packages, and this client has
    one endpoint.
+
+## D-87 — Agent requests log a status, the gate refuses to invent a token, and `read` is checked centrally · PROPOSED (2026-12-13)
+
+BE-21's sketch leaves three loose ends that the model and the existing routes decide for us.
+
+1. **`agent_request_log.status` is filled in after the fact.** AGT-10 counts rows in the window
+   and AGT-7 wants AUTO/HELD badges, but the log is written when the token authenticates and the
+   outcome is only known after the handler runs. The row therefore starts at `status = 0`
+   ("accepted, in flight"); `gate` sets 202 when it holds an action, `approve` sets 200 when it
+   replays one, and the activity feed renders `held = status == 202` and reports `0` as 200. The
+   alternative — a middleware that rewrites every response — would have to know which requests
+   were agent requests before the actor is resolved.
+2. **An agent actor with no token row passes the gate untouched.** `agent_proposal.token_id` is
+   NOT NULL, so holding an action is impossible without a token; such an `ActorContext` can only
+   be constructed inside the process (the existing attribution test does exactly that), and
+   whoever built it has already decided the action may proceed. A *token* actor always carries
+   `token_id`, so the HTTP path is unaffected.
+3. **`read` is enforced in one place for every safe method.** Marking each A:read route with its
+   own dependency invites a new route shipping without it; `get_actor` refuses a bearer token that
+   lacks `read` on GET/HEAD, and the user-only routes then answer their own 403.
+4. **`DomainError` grew optional response headers.** AGT-10 requires `Retry-After` on a 429 and the
+   envelope handler had no way to emit one; the field is empty by default, so every existing error
+   response is byte-identical.
+5. **`plan.apply` proposals are replayable, but a held plan apply stores only the run id and the
+   accepted keys.** Re-applying is `apply(actor, …, confirm=True)` with the agent's own actor, which
+   is the same call the UI makes. A replay that fails rolls the transaction back, so the proposal
+   stays `pending` (the 422 names the exception type) and the owner can reject it or fix the cause
+   and approve again — marking it approved before the action succeeded would lose the retry.

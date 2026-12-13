@@ -7,11 +7,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from scheduler.api.deps import get_actor, get_session
 from scheduler.api.errors import DomainError, ErrorEnvelope
 from scheduler.constants import API_PREFIX
+from scheduler.schemas.agent import HeldOut
 from scheduler.schemas.tasks import (
     DeferIn,
     ProgressIn,
@@ -24,6 +26,7 @@ from scheduler.schemas.tasks import (
     TaskOut,
     TaskPatch,
 )
+from scheduler.services import agents
 from scheduler.services import tasks as tasks_service
 from scheduler.services.actor import ActorContext
 
@@ -32,6 +35,14 @@ router = APIRouter(prefix=f"{API_PREFIX}/tasks", tags=["tasks"])
 
 def _validation_error(error: tasks_service.TaskValidationError) -> DomainError:
     return DomainError(error.code, error.message, error.status, error.details)
+
+
+def _held(decision: agents.Held) -> JSONResponse:
+    """Answer 202 with the proposal id; the row is stored, the schedule is untouched."""
+    return JSONResponse(
+        status_code=202,
+        content=HeldOut(proposal_id=decision.proposal_id).model_dump(mode="json"),
+    )
 
 
 @router.post(
@@ -60,7 +71,18 @@ def create_task(
     actor: Annotated[ActorContext, Depends(get_actor)],
     session: Annotated[Session, Depends(get_session)],
 ) -> TaskOut:
-    """Validate and persist one task."""
+    """Validate and persist one task, or hold it when the agent may not auto-approve."""
+    decision = agents.gate(
+        actor,
+        session,
+        scope="tasks.create",
+        kind="task_create",
+        payload=payload.model_dump(mode="json", exclude_unset=True),
+        summary=f"Create task '{payload.title}'",
+    )
+    if isinstance(decision, agents.Held):
+        return _held(decision)
+    actor = decision
     try:
         return tasks_service.create(actor, session, payload)
     except tasks_service.TaskValidationError as exc:
@@ -173,6 +195,20 @@ def patch_task(
     """Apply a partial edit to one task."""
     if not payload.model_fields_set:
         raise DomainError("EMPTY_PATCH", "Send at least one field to edit.", 400)
+    decision = agents.gate(
+        actor,
+        session,
+        scope="tasks.edit",
+        kind="task_edit",
+        payload={
+            "task_id": str(task_id),
+            "patch": payload.model_dump(mode="json", exclude_unset=True),
+        },
+        summary=f"Edit task {task_id}",
+    )
+    if isinstance(decision, agents.Held):
+        return _held(decision)
+    actor = decision
     try:
         task = tasks_service.update(actor, session, task_id, payload)
     except tasks_service.TaskValidationError as exc:
