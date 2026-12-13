@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -329,10 +329,9 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
         )
         assert occurrence is not None
 
-        # The preview renders a freed block in the placement's own zone, and the row
-        # reads back as UTC, so the block is built in UTC: the assertion below is about
-        # "today", not about an offset.
-        start = datetime.combine(_today(), time(18, 30), tzinfo=UTC)
+        # A block the owner placed at 18:30 IST; the preview must report it in that zone,
+        # not in the session zone Postgres reads it back in.
+        start = datetime.combine(_today(), time(18, 30), tzinfo=TZ)
         session.add(
             Placement(
                 user_id=OWNER_ID,
@@ -356,6 +355,9 @@ def test_skip_preview_reports_freed_blocks(client: TestClient, db_engine) -> Non
 
     assert len(body["frees"]) == 1
     assert body["frees"][0]["end"] > body["frees"][0]["start"]
+    # The DTO itself carries the owner's clock, so the UI needs no conversion of its own.
+    assert body["frees"][0]["start"].endswith("+05:30")
+    assert body["frees"][0]["start"].startswith(f"{_today().isoformat()}T18:30")
     assert body["message"].endswith("Frees 18:30–19:15 today.")
 
 
