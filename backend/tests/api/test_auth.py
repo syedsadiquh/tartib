@@ -253,3 +253,29 @@ def test_owner_id_is_the_only_session_owner(db_engine, env: Env, db_session: Ses
         )
         assert row is not None
         assert row.user_id == OWNER_ID
+
+
+def test_the_dev_owner_address_is_a_valid_sign_in_address() -> None:
+    """D-44's placeholder must pass the schema, or a fresh install cannot sign in (D-94)."""
+    from scheduler.schemas.auth import MagicLinkIn
+    from scheduler.seed.defaults import DEV_OWNER_EMAIL
+
+    assert MagicLinkIn(email=DEV_OWNER_EMAIL).email == DEV_OWNER_EMAIL
+
+
+def test_a_session_token_failure_is_a_typed_500(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No ``APP_SESSION_SECRET`` means nothing can be signed; say so, do not die anonymously."""
+    from scheduler.auth import magic_link, sessions
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise sessions.SessionTokenError("APP_SESSION_SECRET is required to sign auth tokens")
+
+    monkeypatch.setattr(magic_link, "request_link", refuse)
+
+    response = client.post("/api/v1/auth/magic-link", json={"email": OWNER_EMAIL})
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
+    assert "APP_SESSION_SECRET" in response.json()["error"]["message"]

@@ -19,7 +19,7 @@ from typing import Any, Literal
 # --- owner (D-42) ---------------------------------------------------------------
 OWNER_DISPLAY_NAME = "Me"
 #: Used when ``OWNER_EMAIL`` is blank in a dev/test environment (D-44).
-DEV_OWNER_EMAIL = "owner@localhost"
+DEV_OWNER_EMAIL = "owner@tartib.local"
 
 # --- general (FR-6) -------------------------------------------------------------
 DEFAULT_TIMEZONE = "Asia/Kolkata"
