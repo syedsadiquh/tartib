@@ -206,11 +206,21 @@ so plans can be applied end-to-end before real Google exists.
   and the enabled vocabulary keys, reads the API key from the secret store and returns
   `LlmParseResult(rows, used, error)` so BE-22 can fall back and still report `llm_used=false`.
   Only the model and the token counts are logged (D-86).
-- [ ] BE-21 Agent tokens, scopes, proposals —
-- [ ] BE-22 NL capture & bulk import (needed by WEB-14) — slice 1 of 3 shipped: the
-  deterministic parser in `services/capture/parser.py` with its field extractors, bulk splitting
-  and in-paste dependencies (D-89); the parse/import-batch endpoints and the agent bulk path are
-  still owed, in their own PRs.
+- [x] BE-21 Agent tokens, scopes, limits, proposals — `sch_` tokens are stored as sha256 plus a
+  display prefix and shown once; `auth/scopes.py` allows exactly read, tasks.create, tasks.edit,
+  blocks.move and plan.apply and rejects tasks.delete/habits/settings by name; `api/deps.py`
+  resolves `Authorization: Bearer` into `agent:<name>` (401 unknown or revoked, 429 with
+  `Retry-After` past the hourly limit or the daily row cap) and requires `read` on safe methods;
+  `services/agents.gate` executes a mutating call marked auto-approved, or stores the exact payload
+  as an `agent_proposal` and answers 202; approving replays it through the same service with
+  `auto_approved=false`, so the record carries AI but not AUTO; the owner-only token, activity and
+  proposal routes round it out (D-87).
+- [ ] BE-22 NL capture & bulk import (needed by WEB-14) — slices 1-2 of 3 shipped: the
+  deterministic parser (`services/capture/parser.py`) with its field extractors, bulk splitting and
+  in-paste dependencies (D-89), then the capture and review endpoints — `POST /capture/parse` with
+  the LLM merge, `POST /tasks/bulk` parse mode storing an `import_batch`, row edit, commit with
+  per-row outcomes and `then_plan`, discard (D-90). Still owed: the agent bulk path (`mode=commit`,
+  `batch_max`, `bulk_create` proposals).
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [ ] WEB-01 Tokens, fonts, theme —

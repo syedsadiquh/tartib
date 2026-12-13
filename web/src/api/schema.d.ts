@@ -638,6 +638,126 @@ export interface paths {
         patch: operations["patch_calendar_api_v1_calendars__calendar_id__patch"];
         trace?: never;
     };
+    "/api/v1/capture/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse one captured line
+         * @description Reads a single line with the deterministic parser and returns the draft row it implies: duration, priority, deadline, subject and that subject's calendar and effort, with `issues` naming what it could not decide. Nothing is stored. With `use_llm` and `llm.enabled`, the model fills only the fields the parser left empty; a timeout falls back silently and reports `llm_used=false` with `llm_error`.
+         */
+        post: operations["parse_line_api_v1_capture_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse a paste into a review batch
+         * @description `mode=parse` splits the paste (lines, bullets, numbered lists, `|` columns), stores the rows as a draft `import_batch` and returns them with the header's stats: how many are complete, how many miss an estimate or a calendar, how many will schedule, how many will land in the inbox needing a decision, and how many dependencies. Nothing is created until the batch is committed.
+         */
+        post: operations["bulk_parse_api_v1_tasks_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a review batch
+         * @description The stored rows plus the stats, so a reload shows the same table.
+         */
+        get: operations["read_batch_api_v1_import_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/rows/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit one review row
+         * @description Only the fields sent change. Vocabulary keys are validated against the settings, and `issues` is recomputed: filling the estimate clears `missing_estimate`, setting a calendar clears `no_calendar`. `include` untick a row without deleting it.
+         */
+        patch: operations["edit_row_api_v1_import_batches__batch_id__rows__row__patch"];
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a review batch
+         * @description Creates one task per included row (or exactly `rows`) through the ordinary create service, so a bulk row obeys every rule a single capture does. The answer is per row (`created` with its task id, or `rejected` with the error code) and a partial failure never rolls back the rows that succeeded (AGT-5). With `then_plan`, the planner runs afterwards and its run id comes back — the 'Commit & preview plan' button.
+         */
+        post: operations["commit_batch_api_v1_import_batches__batch_id__commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-batches/{batch_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a review batch
+         * @description Throws the draft away; nothing was created, so nothing is undone.
+         */
+        post: operations["discard_batch_api_v1_import_batches__batch_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/calendar": {
         parameters: {
             query?: never;
@@ -1890,6 +2010,69 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * BatchCommitIn
+         * @description Commit the included rows — or exactly `rows` — into tasks.
+         */
+        BatchCommitIn: {
+            /**
+             * Rows
+             * @description Row numbers to commit; omitted means every included row.
+             */
+            rows?: number[] | null;
+            /**
+             * Then Plan
+             * @description Run the planner after committing.
+             * @default false
+             */
+            then_plan: boolean;
+        };
+        /**
+         * BatchCommitOut
+         * @description Per-row results, and the plan run when `then_plan` was asked for.
+         */
+        BatchCommitOut: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Status */
+            status: string;
+            /** Results */
+            results: components["schemas"]["RowResult"][];
+            /** Plan Run Id */
+            plan_run_id?: string | null;
+        };
+        /**
+         * BatchStats
+         * @description The numbers the review table's header shows before anything is written.
+         */
+        BatchStats: {
+            /** Parsed */
+            parsed: number;
+            /**
+             * Complete
+             * @description Rows with an estimate, a priority and a calendar.
+             */
+            complete: number;
+            /** Missing Est */
+            missing_est: number;
+            /** No Calendar */
+            no_calendar: number;
+            /**
+             * Will Schedule
+             * @description Complete rows the planner can place.
+             */
+            will_schedule: number;
+            /**
+             * Will Flag
+             * @description Rows that land in the inbox needing a decision.
+             */
+            will_flag: number;
+            /** Dependencies */
+            dependencies: number;
+        };
         /** BlockOut */
         BlockOut: {
             /**
@@ -1968,6 +2151,25 @@ export interface components {
             rule?: string | null;
         };
         /**
+         * BulkParseIn
+         * @description `mode: parse` — store a paste as a draft batch and return the review table.
+         */
+        BulkParseIn: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "parse";
+            /** Text */
+            text: string;
+            /**
+             * Source
+             * @default bulk
+             * @enum {string}
+             */
+            source: "nl" | "bulk";
+        };
+        /**
          * CalendarOut
          * @description One discovered calendar with its per-calendar routing rules.
          */
@@ -2011,6 +2213,34 @@ export interface components {
             treat_as_busy?: boolean | null;
             /** Enabled */
             enabled?: boolean | null;
+        };
+        /**
+         * CaptureParseIn
+         * @description One line to read, optionally with the model's second opinion (CAP-7).
+         */
+        CaptureParseIn: {
+            /** Text */
+            text: string;
+            /**
+             * Use Llm
+             * @description Only used when `llm.enabled` is true.
+             * @default false
+             */
+            use_llm: boolean;
+        };
+        /**
+         * CaptureParseOut
+         * @description The draft row plus whether the model was asked and what it said if not.
+         */
+        CaptureParseOut: {
+            draft: components["schemas"]["DraftRow"];
+            /**
+             * Llm Used
+             * @default false
+             */
+            llm_used: boolean;
+            /** Llm Error */
+            llm_error?: string | null;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -2276,6 +2506,99 @@ export interface components {
         DisplayNameIn: {
             /** Display Name */
             display_name: string;
+        };
+        /**
+         * DraftPatch
+         * @description An edit to one draft row; only the fields sent change (like `TaskPatch`).
+         */
+        DraftPatch: {
+            /** Title */
+            title?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Est Min */
+            est_min?: number | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Subject Key */
+            subject_key?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Split Key */
+            split_key?: string | null;
+            /**
+             * Include
+             * @description Unticked rows are skipped by a commit.
+             */
+            include?: boolean | null;
+        };
+        /**
+         * DraftRow
+         * @description One parsed line: the fields it filled, the ones it could not, and why.
+         */
+        DraftRow: {
+            /**
+             * Row
+             * @description 1-based position in the paste; dependencies refer to it.
+             */
+            row: number;
+            /** Title */
+            title: string;
+            /**
+             * Est Min
+             * @description On the slot grid; `null` when absent.
+             */
+            est_min?: number | null;
+            /**
+             * Est Source
+             * @description `parsed`, `last_similar`, or `null` when there is no estimate.
+             */
+            est_source?: string | null;
+            /** Priority Key */
+            priority_key?: string | null;
+            /**
+             * Deadline
+             * @description Local date; the time is the default.
+             */
+            deadline?: string | null;
+            /** Subject Key */
+            subject_key?: string | null;
+            /** Calendar Id */
+            calendar_id?: string | null;
+            /**
+             * Calendar Inferred
+             * @description True when the subject's default set it, never a guess.
+             * @default false
+             */
+            calendar_inferred: boolean;
+            /** Effort Key */
+            effort_key?: string | null;
+            /** Split Key */
+            split_key?: string | null;
+            /** Depends On Rows */
+            depends_on_rows?: number[];
+            /** Depends On Task Ids */
+            depends_on_task_ids?: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Issues
+             * @description `missing_estimate`, `no_calendar`, `unknown_unit`; the review table's flags.
+             */
+            issues?: string[];
+            /**
+             * Include
+             * @description Unticked rows are skipped by a commit.
+             * @default true
+             */
+            include: boolean;
         };
         /** EngineLogItemOut */
         EngineLogItemOut: {
@@ -2744,6 +3067,24 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * ImportBatchOut
+         * @description A stored paste and its rows.
+         */
+        ImportBatchOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Rows */
+            rows: components["schemas"]["DraftRow"][];
+            stats: components["schemas"]["BatchStats"];
         };
         /** IntervalOut */
         IntervalOut: {
@@ -3390,6 +3731,26 @@ export interface components {
              * @description `null` while the route is unresolved (shown as unrouted).
              */
             calendar_name?: string | null;
+        };
+        /**
+         * RowResult
+         * @description What happened to one row at commit time (AGT-5: per-row, never all-or-nothing).
+         */
+        RowResult: {
+            /** Row */
+            row: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "rejected";
+            /** Task Id */
+            task_id?: string | null;
+            /**
+             * Reason
+             * @description The error code when rejected.
+             */
+            reason?: string | null;
         };
         /**
          * SecretSetIn
@@ -6403,6 +6764,475 @@ export interface operations {
             };
             /** @description An unexpected error occurred. */
             500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    parse_line_api_v1_capture_parse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureParseOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    bulk_parse_api_v1_tasks_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request conflicts with current state or key use. */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_batch_api_v1_import_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_row_api_v1_import_batches__batch_id__rows__row__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+                row: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    commit_batch_api_v1_import_batches__batch_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCommitOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    discard_batch_api_v1_import_batches__batch_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional client key for a JSON response replay within 48 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchOut"];
+                };
+            };
+            /** @description Request validation failed. */
+            400: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The token does not hold this scope. */
+            403: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    /** @description Request identifier echoed from the request or generated by the API. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     /** @description Request identifier echoed from the request or generated by the API. */
                     "X-Request-Id"?: string;

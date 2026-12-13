@@ -1596,3 +1596,23 @@ of the sketch needed pinning down.
 5. **A real em dash survives; the scraps of a cut fragment do not.** `W2D1 — Auth bypass` keeps its
    dash, while `practice — 30m — high` tidies to `practice`: runs of dashes left behind by a removed
    fragment collapse, and the result is trimmed at the edges.
+
+## D-90 — A bulk commit *is* the single-capture path, and a rejected row leaves the batch open · PROPOSED (2026-12-13)
+
+The review table's commit has two jobs that pull against each other: create many tasks quickly,
+and never let one bad row cost the owner the twenty good ones. Two rules keep both true.
+
+1. **Each row is created by `tasks_service.create` under a savepoint.** No second write path, so a
+   bulk row obeys precedence, gates, grid and vocabulary exactly as a single capture does (AGT-1);
+   `begin_nested` means a row that raises after writing cannot leave half a task behind for the
+   next row to trip over. A row that fails is reported as `rejected` with the error code; the rows
+   before and after it still land (AGT-5).
+2. **A batch with no created rows stays `draft`.** Marking it committed would hide the reason the
+   owner needs to fix a row and retry; the response still reports every rejection.
+3. **The LLM fills fields, never the calendar.** A subject the model supplies might carry a
+   `default_calendar`, but resolving that here would give the model a second way to choose a
+   calendar; the parser's subject default is the only inferred calendar (SET-3), and the review row
+   shows `no_calendar` for the owner to set in one click.
+4. **`source` is `nl` or `bulk` on this path.** The table's third value, `agent`, belongs to the
+   agent bulk path in the last slice; accepting it now would store batches the agent contract did
+   not create.
