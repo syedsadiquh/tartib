@@ -1684,3 +1684,21 @@ showed the failing row in the job table.
    `enqueue(session, "<kind>"` literals and asserts each kind is in `HANDLERS`, and that the scan
    found at least `replan` (so the guard cannot pass by scanning nothing).
 
+## D-94 — The dev owner address is sign-in-able, and a missing session secret is named · PROPOSED (2026-12-13)
+
+D-44's fallback address was `owner@localhost`, which `MagicLinkIn` rejects: its validator wants a
+dot in the domain (`email must be a single valid address`). A fresh install — no `.env`, so no
+`OWNER_EMAIL` — therefore could not sign in at all, and the first request instead died as an
+anonymous `500 INTERNAL_ERROR` because `sessions.SessionTokenError` (raised when
+`APP_SESSION_SECRET` is empty) had no mapping in the auth router.
+
+1. **`DEV_OWNER_EMAIL` is now `owner@tartib.local`.** It passes the schema, it is obviously a
+   development address, and `scheduler-cli seed` prints it so the owner knows where the link goes.
+   D-44's rule (blank `OWNER_EMAIL` seeds a placeholder and names it) is unchanged; only the value
+   is.
+2. **A missing `APP_SESSION_SECRET` answers `500 AUTH_NOT_CONFIGURED` with the reason.** The
+   deps layer already mapped `SessionTokenError`; the magic-link route now does too, so the failure
+   names the missing variable instead of surfacing as an internal error.
+3. **`.env.example` explains the secret.** The file shipped with an empty `APP_SESSION_SECRET` and
+   no hint; the comment now says what an empty value costs and gives the `openssl rand -hex 32`
+   one-liner. Generating the file automatically belongs to the dev-stack tooling, not to this fix.
