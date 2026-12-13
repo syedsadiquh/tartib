@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.6.0](https://github.com/syedsadiquh/tartib/compare/v0.5.0...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **api:** agent tokens hold actions until the owner approves ([#244](https://github.com/syedsadiquh/tartib/issues/244)) ([3836717](https://github.com/syedsadiquh/tartib/commit/3836717c1f4a5e342bd432790621e8fac0b636d2))
+* **api:** agent tokens hold actions until the owner approves them ([6b85ab3](https://github.com/syedsadiquh/tartib/commit/6b85ab3f19cf8d7950beff90610b1768e57cf118))
+* **api:** an agent bulk commit, held only until the owner approves ([#251](https://github.com/syedsadiquh/tartib/issues/251)) ([c590dc0](https://github.com/syedsadiquh/tartib/commit/c590dc0b66c6c1eabb3fa809555ea4cb2d84770a))
+* **api:** an agent bulk commit, held only until the owner approves it ([e2aab87](https://github.com/syedsadiquh/tartib/commit/e2aab87dbf0835708eb14a15b746c17bce8511a9))
+* **api:** connect, report and disconnect the Google account ([f8d09ff](https://github.com/syedsadiquh/tartib/commit/f8d09fff0260b9dbf0b72b3a7159a5c4cd091930))
+* **api:** discover calendars and resolve their routing names ([016f889](https://github.com/syedsadiquh/tartib/commit/016f889ca9b456bd3a7c787c251b4247a067d7f2))
+* **api:** first-run onboarding turns recurring calendar series into habits ([59dc902](https://github.com/syedsadiquh/tartib/commit/59dc902f2a604eb382dd9aafb1537ee51c3c31be))
+* **api:** parse captured lines into draft rows deterministically ([0363d0e](https://github.com/syedsadiquh/tartib/commit/0363d0edd9e2563e497f27f57beb4eeab3f7f76f))
+* **api:** review and commit a captured paste row by row ([e9bb5a0](https://github.com/syedsadiquh/tartib/commit/e9bb5a06571911fc615b7ddb03a91ca0f6720f4f))
+* **api:** sync the calendar inbound and pin what the owner moves ([26cc2cb](https://github.com/syedsadiquh/tartib/commit/26cc2cbb40c0c14104b30f37020a61fe8c04a70b))
+* **integrations:** an OpenAI-compatible JSON client for capturing tasks ([a381c2b](https://github.com/syedsadiquh/tartib/commit/a381c2bb17980b99337a7c6e9f64c74294452a3e))
+* **integrations:** push channels make Google changes land in seconds ([147ee42](https://github.com/syedsadiquh/tartib/commit/147ee426351b6e7acfed54be013f6fe948c62bcf))
+* **release:** ship the M5 real-Google milestone ([#246](https://github.com/syedsadiquh/tartib/issues/246)) ([0eeda04](https://github.com/syedsadiquh/tartib/commit/0eeda04a380f35fb1469489147724c8464cfa4c1))
+
+
+### Bug Fixes
+
+* **api:** make the dev owner address sign-in-able and name the missing secret ([d90527d](https://github.com/syedsadiquh/tartib/commit/d90527d08a721546af123e2b8e009b42045ca75a))
+* **api:** make the dev owner address sign-in-able and name the missing secret ([#255](https://github.com/syedsadiquh/tartib/issues/255)) ([27e0cb8](https://github.com/syedsadiquh/tartib/commit/27e0cb87e37ac0e989254c328c8f1108e206a4c1))
+* **api:** refuse an overlapping change set before writing to Google ([c915b77](https://github.com/syedsadiquh/tartib/commit/c915b77e3d0a3f03c194ec748cb5c36af7761a49))
+* **api:** refuse an overlapping change set before writing to Google ([#256](https://github.com/syedsadiquh/tartib/issues/256)) ([12959a6](https://github.com/syedsadiquh/tartib/commit/12959a639d55b0859d458efca1c99862047eefa9))
+* **api:** report a freed skip block in the owner's timezone ([cc3483a](https://github.com/syedsadiquh/tartib/commit/cc3483abe51f28d1e0ce9cb4f0fcb2375c36c1e3))
+* **api:** report a freed skip block in the owner's timezone ([#247](https://github.com/syedsadiquh/tartib/issues/247)) ([2d21c4d](https://github.com/syedsadiquh/tartib/commit/2d21c4d15221aa37fd3abdc923a952d0d7594c50))
+* **api:** run calendar discovery from the documented endpoint ([9521eb4](https://github.com/syedsadiquh/tartib/commit/9521eb4407fece8111ee028e286de29d68a271e6))
+* **api:** run calendar discovery from the documented endpoint ([#253](https://github.com/syedsadiquh/tartib/issues/253)) ([5a891da](https://github.com/syedsadiquh/tartib/commit/5a891dae1db3f63dd53813bd9fb4abc774ce86be))
+* **worker:** run the replan job every mutation has been queueing ([6542774](https://github.com/syedsadiquh/tartib/commit/654277422c95dc64d9af0b490c25accc9d04347f))
+* **worker:** run the replan job every mutation has been queueing ([#254](https://github.com/syedsadiquh/tartib/issues/254)) ([2a691eb](https://github.com/syedsadiquh/tartib/commit/2a691eba41f98b4ed73d57f349db4590d2482193))
+
+
+### Chores
+
+* **release:** M5 complete ([5289360](https://github.com/syedsadiquh/tartib/commit/52893604db3e65967c52eca08b2f1e0c943484d8))
+
 ## [0.5.0](https://github.com/syedsadiquh/tartib/compare/v0.4.0...v0.5.0) (2026-12-12)
 
 
