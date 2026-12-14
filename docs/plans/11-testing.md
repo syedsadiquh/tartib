@@ -60,7 +60,7 @@ Also mandatory, from the goals:
 2. Backend tests; coverage: `engine/` ≥ 95 %, `services/` ≥ 85 %, total ≥ 80 %.
 3. Web: `tsc --noEmit`, eslint, vitest (coverage ≥ 70 % on `features/` and `lib/`).
 4. OpenAPI drift check: regenerate `schema.d.ts` and fail if it differs from the committed file.
-5. E2E + axe on `main` (and on PRs labelled `e2e`).
+5. E2E + axe on every PR into `develop` or `main`, and on pushes to `main`.
 
 ## 4. Manual verification checklist (before going live)
 - [ ] Connect real Google; discovery lists all calendars; tick work calendar as meetings feed.
