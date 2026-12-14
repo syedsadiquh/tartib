@@ -230,7 +230,7 @@ so plans can be applied end-to-end before real Google exists.
 ## M6 — Web foundation  →  release `v0.7.0`
 - [x] WEB-01 Tokens, fonts, theme — Figma sheet is canonical (D-96): `tokens.css` (20 tokens × 2 themes, 10 type levels, squircle radii, shadows, motion), `blockStyles.ts`, `theme.ts` with a pre-paint script, Plus Jakarta Sans + JetBrains Mono via `next/font`; preview at `/design-preview` with `/__design` as a dev-only alias (D-98)
 - [x] WEB-02 Component library — complete across slices (#263–#270): Button, IconButton, Badge, MarkerAI/Auto, Time, Duration, Card/Section/Stat, Kbd, Skeleton/EmptyState/ErrorState; overlays (Sheet, Drawer, Popover, DropdownMenu, ContextMenu, ConfirmDialog); form controls (Switch, Checkbox, Select, Combobox, NumberStepper, TimeInput, DateInput); interaction primitives (Chip, LongPress, SegmentedProgress, StreakDots, Toaster + `toastUndo`). Every component renders in both themes at `/__design`, each with tests
-- [ ] WEB-04 API client & hooks — client landed (#271): typed `openapi-fetch` client with `X-Requested-With`, `Idempotency-Key` on writes, the error envelope as `ApiError`, 401 → `/login?next=`, `qk` key factory and the query-client defaults. `lib/time.ts` landed (#272): zone-explicit date maths (`dayKey`, `fmtDay`, `fmtRange`, `minutesBetween`, `isToday`, `startOfWeek`), verified under three device timezones. Owed: `hooks/*` per feature (queries, optimistic mutations, `toastUndo` on every undo token)
+- [ ] WEB-04 API client & hooks — client (#271), `lib/time.ts` (#272) and the query hooks (#273) landed. Owed: mutations (optimistic tick/subtask/progress, `toastUndo` on every undo token)
 - [ ] WEB-03 Shells, nav, precedence rail, shortcuts —
 - [ ] WEB-05 Auth screens —
 - [ ] WEB-06 Command palette —
