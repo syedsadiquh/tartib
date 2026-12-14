@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowRight, Plus, Sparkles } from "lucide-react";
 import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
+  Drawer,
   Duration,
   EmptyState,
   ErrorState,
@@ -13,6 +16,7 @@ import {
   MarkerAI,
   MarkerAuto,
   Section,
+  Sheet,
   Skeleton,
   Stat,
   Time,
@@ -39,6 +43,10 @@ function Row({ name, children }: { name: string; children: React.ReactNode }) {
 }
 
 export function ComponentsShowcase() {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [portalNode, setPortalNode] = useState<HTMLDivElement | null>(null);
+
   return (
     <div className="mt-6">
       <h3 className="text-label-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
@@ -130,6 +138,54 @@ export function ComponentsShowcase() {
           <div className="w-72">
             <ErrorState message="The plan could not be loaded." onRetry={() => {}} />
           </div>
+        </Row>
+
+        <Row name="Sheet / ConfirmDialog / Drawer">
+          <Button variant="secondary" size="sm" onClick={() => setSheetOpen(true)}>
+            Open sheet
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => setConfirmOpen(true)}>
+            Confirm delete
+          </Button>
+          <div ref={setPortalNode} />
+          <Drawer
+            open
+            onClose={() => {}}
+            title="DBMS revision"
+            className="w-72"
+            footer={
+              <Button size="sm" variant="secondary">
+                Close
+              </Button>
+            }
+          >
+            <p className="text-body-sm text-[var(--muted)]">
+              Right panel inside the layout — no overlay, no focus trap.
+            </p>
+          </Drawer>
+          <Sheet
+            open={sheetOpen}
+            onOpenChange={setSheetOpen}
+            side="bottom"
+            title="Capture"
+            description="Portalled into this panel so the sheet inherits its theme."
+            container={portalNode}
+            footer={
+              <Button size="sm" variant="gold">
+                Commit
+              </Button>
+            }
+          >
+            <p className="text-body-sm text-[var(--muted)]">Drag the handle down, or press Esc.</p>
+          </Sheet>
+          <ConfirmDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            title="Delete this plan?"
+            consequence="This removes 3 events from your Google Calendar, including DBMS revision."
+            confirmLabel="Delete plan"
+            onConfirm={() => setConfirmOpen(false)}
+          />
         </Row>
       </div>
     </div>

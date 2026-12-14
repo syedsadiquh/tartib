@@ -39,8 +39,8 @@ describe("design preview", () => {
   it("shows the component library in both themes", () => {
     render(<DesignPreviewPage />);
 
-    // nine rows of components, once per theme panel.
-    expect(screen.getAllByTestId("component-row")).toHaveLength(18);
+    // ten rows of components, once per theme panel.
+    expect(screen.getAllByTestId("component-row")).toHaveLength(20);
     // nine tone pills per theme; three counts (two in the Badge row, one as the
     // Section action).
     expect(screen.getAllByTestId("badge")).toHaveLength(18);
@@ -51,5 +51,8 @@ describe("design preview", () => {
     expect(screen.getAllByTestId("skeleton")).toHaveLength(2);
     expect(screen.getAllByTestId("empty-state")).toHaveLength(2);
     expect(screen.getAllByTestId("error-state")).toHaveLength(2);
+    // the drawer is inline (not portalled), so it appears in both panels; the
+    // sheet and the confirm dialog are closed until a trigger is clicked.
+    expect(screen.getAllByTestId("drawer")).toHaveLength(2);
   });
 });
