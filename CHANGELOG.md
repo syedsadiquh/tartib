@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.7.0](https://github.com/syedsadiquh/tartib/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **api:** add the per-feature query hooks ([cf467a5](https://github.com/syedsadiquh/tartib/commit/cf467a566cefc234e54f8cb4ae3b86adf3630f8f))
+* **api:** add the typed client, query keys and client defaults ([de9d483](https://github.com/syedsadiquh/tartib/commit/de9d48321ff9f414e68bddb7f90cd6dd23f45054))
+* **api:** add the undoable mutation hooks ([92f1d0c](https://github.com/syedsadiquh/tartib/commit/92f1d0ced39e375334b4074e2228c1d0bbe72caf))
+* **api:** poll the data version and invalidate what it changes ([d1b138f](https://github.com/syedsadiquh/tartib/commit/d1b138fd305c89862168519343d9246913d2822e))
+* **api:** report the app version and commit from /health ([9e3b209](https://github.com/syedsadiquh/tartib/commit/9e3b2091ee3369c13df393f5354561c152e6c7d5))
+* **api:** report the version and commit, and show them in the web app ([#281](https://github.com/syedsadiquh/tartib/issues/281)) ([da2f665](https://github.com/syedsadiquh/tartib/commit/da2f6655e6fee86ecf0ed2dec506789088a9b617))
+* **web:** add design tokens, fonts and the theme runtime ([162d5a4](https://github.com/syedsadiquh/tartib/commit/162d5a48885dcec7825341944d6ec8237585a231))
+* **web:** add duration, surfaces and the empty, loading and error states ([9e35094](https://github.com/syedsadiquh/tartib/commit/9e35094dc56c3d1bfde667341ed7a59f43f1afe8))
+* **web:** add the combobox and the number stepper ([04cbb5d](https://github.com/syedsadiquh/tartib/commit/04cbb5d88d374ad7f3484473eac1cbb8c4bf57f6))
+* **web:** add the command palette ([2772c3b](https://github.com/syedsadiquh/tartib/commit/2772c3bfe162cf80cb57a99a90ffc427e4045c7b)), closes [#91](https://github.com/syedsadiquh/tartib/issues/91)
+* **web:** add the component library primitives ([da0cbf3](https://github.com/syedsadiquh/tartib/commit/da0cbf35d630fed6284b1a5ea5d6aff3a0fb5ab7))
+* **web:** add the desktop and mobile shells with global shortcuts ([d110ef8](https://github.com/syedsadiquh/tartib/commit/d110ef827fe21b8c5827f1cbe55fcf4a9032fdce))
+* **web:** add the error boundaries, offline banner and 404 ([3c91188](https://github.com/syedsadiquh/tartib/commit/3c91188a8ead2c021a2866908da119c4594fa060))
+* **web:** add the interaction primitives and undo ([8534ecc](https://github.com/syedsadiquh/tartib/commit/8534ecca8158579f5c999a20c49ba47ceaf5faab))
+* **web:** add the login screen and the passkey flows ([c36dd3f](https://github.com/syedsadiquh/tartib/commit/c36dd3f4a99862913aeb3d5a57eedc0999926dd2)), closes [#90](https://github.com/syedsadiquh/tartib/issues/90)
+* **web:** add the M6 web foundation ([#283](https://github.com/syedsadiquh/tartib/issues/283)) ([3088761](https://github.com/syedsadiquh/tartib/commit/30887615a3351d3b2b0b7bcb43a2c53a3b09a058))
+* **web:** add the popover and the two menus ([97f7a55](https://github.com/syedsadiquh/tartib/commit/97f7a55e02d2fa7a51fa7752ce8c08f8bc6bd283))
+* **web:** add the sheet, drawer and confirm dialog ([d2be567](https://github.com/syedsadiquh/tartib/commit/d2be5673c811246cc86952c9deb90bdc9542f224))
+* **web:** add the switch, checkbox and select ([61c6379](https://github.com/syedsadiquh/tartib/commit/61c637904e84e96d935560a2b65858bac07245cf))
+* **web:** add the time and date inputs ([2fa9bc7](https://github.com/syedsadiquh/tartib/commit/2fa9bc79366bffc03d1bf567893ba7eb484ef066))
+* **web:** read every date in the settings timezone ([2dab221](https://github.com/syedsadiquh/tartib/commit/2dab2210366d5cacb6f7deea798d75f197cbc9cd))
+* **web:** show every component in the design preview ([c809098](https://github.com/syedsadiquh/tartib/commit/c8090984c0ecb324828c559b8b5ab0b64ac9353c))
+* **web:** show the combobox and the stepper in the preview ([647abce](https://github.com/syedsadiquh/tartib/commit/647abceaadfca4bd8f1a9d70ecb3e5f6872914a6))
+* **web:** show the form controls in the preview ([e460e45](https://github.com/syedsadiquh/tartib/commit/e460e458f2dba38aa6df22e9dc1ad669da0572fa))
+* **web:** show the popover and the menus in the preview ([d75c84c](https://github.com/syedsadiquh/tartib/commit/d75c84c150c7c89e0839053da28819e7ab58e7da))
+* **web:** show the primitives and the undo toast in the preview ([e7165d0](https://github.com/syedsadiquh/tartib/commit/e7165d06d429c0ed9799f67c70debda19db5c2d6))
+* **web:** show the sheet, drawer and confirm dialog in the preview ([c4251c0](https://github.com/syedsadiquh/tartib/commit/c4251c05a2fcf1c9501b9276617e32b301c2ff25))
+* **web:** show the time and date inputs in the preview ([7b7f7e4](https://github.com/syedsadiquh/tartib/commit/7b7f7e49b9ec565185231a75a2d7ba7b53e18f18))
+* **web:** show the versions and warn on a mismatch ([0b72cd6](https://github.com/syedsadiquh/tartib/commit/0b72cd6a4b06b60a313aa7a35b953656561364d3))
+
+
+### Bug Fixes
+
+* **api:** expect the version surfaces in the health smoke test ([a77fa14](https://github.com/syedsadiquh/tartib/commit/a77fa14601cc7c68e7558ddbc88a3e9545e367c7))
+* **api:** expect the version surfaces in the health smoke test ([#284](https://github.com/syedsadiquh/tartib/issues/284)) ([2c178ab](https://github.com/syedsadiquh/tartib/commit/2c178abf90bf62be4c15a1f410e392205d5fcb1b))
+* **web:** give each theme a color-scheme ([e5c4383](https://github.com/syedsadiquh/tartib/commit/e5c4383406e25506ca3b0f6228ec0466dec6a64e))
+
+
+### Chores
+
+* **release:** M6 complete ([3a1d614](https://github.com/syedsadiquh/tartib/commit/3a1d614f948531d9a95cf11ea99dfa1888700194))
+
 ## [0.6.0](https://github.com/syedsadiquh/tartib/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
