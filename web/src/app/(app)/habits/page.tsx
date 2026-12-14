@@ -1,8 +1,6 @@
-"use client";
+import { HabitsScreen } from "@/features/habits";
 
-import { PlaceholderPage } from "@/shell/PlaceholderPage";
-
-/** Placeholder for habits — replaced by WEB-17. */
+/** `/habits` — owned by WEB-17; the screen lives in `features/habits`. */
 export default function Page() {
-  return <PlaceholderPage title="Habits" owner="WEB-17" />;
+  return <HabitsScreen />;
 }
