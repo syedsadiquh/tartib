@@ -106,19 +106,3 @@ export function readSection(
   const version = meta?.[section]?.["version"];
   return { data, version: typeof version === "number" ? version : 0 };
 }
-
-/** Reset one section to its seeded defaults (SET-15, confirmed by the caller). */
-export function useResetSettingsSection() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (section: string) =>
-      unwrap(
-        await api.POST("/api/v1/settings/{section}/reset", {
-          params: { path: { section } },
-          body: { confirm: true },
-        }),
-        `POST /settings/${section}/reset`,
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.settings() }),
-  });
-}
