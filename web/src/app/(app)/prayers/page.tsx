@@ -1,8 +1,6 @@
-"use client";
+import { PrayersScreen } from "@/features/prayers";
 
-import { PlaceholderPage } from "@/shell/PlaceholderPage";
-
-/** Placeholder for prayers — replaced by WEB-19. */
+/** `/prayers` — owned by WEB-19; the screen lives in `features/prayers`. */
 export default function Page() {
-  return <PlaceholderPage title="Prayers" owner="WEB-19" />;
+  return <PrayersScreen />;
 }
