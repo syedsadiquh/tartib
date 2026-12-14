@@ -229,7 +229,7 @@ so plans can be applied end-to-end before real Google exists.
 
 ## M6 — Web foundation  →  release `v0.7.0`
 - [x] WEB-01 Tokens, fonts, theme — Figma sheet is canonical (D-96): `tokens.css` (20 tokens × 2 themes, 10 type levels, squircle radii, shadows, motion), `blockStyles.ts`, `theme.ts` with a pre-paint script, Plus Jakarta Sans + JetBrains Mono via `next/font`; preview at `/design-preview` with `/__design` as a dev-only alias (D-98)
-- [ ] WEB-02 Component library — slices 1–2 landed (#263, #264): Button, IconButton, Badge, MarkerAI/Auto, Time, Duration, Card/Section/Stat, Kbd, Skeleton/EmptyState/ErrorState, shown in the preview. Owed: overlays (Sheet, Drawer, Popover, DropdownMenu, ContextMenu, ConfirmDialog), form controls (Switch, Checkbox, Select, Combobox, NumberStepper, TimeInput, DateInput), interaction primitives (LongPress, SegmentedProgress, StreakDots, Toast)
+- [x] WEB-02 Component library — complete across slices (#263–#270): Button, IconButton, Badge, MarkerAI/Auto, Time, Duration, Card/Section/Stat, Kbd, Skeleton/EmptyState/ErrorState; overlays (Sheet, Drawer, Popover, DropdownMenu, ContextMenu, ConfirmDialog); form controls (Switch, Checkbox, Select, Combobox, NumberStepper, TimeInput, DateInput); interaction primitives (Chip, LongPress, SegmentedProgress, StreakDots, Toaster + `toastUndo`). Every component renders in both themes at `/__design`, each with tests
 - [ ] WEB-04 API client & hooks —
 - [ ] WEB-03 Shells, nav, precedence rail, shortcuts —
 - [ ] WEB-05 Auth screens —

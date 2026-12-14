@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { ArrowRight, Plus, Sparkles } from "lucide-react";
+import { toastUndo } from "@/lib/undo";
 import {
   Badge,
   Button,
   Card,
   Checkbox,
+  Chip,
   Combobox,
   ConfirmDialog,
   ContextMenu,
@@ -21,15 +23,18 @@ import {
   ErrorState,
   IconButton,
   Kbd,
+  LongPress,
   MarkerAI,
   MarkerAuto,
   NumberStepper,
   Popover,
   Section,
+  SegmentedProgress,
   Select,
   Sheet,
   Skeleton,
   Stat,
+  StreakDots,
   Switch,
   Time,
   TimeInput,
@@ -66,6 +71,7 @@ export function ComponentsShowcase() {
   const [buffer, setBuffer] = useState(10);
   const [bedtime, setBedtime] = useState("21:05");
   const [planFor, setPlanFor] = useState("2026-12-14");
+  const [held, setHeld] = useState(0);
 
   return (
     <div className="mt-6">
@@ -241,6 +247,66 @@ export function ComponentsShowcase() {
               max="2026-12-31"
             />
           </div>
+        </Row>
+
+        <Row name="Chip / SegmentedProgress / StreakDots">
+          <div className="flex w-72 flex-wrap gap-1.5">
+            <Chip variant="prayer">Asr 17:40</Chip>
+            <Chip variant="task" onClick={() => {}} editLabel="Edit the 45m chip">
+              45m
+            </Chip>
+            <Chip variant="habit">Quran</Chip>
+            <Chip variant="meeting">Standup</Chip>
+            <Chip variant="flag">Exam 21 Dec</Chip>
+          </div>
+          <div className="w-56">
+            <SegmentedProgress
+              label="Subtasks"
+              segments={[
+                { id: "a", weight: 40, done: true },
+                { id: "b", weight: 5, done: true },
+                { id: "c", weight: 5, done: false },
+                { id: "d", weight: 5, done: false },
+              ]}
+            />
+          </div>
+          <div>
+            <StreakDots
+              label="Quran reading"
+              days={[
+                { date: "2026-12-08", state: "full" },
+                { date: "2026-12-09", state: "full" },
+                { date: "2026-12-10", state: "compressed" },
+                { date: "2026-12-11", state: "skipped" },
+                { date: "2026-12-12", state: "missed" },
+                { date: "2026-12-13", state: "gap" },
+                { date: "2026-12-14", state: "full" },
+              ]}
+            />
+          </div>
+        </Row>
+
+        <Row name="LongPress / Toast">
+          <LongPress onLongPress={() => setHeld((count) => count + 1)}>
+            <div
+              data-testid="long-press-target"
+              className="w-56 cursor-pointer rounded-card border border-dashed border-hairline bg-surface-2 p-3 text-body-sm text-muted"
+            >
+              Hold me (or right-click) — fired {held}×
+            </div>
+          </LongPress>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              toastUndo("Task moved to 18:00", {
+                token: "preview",
+                expires_at: new Date(Date.now() + 60_000).toISOString(),
+              })
+            }
+          >
+            Show undo toast
+          </Button>
         </Row>
 
         <Row name="Popover / DropdownMenu / ContextMenu">

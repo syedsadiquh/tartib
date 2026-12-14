@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { BLOCK_KINDS, BLOCK_STYLES, PINNED } from "@/design/blockStyles";
+import { Toaster } from "@/design/components";
 import { BASE_TOKENS, DERIVED_TOKENS, RADII, THEMES, TYPE_SCALE } from "@/design/tokens";
 import { ComponentsShowcase } from "./ComponentsShowcase";
 
@@ -184,6 +185,7 @@ export default function DesignPreviewPage() {
       {THEMES.map((theme) => (
         <ThemePanel key={theme} theme={theme} />
       ))}
+      <Toaster />
     </main>
   );
 }
