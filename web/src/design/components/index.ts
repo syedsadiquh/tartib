@@ -26,6 +26,19 @@ export type { DurationProps } from "./Duration";
 export { IconButton } from "./IconButton";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./IconButton";
 export { Kbd } from "./Kbd";
+export {
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "./Menu";
+export type { MenuItemProps } from "./Menu";
+export { Popover } from "./Popover";
+export type { PopoverProps } from "./Popover";
 export { Marker, MarkerAI, MarkerAuto } from "./Marker";
 export type { AttributionMarkerProps, MarkerProps } from "./Marker";
 export { EmptyState, ErrorState, Skeleton } from "./States";
