@@ -197,10 +197,15 @@ jobs:
 
   e2e:
     name: e2e
-    # 11-testing.md §3: on main, and on PRs that opt in with the `e2e` label.
+    # 11-testing.md §3: on main, on PRs that opt in with the `e2e` label, and on
+    # develop -> main promotion PRs, so a milestone is gated by the full suite
+    # before it reaches main — not only by the push to main after the merge.
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e'))
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.base.ref == 'main' &&
+       github.event.pull_request.head.ref == 'develop')
     runs-on: ubuntu-latest
     needs: [web]
     steps:
