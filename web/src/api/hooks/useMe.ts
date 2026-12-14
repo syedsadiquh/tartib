@@ -49,6 +49,23 @@ export function readTimezone(settings: Record<string, unknown> | undefined): str
   return typeof general?.timezone === "string" ? general.timezone : undefined;
 }
 
+/**
+ * The week's first day (1 = Monday), from settings.
+ *
+ * It is a setting rather than a constant for the same reason the slot length is:
+ * a hard-coded week start is a scheduling number (SET-0), and the week grid
+ * (WEB-11) has to agree with the engine about where a week begins.
+ */
+export function readWeekStartsOn(settings: Record<string, unknown> | undefined): number {
+  const general = settings?.["general"] as { week_starts_on?: unknown } | undefined;
+  return typeof general?.week_starts_on === "number" ? general.week_starts_on : 1;
+}
+
+export function useWeekStartsOn(): number {
+  const { data } = useSettings();
+  return readWeekStartsOn(data);
+}
+
 export function useTimezone(): string {
   const { data } = useSettings();
   return readTimezone(data) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;

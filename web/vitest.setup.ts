@@ -29,3 +29,16 @@ if (!Element.prototype.hasPointerCapture) {
   Element.prototype.releasePointerCapture = () => {};
   Element.prototype.setPointerCapture = () => {};
 }
+
+/*
+ * cmdk measures its list with `ResizeObserver` to keep the selected row in view;
+ * jsdom has none, and the failure is a `ReferenceError` from inside the library
+ * rather than an assertion about our component.
+ */
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}

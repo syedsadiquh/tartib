@@ -1,13 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { DesktopShell } from "./DesktopShell";
 import { MobileShell } from "./MobileShell";
 import { OfflineBanner } from "./OfflineBanner";
 import { NAV_ITEMS } from "./nav";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { Palette } from "./palette/Palette";
 import { useBreakpoint, useRailCollapsed } from "./useBreakpoint";
 import { useNavigate } from "./useNavigate";
 import { GOTO_PATHS, useShortcuts } from "./useShortcuts";
@@ -22,6 +23,21 @@ import { GOTO_PATHS, useShortcuts } from "./useShortcuts";
  * accessibility tree.
  */
 
+/**
+ * `?palette=1` as a deep link (plan 07 §3.1).
+ *
+ * Read through `useSyncExternalStore` rather than `useSearchParams`: the latter
+ * needs a Suspense boundary in every statically rendered page that hosts this
+ * shell, and the flag only matters for the URL the app was opened at (plus
+ * back/forward), which is exactly what `popstate` covers.
+ */
+const subscribePopState = (onChange: () => void) => {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+};
+
+const readPaletteFlag = () => new URLSearchParams(window.location.search).get("palette") === "1";
+
 function titleFor(pathname: string): { title: string; subtitle?: string } {
   const match = NAV_ITEMS.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
@@ -35,9 +51,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const railCollapsed = useRailCollapsed();
   const navigate = useNavigate();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [flagDismissed, setFlagDismissed] = useState(false);
+  const flagOpen = useSyncExternalStore(subscribePopState, readPaletteFlag, () => false);
 
   useShortcuts({
-    palette: () => navigate(`${pathname}?palette=1`),
+    palette: () => setPaletteOpen(true),
     capture: () => navigate(`${pathname}?capture=1`),
     review: () => navigate(`${pathname}?review=1`),
     help: () => setHelpOpen(true),
@@ -68,6 +87,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </MobileShell>
       )}
       <ShortcutsHelp open={helpOpen} onOpenChange={setHelpOpen} />
+      <Palette
+        open={paletteOpen || (flagOpen && !flagDismissed)}
+        onOpenChange={(open) => {
+          setPaletteOpen(open);
+          if (open) return;
+          // Closing a deep-linked palette drops the flag, so a refresh does not
+          // reopen it.
+          if (flagOpen) {
+            setFlagDismissed(true);
+            navigate(pathname);
+          }
+        }}
+      />
     </>
   );
 }
