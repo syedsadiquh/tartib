@@ -141,10 +141,26 @@ export function apiMiddleware(options: ClientOptions = {}): Middleware {
   };
 }
 
+/**
+ * Where the client points when no base is given.
+ *
+ * In a browser the page origin is used, which is the same request as a relative
+ * path but absolute — and absolute is required: `new Request("/api/v1/today")`
+ * throws in every environment that lacks a page to resolve against (Node, jsdom),
+ * which is exactly where the hook tests run. During SSR the relative root is
+ * returned, and nothing fetches there anyway.
+ */
+function defaultBaseUrl(): string {
+  return typeof window !== "undefined" && window.location.origin ? window.location.origin : "/";
+}
+
 export function createApiClient(options: ClientOptions = {}) {
   const client = createClient<paths>({
-    baseUrl: options.baseUrl ?? "/",
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    baseUrl: options.baseUrl ?? defaultBaseUrl(),
+    // Resolve the global at call time, not at import time: MSW (and any other
+    // test-time fetch patch) replaces `globalThis.fetch` after this module is
+    // imported, and a captured reference would keep talking to the real network.
+    fetch: options.fetch ?? ((input: Request) => globalThis.fetch(input)),
   });
   // `use()` returns void, so the client is registered then returned.
   client.use(apiMiddleware(options));
