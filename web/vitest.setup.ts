@@ -14,3 +14,18 @@ afterEach(() => {
   server.resetHandlers();
 });
 afterAll(() => server.close());
+
+/*
+ * jsdom implements neither of these, and Radix's listbox reaches for both:
+ * `scrollIntoView` when it moves the highlight, and pointer capture when a
+ * trigger is pressed. Without them a Select test fails with a TypeError from
+ * inside the library rather than an assertion about our component.
+ */
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+if (!Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.setPointerCapture = () => {};
+}
