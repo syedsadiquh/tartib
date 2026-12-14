@@ -1,12 +1,36 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button, EmptyState, ErrorState, Skeleton, formatDuration } from "@/design/components";
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+} from "@dnd-kit/core";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Popover,
+  Skeleton,
+  formatDuration,
+} from "@/design/components";
 import { useSettings, useTimezone, useWeekStartsOn } from "@/api/hooks/useMe";
 import { useWeek } from "@/api/hooks/useSchedule";
 import { useTasks } from "@/api/hooks/useTasks";
 import { useLogProgress } from "@/api/hooks/useTaskActions";
-import { usePlacementProgress } from "@/api/hooks/usePlacementActions";
+import { useDeferTask } from "@/api/hooks/useDeferTask";
+import { useLogHabit, useSkipHabit } from "@/api/hooks/useHabitActions";
+import {
+  useCreatePlacement,
+  useMovePlacement,
+  usePlacementProgress,
+  useUnpinPlacement,
+} from "@/api/hooks/usePlacementActions";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
 import { fmtDay, startOfWeek, todayKey } from "@/lib/time";
@@ -38,6 +62,53 @@ function timeToMinutes(value: string | null | undefined, fallback: number): numb
   return Number.isFinite(h) ? h! * 60 + (m ?? 0) : fallback;
 }
 
+export function snapToGrid(minutes: number, grid: number): number {
+  if (grid <= 1) return Math.round(minutes);
+  return Math.round(minutes / grid) * grid;
+}
+
+/** A wall-clock start on `dateKey` at `minutes` past local midnight, as ISO. */
+function zonedIsoAt(dateKey: string, minutes: number, timeZone: string): string {
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  const naiveUtc = new Date(`${dateKey}T${hh}:${mm}:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(naiveUtc);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const wallAsUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+  return new Date(naiveUtc.getTime() - (wallAsUtc - naiveUtc.getTime())).toISOString();
+}
+
+export function overlapsProtected(
+  blocks: Block[],
+  startMs: number,
+  endMs: number,
+  excludeId?: string,
+): boolean {
+  return blocks.some((b) => {
+    if (b.id === excludeId) return false;
+    if (b.kind !== "prayer" && b.kind !== "qada") return false;
+    return new Date(b.start).getTime() < endMs && startMs < new Date(b.end).getTime();
+  });
+}
+
+type DragData = { type: "block"; block: Block } | { type: "tray"; taskId: string; minutes: number };
+
 /**
  * Week grid, desktop (WEB-11 first slice, Figma `Tartib — Week` 1:7419):
  * seven day columns from the settings week start, office-hours shading,
@@ -52,8 +123,22 @@ export function WeekScreen() {
   const trayTasks = useTasks({ tab: "inbox" });
   const progress = usePlacementProgress();
   const logProgress = useLogProgress();
+  const move = useMovePlacement();
+  const createPlacement = useCreatePlacement();
+  const unpin = useUnpinPlacement();
+  const defer = useDeferTask();
+  const logHabit = useLogHabit();
+  const skipHabit = useSkipHabit();
   const [offsetWeeks, setOffsetWeeks] = useState(0);
   const [selected, setSelected] = useState<Block | null>(null);
+  const [dragError, setDragError] = useState<string | null>(null);
+  const [overDay, setOverDay] = useState<string | null>(null);
+  const [overInvalid, setOverInvalid] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  const blockRules = ((settings.data ?? {}) as Record<string, unknown>)["block_rules"] as
+    { slot_granularity_min?: number; max_chunk_min?: number } | undefined;
+  const granularity = blockRules?.slot_granularity_min ?? 15;
 
   const today = todayKey(timeZone);
   const from = useMemo(() => {
@@ -90,6 +175,63 @@ export function WeekScreen() {
     }
     return { start, end };
   }, [week.data, workingDays, timeZone]);
+
+  /** Where a drag would land: target day + snapped start/end + protected-overlap verdict. */
+  const dragTarget = (event: DragEndEvent | DragOverEvent) => {
+    const data = event.active.data.current as DragData | undefined;
+    const over = event.over;
+    const translated = event.active.rect.current.translated;
+    if (!data || !over || !translated) return null;
+    const date = String(over.data.current?.["date"] ?? "");
+    const day = week.data?.days.find((d) => d.date === date);
+    if (!day) return null;
+    const rawMinutes = range.start + (translated.top - over.rect.top) / PX_PER_MIN;
+    const startMinutes = Math.max(
+      range.start,
+      Math.min(range.end, snapToGrid(rawMinutes, granularity)),
+    );
+    const duration = data.type === "block" ? data.block.minutes : data.minutes;
+    const startIso = zonedIsoAt(date, startMinutes, timeZone);
+    const endIso = zonedIsoAt(date, startMinutes + duration, timeZone);
+    const invalid = overlapsProtected(
+      day.blocks,
+      new Date(startIso).getTime(),
+      new Date(endIso).getTime(),
+      data.type === "block" ? data.block.id : undefined,
+    );
+    return { data, date, startIso, endIso, invalid };
+  };
+
+  const onDragOver = (event: DragOverEvent) => {
+    const target = dragTarget(event);
+    setOverDay(target?.date ?? null);
+    setOverInvalid(target?.invalid ?? false);
+  };
+
+  const onDragEnd = (event: DragEndEvent) => {
+    setOverDay(null);
+    setOverInvalid(false);
+    const target = dragTarget(event);
+    if (!target) return;
+    if (target.invalid) {
+      setDragError("Can't drop there — that slot holds a prayer or qada.");
+      return;
+    }
+    setDragError(null);
+    if (target.data.type === "block") {
+      move.mutate({
+        placementId: target.data.block.id,
+        start: target.startIso,
+        end: target.endIso,
+      });
+    } else {
+      createPlacement.mutate({
+        taskId: target.data.taskId,
+        start: target.startIso,
+        end: target.endIso,
+      });
+    }
+  };
 
   if (week.isLoading) return <Skeleton lines={8} className="p-4" />;
   if (week.isError || !week.data) {
@@ -140,143 +282,173 @@ export function WeekScreen() {
         </div>
       </div>
 
-      <div className="flex items-start gap-3">
-        <details
-          className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
-          open
-        >
-          <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-            Unscheduled ({trayTasks.data?.items.length ?? 0})
-          </summary>
-          <ul className="mt-1 flex flex-col gap-1">
-            {(trayTasks.data?.items ?? []).map((task) => (
-              <li key={task.id} className="rounded-md bg-surface-2 px-2 py-1 text-body-sm">
-                <span className="block truncate text-ink">{task.title}</span>
-                <span className="text-label-sm text-muted tabular-nums">
-                  {task.remaining_min != null
-                    ? formatDuration(task.remaining_min, { compact: true })
-                    : "no est"}{" "}
-                  left
-                </span>
-              </li>
-            ))}
-            {trayTasks.isLoading ? <li className="text-label-sm text-muted">Loading…</li> : null}
-          </ul>
-        </details>
+      <DndContext
+        sensors={sensors}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => {
+          setOverDay(null);
+          setOverInvalid(false);
+        }}
+      >
+        {dragError ? (
+          <p
+            role="alert"
+            className="rounded-card border border-danger/40 bg-danger/10 px-3 py-2 text-body-sm text-danger"
+          >
+            {dragError}
+          </p>
+        ) : null}
+        <div className="flex items-start gap-3">
+          <details
+            className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
+            open
+          >
+            <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+              Unscheduled ({trayTasks.data?.items.length ?? 0})
+            </summary>
+            <ul className="mt-1 flex flex-col gap-1">
+              {(trayTasks.data?.items ?? []).map((task) => (
+                <TrayItem
+                  key={task.id}
+                  taskId={task.id}
+                  title={task.title}
+                  minutes={Math.min(
+                    task.remaining_min ?? task.est_min ?? 60,
+                    blockRules?.max_chunk_min ?? task.remaining_min ?? task.est_min ?? 60,
+                  )}
+                />
+              ))}
+              {trayTasks.isLoading ? <li className="text-label-sm text-muted">Loading…</li> : null}
+            </ul>
+          </details>
 
-        <div className="min-w-0 flex-1 overflow-x-auto">
-          {week.data.days.every((d) => d.blocks.length === 0) ? (
-            <EmptyState
-              title="Nothing planned this week"
-              body="The grid is empty. Capture a task or drag one from the unscheduled tray once dragging lands."
-            />
-          ) : (
-            <div className="flex min-w-[760px] gap-1">
-              <div
-                aria-hidden
-                className="relative w-10 shrink-0 text-right text-label-sm text-muted tabular-nums"
-                style={{ height: totalMinutes * PX_PER_MIN }}
-              >
-                {hourMarks.map((m) => (
-                  <span
-                    key={m}
-                    className="absolute right-0"
-                    style={{ top: (m - range.start) * PX_PER_MIN }}
-                  >
-                    {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
-                  </span>
-                ))}
-              </div>
-              {week.data.days.map((day) => {
-                const iso = ((new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-                const office = workingDays?.days?.[String(iso)]?.office;
-                const overloadValues = day.overload ? Object.values(day.overload) : [];
-                const shortMin = overloadValues.length
-                  ? Math.max(...overloadValues.map(Number))
-                  : 0;
-                return (
-                  <section
-                    key={day.date}
-                    aria-label={fmtDay(day.date, timeZone)}
-                    className="min-w-0 flex-1"
-                  >
-                    <header className="border-b border-hairline pb-1">
-                      <p
-                        className={cn(
-                          "truncate text-body-sm font-semibold",
-                          day.date === today ? "text-primary" : "text-ink",
-                        )}
-                      >
-                        {fmtDay(day.date, timeZone)}
-                      </p>
-                      <p className="text-label-sm text-muted tabular-nums">
-                        {formatDuration(day.done_min, { compact: true })} done
-                        {day.deadlines ? ` · ${day.deadlines} due` : ""}
-                      </p>
-                      {shortMin > 0 ? (
-                        <p
-                          className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
-                          title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
-                        >
-                          FLAGGED: {formatDuration(shortMin, { compact: true })}
-                        </p>
-                      ) : null}
-                    </header>
-                    <div
-                      data-day={day.date}
-                      className="relative border-r border-hairline"
-                      style={{ height: totalMinutes * PX_PER_MIN }}
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            {week.data.days.every((d) => d.blocks.length === 0) ? (
+              <EmptyState
+                title="Nothing planned this week"
+                body="The grid is empty. Capture a task or drag one from the unscheduled tray once dragging lands."
+              />
+            ) : (
+              <div className="flex min-w-[760px] gap-1">
+                <div
+                  aria-hidden
+                  className="relative w-10 shrink-0 text-right text-label-sm text-muted tabular-nums"
+                  style={{ height: totalMinutes * PX_PER_MIN }}
+                >
+                  {hourMarks.map((m) => (
+                    <span
+                      key={m}
+                      className="absolute right-0"
+                      style={{ top: (m - range.start) * PX_PER_MIN }}
                     >
-                      {office?.start && office?.end ? (
-                        <div
-                          aria-hidden
-                          className="absolute inset-x-0 bg-surface-2/70"
-                          style={{
-                            top:
-                              (timeToMinutes(office.start, range.start) - range.start) * PX_PER_MIN,
-                            height: Math.max(
-                              0,
-                              (timeToMinutes(office.end, range.end) -
-                                timeToMinutes(office.start, range.start)) *
-                                PX_PER_MIN,
-                            ),
-                          }}
-                        />
-                      ) : null}
-                      {day.blocks.map((block) => {
-                        const top =
-                          (Math.max(range.start, minutesOfDay(block.start, timeZone)) -
-                            range.start) *
-                          PX_PER_MIN;
-                        const height = Math.max(
-                          38,
-                          (minutesOfDay(block.end, timeZone) -
-                            minutesOfDay(block.start, timeZone)) *
-                            PX_PER_MIN,
-                        );
-                        return (
-                          <div
-                            key={block.id}
-                            className="absolute inset-x-0.5 z-10 overflow-hidden"
-                            style={{ top, height }}
+                      {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
+                    </span>
+                  ))}
+                </div>
+                {week.data.days.map((day) => {
+                  const iso = ((new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+                  const office = workingDays?.days?.[String(iso)]?.office;
+                  const overloadValues = day.overload ? Object.values(day.overload) : [];
+                  const shortMin = overloadValues.length
+                    ? Math.max(...overloadValues.map(Number))
+                    : 0;
+                  return (
+                    <section
+                      key={day.date}
+                      aria-label={fmtDay(day.date, timeZone)}
+                      className="min-w-0 flex-1"
+                    >
+                      <header className="border-b border-hairline pb-1">
+                        <p
+                          className={cn(
+                            "truncate text-body-sm font-semibold",
+                            day.date === today ? "text-primary" : "text-ink",
+                          )}
+                        >
+                          {fmtDay(day.date, timeZone)}
+                        </p>
+                        <p className="text-label-sm text-muted tabular-nums">
+                          {formatDuration(day.done_min, { compact: true })} done
+                          {day.deadlines ? ` · ${day.deadlines} due` : ""}
+                        </p>
+                        {shortMin > 0 ? (
+                          <p
+                            className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
+                            title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
                           >
-                            <BlockCard
+                            FLAGGED: {formatDuration(shortMin, { compact: true })}
+                          </p>
+                        ) : null}
+                      </header>
+                      <DayColumn
+                        date={day.date}
+                        office={office}
+                        rangeStart={range.start}
+                        rangeEnd={range.end}
+                        invalid={overDay === day.date && overInvalid}
+                        highlighted={overDay === day.date && !overInvalid}
+                      >
+                        {day.blocks.map((block) => {
+                          const top =
+                            (Math.max(range.start, minutesOfDay(block.start, timeZone)) -
+                              range.start) *
+                            PX_PER_MIN;
+                          const height = Math.max(
+                            38,
+                            (minutesOfDay(block.end, timeZone) -
+                              minutesOfDay(block.start, timeZone)) *
+                              PX_PER_MIN,
+                          );
+                          return (
+                            <DraggableBlock
+                              key={block.id}
                               block={block}
                               timeZone={timeZone}
+                              top={top}
+                              height={height}
                               onOpen={setSelected}
-                              className="h-full rounded-md"
+                              onPinHere={() =>
+                                move.mutate({
+                                  placementId: block.id,
+                                  start: block.start,
+                                  end: block.end,
+                                })
+                              }
+                              onUnpin={() => unpin.mutate({ placementId: block.id })}
+                              onDone={() => {
+                                if (block.kind === "habit")
+                                  logHabit.mutate({ habitId: block.ref_id, done: true });
+                                else logProgress.mutate({ taskId: block.ref_id, done: true });
+                              }}
+                              onSecondary={() => {
+                                if (block.kind === "habit")
+                                  skipHabit.mutate({ habitId: block.ref_id, scope: "today" });
+                                else
+                                  defer.mutate({ taskId: block.ref_id, until: addDays(today, 1) });
+                              }}
+                              onResize={(deltaMin) => {
+                                const end = new Date(
+                                  new Date(block.end).getTime() + deltaMin * 60_000,
+                                );
+                                move.mutate({
+                                  placementId: block.id,
+                                  start: block.start,
+                                  end: end.toISOString(),
+                                });
+                              }}
                             />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
+                          );
+                        })}
+                      </DayColumn>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </DndContext>
 
       <BlockDrawer
         block={selected}
@@ -287,5 +459,187 @@ export function WeekScreen() {
         onDone={(block) => logProgress.mutate({ taskId: block.ref_id, done: true })}
       />
     </div>
+  );
+}
+
+function DayColumn({
+  date,
+  office,
+  rangeStart,
+  rangeEnd,
+  invalid,
+  highlighted,
+  children,
+}: {
+  date: string;
+  office?: { start?: string; end?: string } | null;
+  rangeStart: number;
+  rangeEnd: number;
+  invalid: boolean;
+  highlighted: boolean;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${date}`, data: { date } });
+  return (
+    <div
+      ref={setNodeRef}
+      data-day={date}
+      data-invalid={invalid || undefined}
+      className={cn(
+        "relative border-r border-hairline",
+        isOver && invalid && "bg-danger/10",
+        isOver && highlighted && "bg-primary/5 ring-2 ring-primary/40 ring-inset",
+      )}
+      style={{ height: (rangeEnd - rangeStart) * PX_PER_MIN }}
+    >
+      {office?.start && office?.end ? (
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bg-surface-2/70"
+          style={{
+            top: (timeToMinutes(office.start, rangeStart) - rangeStart) * PX_PER_MIN,
+            height: Math.max(
+              0,
+              (timeToMinutes(office.end, rangeEnd) - timeToMinutes(office.start, rangeStart)) *
+                PX_PER_MIN,
+            ),
+          }}
+        />
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+const DRAGGABLE_KINDS = new Set(["task_chunk", "habit", "pinned"]);
+
+function DraggableBlock({
+  block,
+  timeZone,
+  top,
+  height,
+  onOpen,
+  onPinHere,
+  onUnpin,
+  onDone,
+  onSecondary,
+  onResize,
+}: {
+  block: Block;
+  timeZone: string;
+  top: number;
+  height: number;
+  onOpen: (block: Block) => void;
+  onPinHere: () => void;
+  onUnpin: () => void;
+  onDone: () => void;
+  onSecondary: () => void;
+  onResize: (deltaMin: number) => void;
+}) {
+  const draggable = DRAGGABLE_KINDS.has(block.kind);
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: block.id,
+    disabled: !draggable,
+    data: { type: "block", block } satisfies DragData,
+  });
+  const menu = (
+    <Popover
+      trigger={
+        <button
+          type="button"
+          aria-label={`Actions for ${block.title}`}
+          className="absolute top-1 right-1 z-20 rounded-full bg-surface-2 px-1.5 text-label-sm text-muted hover:text-ink"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          ⋯
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-1 text-body-sm">
+        <button type="button" className="text-left hover:underline" onClick={() => onOpen(block)}>
+          Open
+        </button>
+        <button type="button" className="text-left hover:underline" onClick={onPinHere}>
+          Pin here
+        </button>
+        {block.pinned ? (
+          <button type="button" className="text-left hover:underline" onClick={onUnpin}>
+            Unpin
+          </button>
+        ) : null}
+        <button type="button" className="text-left hover:underline" onClick={onDone}>
+          Mark done
+        </button>
+        <button type="button" className="text-left hover:underline" onClick={onSecondary}>
+          {block.kind === "habit" ? "Skip today" : "Defer to tomorrow"}
+        </button>
+        {block.kind === "task_chunk" ? (
+          <>
+            <button
+              type="button"
+              className="text-left hover:underline"
+              onClick={() => onResize(30)}
+            >
+              Extend 30m
+            </button>
+            <button
+              type="button"
+              className="text-left hover:underline"
+              onClick={() => onResize(-30)}
+            >
+              Shorten 30m
+            </button>
+          </>
+        ) : null}
+      </div>
+    </Popover>
+  );
+
+  return (
+    <div
+      ref={draggable ? setNodeRef : undefined}
+      {...(draggable ? listeners : {})}
+      {...(draggable ? attributes : {})}
+      className={cn(
+        "absolute inset-x-0.5 overflow-hidden",
+        draggable && "touch-none",
+        isDragging && "z-30",
+      )}
+      style={{
+        top,
+        height,
+        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+      }}
+    >
+      <BlockCard block={block} timeZone={timeZone} onOpen={onOpen} className="h-full rounded-md" />
+      {menu}
+    </div>
+  );
+}
+
+function TrayItem({ taskId, title, minutes }: { taskId: string; title: string; minutes: number }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `tray:${taskId}`,
+    data: { type: "tray", taskId, minutes } satisfies DragData,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      data-testid={`tray-${taskId}`}
+      className={cn(
+        "touch-none rounded-md bg-surface-2 px-2 py-1 text-body-sm",
+        isDragging && "opacity-60",
+      )}
+      style={{
+        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+      }}
+    >
+      <span className="block truncate text-ink">{title}</span>
+      <span className="text-label-sm text-muted tabular-nums">
+        {formatDuration(minutes, { compact: true })} left
+      </span>
+    </li>
   );
 }
