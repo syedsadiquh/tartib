@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../client";
 import { qk } from "../keys";
 import { unwrap } from "../result";
@@ -69,4 +69,40 @@ export function useWeekStartsOn(): number {
 export function useTimezone(): string {
   const { data } = useSettings();
   return readTimezone(data) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/**
+ * Patch one settings section (WEB-20's auto-apply toggle writes
+ * `block_rules.auto_apply_safe` this way). The section version rides along
+ * from `meta.<section>.version` so a stale write is a 409, never a silent
+ * overwrite; `data` is the full merged section, the API's contract.
+ */
+export function usePatchSettingsSection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      section: string;
+      data: Record<string, unknown>;
+      version: number;
+    }) =>
+      unwrap(
+        await api.PATCH("/api/v1/settings/{section}", {
+          params: { path: { section: input.section } },
+          body: { data: input.data, version: input.version },
+        }),
+        `PATCH /settings/${input.section}`,
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.settings() }),
+  });
+}
+
+/** One section's values + version out of the settings map, narrowed once. */
+export function readSection(
+  settings: Record<string, unknown> | undefined,
+  section: string,
+): { data: Record<string, unknown>; version: number } {
+  const data = (settings?.[section] as Record<string, unknown> | undefined) ?? {};
+  const meta = settings?.["meta"] as Record<string, { version?: unknown }> | undefined;
+  const version = meta?.[section]?.["version"];
+  return { data, version: typeof version === "number" ? version : 0 };
 }
