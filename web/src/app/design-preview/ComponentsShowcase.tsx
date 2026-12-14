@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Combobox,
   ConfirmDialog,
   ContextMenu,
   ContextMenuItem,
@@ -21,6 +22,7 @@ import {
   Kbd,
   MarkerAI,
   MarkerAuto,
+  NumberStepper,
   Popover,
   Section,
   Select,
@@ -58,6 +60,8 @@ export function ComponentsShowcase() {
   const [autoApprove, setAutoApprove] = useState(true);
   const [revised, setRevised] = useState(false);
   const [timeZone, setTimeZone] = useState("asia-kolkata");
+  const [calendar, setCalendar] = useState("prayers");
+  const [buffer, setBuffer] = useState(10);
 
   return (
     <div className="mt-6">
@@ -180,6 +184,35 @@ export function ComponentsShowcase() {
                 { value: "europe-london", label: "Europe/London" },
                 { value: "utc", label: "UTC" },
               ]}
+            />
+          </div>
+        </Row>
+
+        <Row name="Combobox / NumberStepper">
+          <div className="w-72">
+            <Combobox
+              value={calendar}
+              onValueChange={setCalendar}
+              label="Calendar"
+              placeholder="Search a calendar…"
+              items={[
+                { value: "primary", label: "Primary", hint: "Google" },
+                { value: "prayers", label: "Prayers", hint: "Google" },
+                { value: "study", label: "Study — DBMS", hint: "Local" },
+                { value: "habits", label: "Habits", hint: "Local" },
+                { value: "work", label: "Work — placements", hint: "Google" },
+              ]}
+            />
+          </div>
+          <div className="w-48">
+            <NumberStepper
+              value={buffer}
+              onChange={setBuffer}
+              label="Buffer"
+              min={0}
+              max={60}
+              step={5}
+              unit="min"
             />
           </div>
         </Row>
