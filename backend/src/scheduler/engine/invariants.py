@@ -160,7 +160,9 @@ def check(out: PlanOutput, inp: PlanInput) -> None:
                     (
                         item
                         for item in blocks
-                        if item.ref_type == "prayer" and item.ref_id == isha.instance_id
+                        if item.ref_type == "prayer"
+                        and item.ref_id == isha.instance_id
+                        and item.block_kind == "prayer"
                     ),
                     None,
                 )

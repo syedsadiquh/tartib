@@ -192,6 +192,35 @@ def test_qada_must_start_after_isha_window_end_when_isha_is_unplaced() -> None:
         check(output, inp)
 
 
+def test_isha_qada_itself_is_measured_against_isha_window_end() -> None:
+    """Isha missed and stacked as its own qada must not be compared to itself.
+
+    The qada block carries isha's ref, so matching any prayer block for isha
+    finds the qada itself and every isha qada starts before its own end.
+    """
+    builder = InputBuilder(now=at("2026-11-27 05:00"))
+    isha_id = UUID(int=1)
+    builder.prayer(
+        instance_id=isha_id,
+        name="isha",
+        anchor=at("2026-11-27 20:00"),
+        window_start=at("2026-11-27 19:30"),
+        window_end=at("2026-11-27 20:30"),
+    )
+    inp = builder.build()
+    output = _output(
+        _block(
+            "2026-11-27 20:35",
+            "2026-11-27 21:20",
+            ref_type="prayer",
+            ref_id=isha_id,
+            block_kind="qada",
+        )
+    )
+
+    check(output, inp)
+
+
 def test_task_and_habit_boundaries_must_follow_the_slot_grid() -> None:
     builder = InputBuilder(now=at("2026-11-27 05:00"))
     builder.task(id=UUID(int=1), remaining_min=60)
