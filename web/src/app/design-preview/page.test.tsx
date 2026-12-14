@@ -39,8 +39,8 @@ describe("design preview", () => {
   it("shows the component library in both themes", () => {
     render(<DesignPreviewPage />);
 
-    // ten rows of components, once per theme panel.
-    expect(screen.getAllByTestId("component-row")).toHaveLength(20);
+    // eleven rows of components, once per theme panel.
+    expect(screen.getAllByTestId("component-row")).toHaveLength(22);
     // nine tone pills per theme; three counts (two in the Badge row, one as the
     // Section action).
     expect(screen.getAllByTestId("badge")).toHaveLength(18);

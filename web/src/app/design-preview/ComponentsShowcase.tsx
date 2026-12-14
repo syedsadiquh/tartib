@@ -7,7 +7,12 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  ContextMenu,
+  ContextMenuItem,
   Drawer,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   Duration,
   EmptyState,
   ErrorState,
@@ -15,6 +20,7 @@ import {
   Kbd,
   MarkerAI,
   MarkerAuto,
+  Popover,
   Section,
   Sheet,
   Skeleton,
@@ -138,6 +144,45 @@ export function ComponentsShowcase() {
           <div className="w-72">
             <ErrorState message="The plan could not be loaded." onRetry={() => {}} />
           </div>
+        </Row>
+
+        <Row name="Popover / DropdownMenu / ContextMenu">
+          <Popover
+            container={portalNode}
+            trigger={
+              <Button variant="secondary" size="sm">
+                Why?
+              </Button>
+            }
+          >
+            <p className="text-body-sm text-[var(--muted)]">
+              The meeting is fixed, so the task moved after it.
+            </p>
+          </Popover>
+          <DropdownMenu
+            container={portalNode}
+            trigger={
+              <IconButton aria-label="Block actions" variant="secondary" size="sm">
+                <Plus aria-hidden />
+              </IconButton>
+            }
+          >
+            <DropdownMenuItem label="Skip today" shortcut="↵" onSelect={() => {}} />
+            <DropdownMenuItem label="Skip until tomorrow" shortcut="⌥↵" onSelect={() => {}} />
+            <DropdownMenuSeparator />
+            <DropdownMenuItem label="Delete" destructive onSelect={() => {}} />
+          </DropdownMenu>
+          <ContextMenu
+            container={portalNode}
+            trigger={
+              <div className="rounded-card border border-dashed border-hairline px-3 py-2 text-body-sm text-[var(--muted)]">
+                Right-click this block
+              </div>
+            }
+          >
+            <ContextMenuItem label="Pin" onSelect={() => {}} />
+            <ContextMenuItem label="Mark done" shortcut="⌘↵" onSelect={() => {}} />
+          </ContextMenu>
         </Row>
 
         <Row name="Sheet / ConfirmDialog / Drawer">
