@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   ContextMenu,
   ContextMenuItem,
+  DateInput,
   Drawer,
   DropdownMenu,
   DropdownMenuItem,
@@ -31,6 +32,7 @@ import {
   Stat,
   Switch,
   Time,
+  TimeInput,
 } from "@/design/components";
 
 /**
@@ -62,6 +64,8 @@ export function ComponentsShowcase() {
   const [timeZone, setTimeZone] = useState("asia-kolkata");
   const [calendar, setCalendar] = useState("prayers");
   const [buffer, setBuffer] = useState(10);
+  const [bedtime, setBedtime] = useState("21:05");
+  const [planFor, setPlanFor] = useState("2026-12-14");
 
   return (
     <div className="mt-6">
@@ -213,6 +217,28 @@ export function ComponentsShowcase() {
               max={60}
               step={5}
               unit="min"
+            />
+          </div>
+        </Row>
+
+        <Row name="TimeInput / DateInput">
+          <div className="w-40">
+            <TimeInput
+              value={bedtime}
+              onValueChange={setBedtime}
+              label="Bedtime"
+              // 5 minutes in the preview; real screens read slot granularity
+              // from settings (SET-0), never from a constant like this.
+              stepMinutes={5}
+            />
+          </div>
+          <div className="w-48">
+            <DateInput
+              value={planFor}
+              onValueChange={setPlanFor}
+              label="Plan for"
+              min="2026-12-01"
+              max="2026-12-31"
             />
           </div>
         </Row>
