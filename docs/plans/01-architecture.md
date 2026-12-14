@@ -110,7 +110,6 @@ Tartib/
 │   ├── 01-requirements.md 02-engine-spec.md 03-build-analysis.md 04-deployment.md
 │   ├── decisions.md
 │   └── plans/                   ← these files
-├── mockups/                     visual intent (read-only)
 ├── backend/
 │   ├── pyproject.toml  uv.lock  alembic.ini
 │   ├── migrations/              alembic env + versions/

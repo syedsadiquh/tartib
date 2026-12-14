@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from importlib.metadata import version
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
@@ -9,6 +11,7 @@ from sqlalchemy.engine import Engine
 import scheduler.api.app as api_module
 from scheduler.api.app import HealthResponse, create_app, verify_migration_heads
 from scheduler.api.errors import Conflict, NotFound, Unprocessable
+from scheduler.config import get_env
 from scheduler.constants import API_PREFIX
 
 
@@ -24,6 +27,23 @@ def test_unknown_route_uses_the_error_envelope_and_generated_request_id() -> Non
         }
     }
     assert response.headers["X-Request-Id"]
+
+
+def test_health_reports_the_packaged_version_and_commit() -> None:
+    """F-07: the surfaces compare versions, so `/health` has to name the real one.
+
+    `app_version` comes from the distribution metadata (what release-please
+    bumps), not from the `__version__` literal, which is why this asserts against
+    `pyproject.toml`'s version rather than against the constant.
+    """
+    response = TestClient(create_app()).get(f"{API_PREFIX}/health")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["app_version"] == version("scheduler")
+    # Outside a deploy image there is no build arg; "dev" is the honest answer.
+    assert body["git_sha"] == get_env().GIT_SHA
 
 
 def test_existing_request_id_is_echoed() -> None:

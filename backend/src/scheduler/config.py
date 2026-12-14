@@ -47,6 +47,8 @@ class Env(BaseSettings):
     API_HOST: str = "localhost"
     API_PUBLIC_URL: str = "http://localhost:8000"
     API_ORIGIN: str = ""
+    #: Build arg baked into the image by the deploy workflow (F-07); "dev" outside one.
+    GIT_SHA: str = "dev"
 
     # --- optional integrations (may be set in the UI instead) ---
     GOOGLE_CLIENT_ID: str = ""

@@ -1723,3 +1723,79 @@ had been passed. A live end-to-end reproduced it: `POST /plan/apply` answered **
 3. **The flush backstop got a savepoint.** If a constraint still fires while projecting, the
    existing handler's calendar rollback now runs on a usable session instead of an aborted
    transaction.
+
+## D-96 — The Figma design sheet is the canonical design and token source · PROPOSED (2026-12-14)
+
+Three sources disagreed on the web's visual contract: plan `07-web-foundation.md` §1 (Inter,
+canvas `#0b0d12`, accent `#8b5cf6` violet, radii 6/10/14), the HTML mockups under `mockups/`
+(Inter, `#10141d`, gold/teal accents), and the Figma file **Tartib** (key
+`VDFIHVMkkpmBmqIW6Se1uf`), whose "Design System Sheet" frame specifies Plus Jakarta Sans,
+canvas `#0d1017`, an indigo `#7c8aff` primary, squircle radii and a 10-level type scale. WEB-01
+is the first web package and every later package inherits its tokens, so the choice could not be
+deferred.
+
+1. **The Figma sheet wins — for both design and tokens.** §1 of `07-web-foundation.md` was
+   rewritten from the sheet: 20 base tokens per theme with the sheet's own names (`canvas`,
+   `surface-1..3`, `ink`, `muted`, `hairline`, `primary`, `on-primary`, `accent-soft`, `violet`,
+   `teal`, `amber`, `slateblock`, `error`/`warning`/`success` with their `on-*` pairs), the
+   10-level type scale, radii 8/13/18/22/9999, spacing 4–32, the two shadows and the three motion
+   curves. Block-kind tokens (`--task`, `--habit`, `--prayer`, `--meeting`, …) are kept but now
+   resolve to sheet hues via `var()`, with backgrounds as `color-mix()` tints rather than new
+   hexes. `mockups/*.html` were retired with the rest of that folder (D-97).
+2. **Fonts are Plus Jakarta Sans + JetBrains Mono**, loaded through `next/font/google`. This
+   supersedes the "Inter" in the WEB-01 issue and in plan §1; JetBrains Mono (tabular numerals)
+   is unchanged in both.
+3. **Shell geometry follows the sheet:** rail 220 px (was 208), context panel 340 px (was 320),
+   mobile title `headline-lg` 22/28 (was 28 px), PWA `theme_color` `#0d1017` (was `#0b0d12`).
+4. **Five derived tokens are recorded, not invented silently.** The sheet defines no value for
+   `--line-strong` and `--text-faint` (both derived with `color-mix` from `hairline`/`ink` and
+   `muted`/`canvas`), and no distinct hue for `--pinned` (amber), `--info` (primary) or `--auto`
+   (teal). They ship as derived aliases until the sheet grows real tokens.
+5. **Shadow alphas are chosen, because the sheet states offsets only.** `shadow-card` and
+   `shadow-soft` use `0 4px 18px -4px` and `0 8px 30px -8px` at black 28 % / 35 %; the sheet
+   names no colour and the specimen frames carry no effects.
+6. **The sheet is a specification, not a library.** It holds 0 variables, 0 text/paint/effect
+   styles, 0 components and 0 instances — every layer is a plain frame, text or vector — so
+   WEB-02 components are hand-built from drawings. Nothing is importable through Code Connect,
+   and Figma is not a second source of truth for code: `web/src/design/tokens.css` is.
+
+## D-97 — The HTML mockups are retired; Figma and these plans are the only design sources · PROPOSED (2026-12-14)
+
+With D-96 the Figma sheet became canonical, which left `mockups/` as a third, already-diverged
+source (Inter and a different palette in the same HTML that the plan no longer used). The folder
+was deleted — 31 files, 6.3 MB, the 16 screens plus the wireframe and the topology diagram.
+
+1. **Spec content that lived only in the mockups was salvaged first.** The interaction budget
+   (13 numbered rules, "every action you do more than once a week and what it costs") is now
+   `07-web-foundation.md` §0.1, and the ⌘K command list from the same page is in WEB-06. Nothing
+   else in the folder was unique: the plans already restate every screen's layout and behaviour.
+2. **Old citations still resolve.** ~30 lines across `03-engine.md`, `04-backend-api.md`,
+   `05-integrations.md` and `08-web-screens.md` say "mockup web/0X". They are not rewritten; a
+   mapping table in `07-web-foundation.md` §0.2 maps every retired mockup to its Figma frame, and
+   the file headers point at it. Rewriting the citations would have meant guessing which frame a
+   sentence meant.
+3. **The mapping exposes six screens that were never designed in Figma:** agent access (WEB-25),
+   bulk-import review (WEB-16), the prayer conflict/skip states (WEB-19), delete-partial (WEB-18),
+   the `StreakDots` states, and the command palette (WEB-06). They must be designed in Figma
+   before they are built; the plans describe behaviour only.
+4. **`mockups/diagrams/topology.png` went with the folder.** No document referenced it — the
+   architecture file carries its own diagram — and git history keeps it recoverable.
+5. **Figma is not a second source of truth for anything written in these files.** Where the two
+   disagree on behaviour, layout rules or copy, the plans win; the design wins on colour, type,
+   spacing and shape.
+
+## D-98 — The design preview lives at `/design-preview`, with `/__design` as a dev-only alias · PROPOSED (2026-12-14)
+
+WEB-01's "Done when" names a dev-only route at `/__design`. The App Router treats any folder
+prefixed with an underscore as **private** — "opting the folder and all its subfolders out of
+routing" (`next/dist/docs/.../02-project-structure.md`) — so `app/__design/page.tsx` renders
+nothing and the acceptance check would silently 404.
+
+1. **The route is `app/design-preview/page.tsx`**, and a rewrite in `next.config.ts` maps
+   `/__design` to it **in development only** (`isDev`), so the URL the plan names keeps working
+   while a production build has neither the alias nor the page.
+2. **The page 404s in a production build** (`notFound()` when `NODE_ENV === "production"`), which
+   is the "dev-only" half of the requirement the path cannot express.
+3. **Both themes render at once**, each panel carrying its own `data-theme`, because the token
+   sets are declared as attribute selectors rather than only on `:root`. That is what makes the
+   "in both themes" check one page instead of a toggle.

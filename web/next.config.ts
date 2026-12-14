@@ -1,4 +1,17 @@
 import type { NextConfig } from "next";
+import pkg from "./package.json";
+
+/**
+ * The web's own version (F-07), taken from `package.json` at build time.
+ *
+ * `NEXT_PUBLIC_*` is inlined into the client bundle, which is what the version
+ * footer needs — it compares itself with the API's `app_version` in the browser.
+ * Release-please owns the number; nothing here writes it.
+ */
+// Imported rather than read at runtime: `import.meta.url` is not a file URL once
+// the config is loaded through a bundler, and the version is a build-time value
+// either way.
+const appVersion = (pkg as { version: string }).version;
 
 /**
  * The browser talks to this app only; `/api/*` is proxied to the FastAPI
@@ -36,6 +49,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   turbopack: {
     rules: {
       "*.css": {
@@ -45,7 +59,12 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    const rewrites = [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    // The App Router treats a `_`-prefixed folder as private, so the design
+    // preview lives at /design-preview; the documented /__design URL is kept as
+    // a dev-only alias (D-98) and does not exist in a production build.
+    if (isDev) rewrites.push({ source: "/__design", destination: "/design-preview" });
+    return rewrites;
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
