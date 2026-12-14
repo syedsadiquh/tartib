@@ -250,7 +250,7 @@ so plans can be applied end-to-end before real Google exists.
 - [x] WEB-12 Week agenda (mobile) — grouped day list (accent TODAY header, done totals, red FLAGGED overload headers, "would shrink" notes on compressed habits), tap → BlockDrawer, swipe-left → defer task / skip habit with undo, sticky OVERLOAD footer to `/decisions`; rendered below md in place of the grid
 - [x] WEB-20 Plan review on the calendar (ghost overlay) — ghosts on Today/Week/agenda with persisted toggle (#305); review panel (desktop side panel, mobile sheet, `?review=1`): accept-all default with requires-closure unchecking, Not now reject, Later-date defer+replan, ghost-drag overrides ("will be pinned"), auto-apply-safe toggle, hard-confirm apply with per-kind summary; nothing writes until Apply confirms
 - [x] WEB-21 Decisions — `features/decisions`: grouped overload cards (needs/placed/short, FLAGGED, lazy levers with clears-flag marks, one-tap apply + undo, "if you do nothing" note, shrink-rule side panel), needs-fields inline editors (est/priority/calendar patch in place), blocked cards with Unpin for pinned conflicts, agent proposals Approve/Reject, prayer-drift card, honest empty state; rail badge count wired from the decisions query
-- [ ] WEB-22 Engine log —
+- [x] WEB-22 Engine log — `features/log`: range Today|Week (timezone-aware local-midnight bounds), category chips with server counts (Shrinks/Held/Prayers/Released/Flags/Pins/Apply) + actor filter, cursor paging on scroll, rows with category badges, effect summaries, AI/AUTO markers and live-token Undo; rows expand inline (rule/actor/effect) — the log DTO carries no subject id for a subject drawer
 - [ ] WEB-24 Settings —
 - [ ] WEB-27 Onboarding —
 

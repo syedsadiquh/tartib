@@ -101,3 +101,32 @@ export function addDays(key: string, days: number): DayKey {
   const zoned = toZoned(`${key}T12:00:00Z`, "UTC");
   return format(new Date(zoned.getTime() + days * 86_400_000), "yyyy-MM-dd");
 }
+
+/**
+ * The ISO instant of a local midnight (00:00 in `timeZone` on `key`).
+ * Server range filters require a timezone, and a UTC midnight here would
+ * quietly shift the day boundary by the zone offset.
+ */
+export function zonedDayStartIso(key: string, timeZone: string): string {
+  const naiveUtc = new Date(`${key}T00:00:00Z`);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(naiveUtc);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const wallAsUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+  return new Date(naiveUtc.getTime() - (wallAsUtc - naiveUtc.getTime())).toISOString();
+}
