@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { DesktopShell } from "./DesktopShell";
 import { MobileShell } from "./MobileShell";
 import { OfflineBanner } from "./OfflineBanner";
+import { VersionMismatchBanner } from "./VersionSurfaces";
 import { NAV_ITEMS } from "./nav";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { Palette } from "./palette/Palette";
@@ -72,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <OfflineBanner />
+      <VersionMismatchBanner />
       {mode === "desktop" ? (
         <DesktopShell
           title={title}

@@ -55,6 +55,7 @@ export const qk = {
   prayersAll: () => [...qk.all, "prayers"] as const,
 
   version: () => [...qk.all, "version"] as const,
+  health: () => [...qk.all, "health"] as const,
 
   log: (filters: LogFilters = {}) => [...qk.all, "log", clean(filters)] as const,
   decisions: () => [...qk.all, "decisions"] as const,
