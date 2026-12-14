@@ -3,19 +3,26 @@
  * barrel keeps a screen's import list to one line and is the one place a new
  * component gets announced.
  *
- * Slice 1: the interactive primitives plus the time formatter they share.
- * Surfaces, durations and the loading/empty/error states follow in slice 2;
- * overlays, form controls and the remaining interaction primitives (Sheet,
- * Drawer, Popover, menus, LongPress, Toast…) in slice 3 of the same package.
+ * Slices 1–2: the interactive primitives, the time and duration formatters, the
+ * surfaces and the loading/empty/error states. Overlays, form controls and the
+ * remaining interaction primitives (Sheet, Drawer, Popover, menus, LongPress,
+ * Toast…) follow in the next slice of the same package.
  */
 
 export { Badge } from "./Badge";
 export type { BadgeProps, BadgeTone } from "./Badge";
 export { Button } from "./Button";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button";
+export { Card, Section, Stat } from "./Card";
+export type { CardProps, SectionProps, StatProps } from "./Card";
+export { Duration, formatDuration } from "./Duration";
+export type { DurationProps } from "./Duration";
 export { IconButton } from "./IconButton";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./IconButton";
+export { Kbd } from "./Kbd";
 export { Marker, MarkerAI, MarkerAuto } from "./Marker";
 export type { AttributionMarkerProps, MarkerProps } from "./Marker";
+export { EmptyState, ErrorState, Skeleton } from "./States";
+export type { EmptyStateProps, ErrorStateProps, SkeletonProps } from "./States";
 export { formatTime, Time } from "./Time";
 export type { TimeProps } from "./Time";
