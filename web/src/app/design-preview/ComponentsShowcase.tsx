@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   ConfirmDialog,
   ContextMenu,
   ContextMenuItem,
@@ -22,9 +23,11 @@ import {
   MarkerAuto,
   Popover,
   Section,
+  Select,
   Sheet,
   Skeleton,
   Stat,
+  Switch,
   Time,
 } from "@/design/components";
 
@@ -52,6 +55,9 @@ export function ComponentsShowcase() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [portalNode, setPortalNode] = useState<HTMLDivElement | null>(null);
+  const [autoApprove, setAutoApprove] = useState(true);
+  const [revised, setRevised] = useState(false);
+  const [timeZone, setTimeZone] = useState("asia-kolkata");
 
   return (
     <div className="mt-6">
@@ -143,6 +149,38 @@ export function ComponentsShowcase() {
         <Row name="ErrorState">
           <div className="w-72">
             <ErrorState message="The plan could not be loaded." onRetry={() => {}} />
+          </div>
+        </Row>
+
+        <Row name="Switch / Checkbox / Select">
+          <div className="w-72">
+            <Switch
+              checked={autoApprove}
+              onCheckedChange={setAutoApprove}
+              label="Auto-approve safe moves"
+              description="Only changes that never move a prayer."
+            />
+          </div>
+          <div className="w-72">
+            <Checkbox
+              checked={revised}
+              onCheckedChange={setRevised}
+              label="Revise DBMS"
+              description="Two subtasks, one left."
+            />
+          </div>
+          <div className="w-72">
+            <Select
+              container={portalNode}
+              value={timeZone}
+              onValueChange={setTimeZone}
+              label="Timezone"
+              items={[
+                { value: "asia-kolkata", label: "Asia/Kolkata" },
+                { value: "europe-london", label: "Europe/London" },
+                { value: "utc", label: "UTC" },
+              ]}
+            />
           </div>
         </Row>
 

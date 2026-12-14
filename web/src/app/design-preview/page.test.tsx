@@ -39,8 +39,12 @@ describe("design preview", () => {
   it("shows the component library in both themes", () => {
     render(<DesignPreviewPage />);
 
-    // eleven rows of components, once per theme panel.
-    expect(screen.getAllByTestId("component-row")).toHaveLength(22);
+    // twelve rows of components, once per theme panel.
+    expect(screen.getAllByTestId("component-row")).toHaveLength(24);
+    // the three form controls appear once per theme.
+    expect(screen.getAllByTestId("switch")).toHaveLength(2);
+    expect(screen.getAllByTestId("checkbox")).toHaveLength(2);
+    expect(screen.getAllByTestId("select-trigger")).toHaveLength(2);
     // nine tone pills per theme; three counts (two in the Badge row, one as the
     // Section action).
     expect(screen.getAllByTestId("badge")).toHaveLength(18);
