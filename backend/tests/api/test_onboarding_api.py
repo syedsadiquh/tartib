@@ -66,17 +66,25 @@ def _event(
 
 
 def _gym_series() -> list[CalendarEvent]:
-    """Mon–Sat 06:00–09:00, as six expanded instances of one series."""
+    """Mon–Sat 06:00–09:00, as six expanded instances of one series.
+
+    Anchored to this week's Monday, not to tomorrow: offsets 1–6 from today
+    are Mon–Sat only when today is Sunday, and Tue–Sun the rest of the week.
+    The stub port ignores the service's window, so a Monday already past is
+    fine here.
+    """
+    today = now().astimezone(TZ).date()
+    monday_offset = -(today.isoweekday() - 1)
     return [
         _event(
             event_id=f"gym-{offset}",
             summary="Gym",
-            day_offset=offset,
+            day_offset=monday_offset + offset,
             hour=6,
             duration_min=180,
             series="series-gym",
         )
-        for offset in range(1, 7)
+        for offset in range(6)
     ]
 
 
