@@ -240,7 +240,7 @@ so plans can be applied end-to-end before real Google exists.
 
 ## M7 — Web core screens  →  release `v0.8.0`
 - [x] WEB-10 Today — `features/today`: stat strip, day timeline (shared `BlockCard`/`Timeline`/`BlockDrawer`), in-progress card with +15m/+30m/Done, habits today (tick/skip), next prayer (mobile), up-next, engine notices, flags card to `/decisions`; loader/error/empty states; proposal ghosts land with WEB-20
-- [ ] WEB-13 Tasks list —
+- [x] WEB-13 Tasks list — `features/tasks`: tabbed server-filtered list (All/Inbox/Scheduled/Overdue/Flagged/Backlog/Done/By agent/Auto-approved/Created by me, tab→query mapping in `useTasks`), grouped sections, search (`/` focuses), desktop table (subject/est/priority/calendar/deadline/split/last-change, overdue red, <24h amber, AI/AUTO markers), row Done/Defer/Backlog/Delete, multi-select bulk (backlog/defer), mobile cards with swipe-left-to-backlog; capture wiring lands with WEB-14
 - [ ] WEB-14 Capture (manual + NL) —
 - [ ] WEB-15 Task detail drawer —
 - [ ] WEB-17 Habits & editor —

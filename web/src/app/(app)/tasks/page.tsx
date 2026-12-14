@@ -1,8 +1,6 @@
-"use client";
+import { TasksScreen } from "@/features/tasks";
 
-import { PlaceholderPage } from "@/shell/PlaceholderPage";
-
-/** Placeholder for tasks — replaced by WEB-13. */
+/** `/tasks` — owned by WEB-13; the screen lives in `features/tasks`. */
 export default function Page() {
-  return <PlaceholderPage title="Tasks" owner="WEB-13" />;
+  return <TasksScreen />;
 }
