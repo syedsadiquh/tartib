@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { useDecisions } from "@/api/hooks/useDecisions";
 import { NAV_ITEMS, RAIL_GROUPS } from "./nav";
 import { PrecedenceRail } from "./PrecedenceRail";
 
@@ -20,6 +21,10 @@ type NavHref = ComponentProps<typeof Link>["href"];
  */
 export function Rail({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
+  const decisions = useDecisions();
+  const decisionsCount = decisions.data
+    ? decisions.data.flags.length + decisions.data.agent_proposals_pending
+    : 0;
   return (
     <nav
       data-testid="rail"
@@ -73,6 +78,14 @@ export function Rail({ collapsed = false }: { collapsed?: boolean }) {
                         ) : (
                           <span>{item.label}</span>
                         )}
+                        {item.count === "decisions" && decisionsCount > 0 ? (
+                          <span
+                            aria-label={`${decisionsCount} decisions waiting`}
+                            className="ml-auto rounded-full bg-danger px-1.5 text-label-sm font-semibold text-white tabular-nums"
+                          >
+                            {decisionsCount}
+                          </span>
+                        ) : null}
                       </Link>
                     </li>
                   );
