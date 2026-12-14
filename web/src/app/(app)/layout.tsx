@@ -6,6 +6,7 @@ import { getQueryClient } from "@/api/queryClient";
 import { AppShell } from "@/shell/AppShell";
 import { AuthGate } from "@/shell/AuthGate";
 import { LiveVersionWatcher } from "@/shell/LiveVersionWatcher";
+import { AddPasskeyCard } from "@/features/auth/AddPasskeyCard";
 
 /**
  * The authenticated shell (WEB-03 §3.1): providers, the auth guard, the shell and
@@ -22,7 +23,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <AuthGate>
         <LiveVersionWatcher />
-        <AppShell>{children}</AppShell>
+        <AppShell>
+          <AddPasskeyCard />
+          {children}
+        </AppShell>
       </AuthGate>
     </QueryClientProvider>
   );
