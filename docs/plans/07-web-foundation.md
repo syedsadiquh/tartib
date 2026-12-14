@@ -1,7 +1,9 @@
 # 07 — Web Foundation: Design System, Shell, Data Layer, PWA
 
 One codebase (`web/`) serves the desktop web app and the installable mobile PWA. Layout switches
-at **768 px** (UX-7). The mockups set the mood (dark, dense, calm); this file is the binding spec.
+at **768 px** (UX-7). Visual intent lives in the Figma file **Tartib**
+(`figma.com/design/VDFIHVMkkpmBmqIW6Se1uf`) — its Design System Sheet is canonical for tokens
+(D-96) and its screens are the mood reference; this file is the binding spec.
 
 ## 0. UX principles (apply to every screen)
 
@@ -21,10 +23,58 @@ at **768 px** (UX-7). The mockups set the mood (dark, dense, calm); this file is
    inline "Saved" tick. (The manual task *create* form keeps an explicit Enter / Save.)
 8. **Keyboard-complete on desktop**: ⌘K palette, shortcuts list (`?`), visible focus rings.
 
-### Improvements over the mockups (approved latitude in the brief)
+### 0.1 Interaction budget — 13 rules, the ceiling for any screen
+
+Carried here verbatim from the retired `mockups/web/04-interaction-budget.html` (D-97). "Every
+action you do more than once a week, and what it costs." A screen that pushes any of these past
+its cost is wrong, whatever it looks like.
+
+| # | action | control | cost |
+|---|---|---|---|
+| **Daily — must be one gesture** | | | |
+| 1 | Tick a habit | habit card / lock-screen notification | 1 tap |
+| 2 | Skip a habit today — releases the block immediately and shows what takes it | "Skip" pill on the card | 1 tap |
+| 3 | Log progress on the current block (+15m · +30m · Done) | Today, on the now-block | 1 tap |
+| 4 | Capture a task — FAB → type → Enter, chips already filled | any screen | 1 gesture |
+| 5 | Accept the plan — the badge shows the count, accept-all is the default | ⇄ badge in the header | 1 tap |
+| 6 | Mark a qada as prayed | qada block | 1 tap |
+| **Weekly** | | | |
+| 7 | Move a block to another slot — dragging pins it, no extra "save" | Week grid | 1 drag |
+| 8 | Push a task to tomorrow — swipe left on phone, right-click on web | task row | 1 swipe |
+| 9 | Resolve an overload — three levers, each naming its cost | flag badge | 2 taps |
+| 10 | Skip a habit until a date — long-press → *Skip until…* | habit card (hold) | hold + 2 |
+| **Rare — allowed to be slower** | | | |
+| 11 | Edit a habit's window or minimum | habit editor | 3 taps |
+| 12 | Bulk import a course | Tasks → ⇪ | paste + 1 |
+| 13 | Disable a habit entirely — the only destructive action with a real confirm | hold → menu | confirm |
+
+### 0.2 Design sources — retired mockups resolve here (D-97)
+
+The HTML mockups under `mockups/` were deleted; the Figma file is the only visual source. Lines
+elsewhere in the plans that still cite `mockup web/0X` or `mockup mobile/0X` resolve through this
+table. "No frame" means the screen is undesigned and must be designed before it is built.
+
+| retired mockup | Figma frame(s) |
+|---|---|
+| `web/01-today-tasks-habits` | Tartib — Today · Tartib — Tasks · Tartib — Habits |
+| `web/02-detail-prayers-insights` | Tartib — Prayers (Desktop) · Tartib — Insights |
+| `web/03-engine-rules` | Tartib — Engine log · Tartib — Decisions |
+| `web/04-interaction-budget` | no frame — the 13 rules are §0.1; the ⌘K list is in WEB-06 |
+| `web/05-week-view` | Tartib — Week |
+| `web/06-replan-review` | Tartib — Week (review panel) · Tartib — Review (Mobile) |
+| `web/07-settings` | Tartib — Settings |
+| `web/08-review` | Tartib — Capture Sheet (Desktop) only — import review has no frame |
+| `web/09-agent-access` | **no frame** — WEB-25 is undesigned |
+| `mobile/01-all-screens` | the eight `Tartib — … (Mobile)` frames |
+| `mobile/02-prayer-conflict-skip` | **no frame** — WEB-19 conflict/skip states undesigned |
+| `mobile/03-delete-partial` | **no frame** — WEB-18 delete-partial undesigned |
+| `mobile/04-streak-states` | **no frame** — `StreakDots` states undesigned |
+| `wireframes/01-structure` | Tartib — Today / Tartib — Week (3-column shell) |
+
+### Improvements over the designs (approved latitude in the brief)
 - **Decisions inbox** — one place (and one badge) for everything waiting on the user: overload
   flags, tasks missing Est/Priority/Calendar, held agent proposals, prayer drift, pinned conflicts.
-  The mockups scatter these across Today, Tasks and Prayers.
+  The designs scatter these across Today, Tasks and Prayers.
 - **Plan review happens on the calendar** (D-28): proposals are hollow dashed ghost blocks on
   Today and Week, with Accept / Not now / Later date / drag right on the block; a compact side
   panel (desktop) or bottom bar (mobile) holds the list and the Apply button.
@@ -32,7 +82,7 @@ at **768 px** (UX-7). The mockups set the mood (dark, dense, calm); this file is
   +15 / +30 / Done.
 - **Precedence rail doubles as the colour legend** (each rank shows its block colour swatch).
 - **Light theme** in addition to dark (system preference by default; toggle in Settings → Account).
-- **Empty states** that teach (wireframe 05): "Nothing scheduled yet — add one task or let it import your calendar."
+- **Empty states** that teach: "Nothing scheduled yet — add one task or let it import your calendar."
 - **Skeleton loaders**, never spinners, for lists and timelines.
 
 ---
@@ -40,35 +90,89 @@ at **768 px** (UX-7). The mockups set the mood (dark, dense, calm); this file is
 ## 1. Design tokens (`web/src/design/tokens.css`)
 
 CSS variables on `:root` (dark default) and `[data-theme="light"]`. Tailwind v4 `@theme` maps
-them to utilities (`bg-surface`, `text-muted`, `border-line`, …).
+them to utilities (`bg-surface-1`, `text-muted`, `border-hairline`, …).
+
+Every value below comes from the Figma sheet **Tartib — Design System Sheet**
+(`figma.com/design/VDFIHVMkkpmBmqIW6Se1uf`, D-96): 20 base tokens per theme, 10 type levels,
+squircle radii, 2 shadows, 3 motion curves.
 
 ```css
 :root, [data-theme="dark"] {
-  --bg:          #0b0d12;  --surface:  #12151c;  --surface-2: #181c25;  --surface-3: #1f2430;
-  --line:        #252b38;  --line-strong: #323a4b;
-  --text:        #e7e9ef;  --text-muted: #8b92a5;  --text-faint: #5d6478;
-  --accent:      #8b5cf6;  /* primary actions, tasks  */  --accent-ink: #ffffff;
-  --task:        #8b5cf6;  --task-bg: rgba(139,92,246,.14);
-  --habit:       #2dd4bf;  --habit-bg: rgba(45,212,191,.12);
-  --prayer:      #e0a84a;  --prayer-bg: rgba(224,168,74,.12);
-  --qada:        #e0a84a;  /* drawn dashed */
-  --meeting:     #64748b;  --meeting-bg: rgba(100,116,139,.18);
-  --pinned:      #f5c451;
-  --flag:        #ef6b6b;  --flag-bg: rgba(239,107,107,.12);
-  --warn:        #f59e0b;  --ok: #34d399;  --info: #5b8def;
-  --ai:          #a78bfa;  /* AI marker */   --auto: #38bdf8; /* AUTO marker */
-  --radius-sm: 6px; --radius: 10px; --radius-lg: 14px;
-  --shadow-sheet: 0 20px 60px rgba(0,0,0,.45);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;   /* times, durations, counts */
+  /* 20 base tokens — DARK set, verbatim from the sheet */
+  --canvas:      #0d1017;  --surface-1: #141822;  --surface-2: #1a1f2c;  --surface-3: #222838;
+  --ink:         #edf0f7;  --muted: #a2acc4;      --hairline: #232938;
+  --primary:     #7c8aff;  --on-primary: #0d1017; --accent-soft: #1e243b;
+  --violet:      #a78bfa;  --teal: #4fd1c5;       --amber: #e5b55c;  --slateblock: #8a94a6;
+  --error:       #f4728a;  --on-error: #0d1017;
+  --warning:     #e5b55c;  --on-warning: #0d1017;
+  --success:     #4fd1c5;  --on-success: #0d1017;
+
+  /* block kinds — mapped onto the base tokens; every kind also carries an icon and a text
+     label, so colour is never the sole signal (sheet: "Color is never the sole signal") */
+  --task:    var(--violet);     --task-bg:    color-mix(in srgb, var(--violet) 14%, transparent);
+  --habit:   var(--teal);       --habit-bg:   color-mix(in srgb, var(--teal) 12%, transparent);
+  --prayer:  var(--amber);      --prayer-bg:  color-mix(in srgb, var(--amber) 12%, transparent);
+  --qada:    var(--amber);      /* filled, never distinguished by dashes alone */
+  --meeting: var(--slateblock); --meeting-bg: color-mix(in srgb, var(--slateblock) 18%, transparent);
+  --pinned:  var(--amber);
+  --flag:    var(--error);      --flag-bg:    color-mix(in srgb, var(--error) 12%, transparent);
+  --warn: var(--warning);  --ok: var(--success);  --info: var(--primary);
+  --ai: var(--violet);     --auto: var(--teal);   /* AGT-7 markers */
+
+  /* derived — no sheet token exists for these two (D-96) */
+  --line-strong: color-mix(in srgb, var(--ink) 12%, var(--hairline));
+  --text-faint:  color-mix(in srgb, var(--muted) 62%, var(--canvas));
+
+  /* shapes — squircle, nothing sharp: panel 22 · card 18 · control 13 · sm 8 · full */
+  --radius-sm: 8px;  --radius: 13px;  --radius-card: 18px;  --radius-panel: 22px;
+  --radius-full: 9999px;
+
+  /* elevation — offsets from the sheet; the sheet names no colour, so black at the alphas
+     recorded in D-96 */
+  --shadow-card: 0 4px 18px -4px rgb(0 0 0 / .28);
+  --shadow-soft: 0 8px 30px -8px rgb(0 0 0 / .35);
+
+  /* motion — opacity, transform and colour only; focus rings are soft accent glows */
+  --dur-state: 150ms;  --ease-state: ease-out;
+  --dur-enter: 200ms;  --ease-enter: cubic-bezier(.2, 0, 0, 1);
+  --dur-exit:  150ms;  --ease-exit:  cubic-bezier(.3, 0, 1, 1);
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;  /* tabular-nums on every number */
 }
-[data-theme="light"] { --bg:#f7f7fa; --surface:#ffffff; --surface-2:#f1f2f6; --surface-3:#e8eaf0;
-  --line:#e2e5ec; --line-strong:#cfd4de; --text:#151821; --text-muted:#5b6275; --text-faint:#8a90a2;
-  /* keep hues, darken for contrast: */ --task:#6d3fe0; --habit:#0f9f8f; --prayer:#b7791f; --flag:#d64545; }
+
+[data-theme="light"] {
+  /* 20 base tokens — LIGHT set, verbatim from the sheet */
+  --canvas:      #f6f7fb;  --surface-1: #ffffff;  --surface-2: #f0f2f8;  --surface-3: #e6e9f2;
+  --ink:         #141824;  --muted: #5d667e;      --hairline: #e2e5ee;
+  --primary:     #4f5bd5;  --on-primary: #ffffff; --accent-soft: #e9ebfa;
+  --violet:      #7c5cfc;  --teal: #0f9d8e;       --amber: #c78516;  --slateblock: #5b6478;
+  --error:       #d94662;  --on-error: #101010;
+  --warning:     #c78516;  --on-warning: #2c2c2c;
+  --success:     #0f9d8e;  --on-success: #252525;
+}
 ```
-Typography scale: `xs 11/14`, `sm 12/16`, `base 13/18` (desktop) / `15/20` (mobile), `lg 16/22`,
-`xl 20/26`, `2xl 28/32` (stat numbers, mono). All times and durations use `font-mono tabular-nums`.
-Contrast: text on surfaces ≥ 4.5:1 (check with the design:accessibility-review skill or axe in e2e).
+
+Typography — 10 levels, Plus Jakarta Sans for prose and labels, JetBrains Mono with
+`tabular-nums` for every time, duration, countdown and count:
+
+| token | family | size / line | weight | tracking | used for |
+|---|---|---|---|---|---|
+| `headline-lg` | Plus Jakarta Sans | 22 / 28 | 600 | −0.3px | screen title ("Today Sat 22 Nov") |
+| `headline-md` | Plus Jakarta Sans | 16 / 22 | 600 | −0.1px | section title, block title |
+| `title-sm` | Plus Jakarta Sans | 14 / 20 | 600 | 0 | card title, prayer name |
+| `body-md` | Plus Jakarta Sans | 13 / 19 | 400 | 0 | reasoning copy, consequence text |
+| `body-sm` | Plus Jakarta Sans | 12 / 17 | 400 | 0 | secondary metadata |
+| `label-lg` | Plus Jakarta Sans | 12 / 16 | 600 | +0.1px | button labels |
+| `label-sm` | Plus Jakarta Sans | 11 / 15 | 600 | +0.6px | uppercase micro-labels |
+| `mono-lg` | JetBrains Mono | 18 / 22 | 600 | −0.2px | time ranges |
+| `mono-md` | JetBrains Mono | 13 / 18 | 500 | 0 | durations, counts |
+| `mono-sm` | JetBrains Mono | 11 / 14 | 500 | +0.1px | compact counters, streaks |
+
+Spacing scale: `xs 4` · `sm 8` · `md 12` · `lg 16` · `xl 20` · `2xl 24` · `3xl 32`.
+
+Contrast: text on surfaces ≥ 4.5:1 (check with axe in e2e). Colour is never the only signal —
+each block kind pairs its tint with an icon and a text label.
 
 Block colour mapping (single source: `design/blockStyles.ts`):
 | kind | left bar | background | icon (lucide) | extra |
@@ -93,7 +197,7 @@ Vitest + Testing Library test for its interactive behaviour.
 
 | Component | Notes |
 |---|---|
-| `Button` | variants: primary (accent), secondary, ghost, danger, gold (capture/commit, matches mockup CTA); sizes sm/md; `loading` state |
+| `Button` | variants: primary (accent), secondary, ghost, danger, gold (capture/commit CTA); sizes sm/md; `loading` state |
 | `IconButton` | requires `aria-label` |
 | `Chip` | editable chip for capture (click → popover editor); variants per field |
 | `Badge` | HIGH/MED/LOW, NEW/MOVED/FLAG/HELD/AUTO/AI, counts |
@@ -146,8 +250,8 @@ Code splitting is automatic per route; use `next/dynamic` for heavy widgets (Rec
 ### 3.2 Desktop shell (≥ 768 px) — `layout/DesktopShell.tsx`
 ```
 ┌──────────┬──────────────────────────────────────────────┬───────────────┐
-│ Rail 208 │ Header 52: title · subtitle · view switch ·    │ Context panel │
-│  ◈ Tartib│          ⇄ Re-plan (n) · + Capture (⌘N)        │ 320 (optional │
+│ Rail 220 │ Header 52: title · subtitle · view switch ·    │ Context panel │
+│  ◈ Tartib│          ⇄ Re-plan (n) · + Capture (⌘N)        │ 340 (optional │
 │  PLAN    ├──────────────────────────────────────────────┤ per screen)   │
 │  Today   │ Main content (scrolls)                        │               │
 │  Week    │                                               │               │
@@ -176,7 +280,7 @@ Code splitting is automatic per route; use `next/dynamic` for heavy widgets (Rec
   `g w` week · `g k` tasks · `g h` habits · `g p` prayers · `?` shortcuts help.
 
 ### 3.3 Mobile shell (< 768 px) — `layout/MobileShell.tsx`
-- Top: large title (28 px) + subtitle + right pill (streak ◆14 / ⇄ n / filter) as in mockup mobile/01.
+- Top: large title (`headline-lg`, 22/28) + subtitle + right pill (streak ◆14 / ⇄ n / filter) as in `Tartib — Today (Mobile)`.
 - Bottom tab bar (5): **Today · Week · Tasks · Habits · Prayer**; safe-area insets.
 - Floating **+** capture button (gold, 56 px) on Today/Week/Tasks, bottom-right above tab bar.
 - Insights, Log, Decisions, Settings via the avatar menu (top-left) → sheet with links; Decisions
@@ -217,7 +321,7 @@ Keyboard: `⌘Z` triggers the most recent undo within its window.
 
 ### WEB-08 — PWA shell
 - **Serwist** (`@serwist/next`, SW source `src/app/sw.ts`, disabled in `next dev`). Manifest in
-  `src/app/manifest.ts`: name "Tartib", short "Tartib", `display: standalone`, theme `#0b0d12`,
+  `src/app/manifest.ts`: name "Tartib", short "Tartib", `display: standalone`, theme `#0d1017`,
   icons 192/512 + maskable, `start_url: /today`.
 - Precache app shell. Runtime caching: `GET /api/v1/today|week|tasks|habits|prayers|settings` →
   **NetworkFirst** (timeout 3 s) so the cached read-only view works offline.
@@ -240,9 +344,10 @@ Keyboard: `⌘Z` triggers the most recent undo within its window.
 
 ### WEB-01 — Tokens, fonts, theme
 **Depends on:** F-03 **Size:** S
-**Files:** `design/tokens.css`, `design/blockStyles.ts`, `app/layout.tsx` (Inter + JetBrains Mono
-via `next/font/google`, exposed as CSS variables), `lib/theme.ts` (system/dark/light, stored in
-localStorage, applied before paint by a tiny inline script in the root layout to avoid a flash).
+**Files:** `design/tokens.css`, `design/blockStyles.ts`, `app/layout.tsx` (Plus Jakarta Sans +
+JetBrains Mono via `next/font/google`, exposed as CSS variables — D-96), `lib/theme.ts`
+(system/dark/light, stored in localStorage, applied before paint by a tiny inline script in the
+root layout to avoid a flash).
 **Done when:** a `/__design` dev-only route renders swatches, type scale and block styles in both themes.
 
 ### WEB-02 — Component library
@@ -272,11 +377,14 @@ button (`@simplewebauthn/browser`). After first login, a dismissible card on Tod
 
 ### WEB-06 — Command palette
 **Depends on:** WEB-03 **Size:** M
-**Spec:** mockup web/04 (⌘K does everything)
+**Spec:** §0.1 (⌘K does everything); no Figma frame exists for the palette
 `cmdk` dialog. Sources: navigation, actions (capture "…", review plan, run plan), habits ("skip
 gym" → Skip Gym today ↵ / until tomorrow ⌥↵ / until end of week), tasks (open, mark done, defer
 to tomorrow), prayers (mark prayed, move Dhuhr inside window). Typing text that looks like a task
 ("2h DBMS before fri") shows "+ Add task “…”" as the first item (⌘N) → opens capture prefilled.
+Command list, in the order the retired mockup showed it: `skip gym` → ◎ Skip Gym today ↵ ·
+◎ until tomorrow ⌥↵ · ◎ until end of week · ＋ Add task “2h DBMS revision before Fri” ⌘N ·
+⇄ Review 3 plan changes ⌘R · ☾ Move Dhuhr to 13:20 (inside window, undo not confirm).
 **Tests:** "skip gym" lists the three skip variants; Enter runs skip and shows undo toast.
 
 ### WEB-07 — Error boundaries, toasts, offline banner, 404

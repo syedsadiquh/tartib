@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as distribution_version
 from pathlib import Path
 from typing import Literal
 
@@ -14,7 +16,7 @@ from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.engine import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -58,10 +60,27 @@ logger = logging.getLogger(__name__)
 BACKEND_ROOT = Path(__file__).resolve().parents[3]
 
 
+def _app_version() -> str:
+    """The installed distribution's version, which release-please keeps in step.
+
+    Read from package metadata rather than from `scheduler.__version__`: the
+    literal in `__init__.py` is not what release-please bumps, so the two drift
+    and `/health` would report a version nobody deployed (F-07).
+    """
+    try:
+        return distribution_version("scheduler")
+    except PackageNotFoundError:  # a source tree that was never installed
+        return __version__
+
+
 class HealthResponse(BaseModel):
-    """Liveness response used by deployment probes."""
+    """Liveness response used by deployment probes, plus what is running."""
 
     status: Literal["ok"]
+    #: The backend's own version; the web compares its major.minor against this.
+    app_version: str = Field(default_factory=_app_version)
+    #: The commit the image was built from (build arg `GIT_SHA`).
+    git_sha: str = Field(default_factory=lambda: get_env().GIT_SHA)
 
 
 def verify_migration_heads(connection: Connection, script_heads: set[str]) -> None:
@@ -190,7 +209,11 @@ def create_app() -> FastAPI:
         f"{API_PREFIX}/health",
         tags=["meta"],
         summary="Check API health",
-        description="Returns `ok` when the API process is ready to serve requests.",
+        description=(
+            "Returns `ok` when the API process is ready to serve requests, with the version and "
+            "the commit it was built from. The web app compares its own major.minor against "
+            "`app_version` and warns when a deploy is half-rolled-out (F-07)."
+        ),
         response_model=HealthResponse,
         responses={
             400: {"model": ErrorEnvelope, "description": "Request validation failed."},

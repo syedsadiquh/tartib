@@ -1,20 +1,25 @@
 @import "tailwindcss";
+@import "../design/tokens.css";
 
 /*
- * Only a neutral base lives here. Design tokens (colours, type scale, radii)
- * arrive with WEB-01 in src/design/tokens.css and take over from this file.
+ * Tokens live in `src/design/tokens.css` (Figma sheet, D-96). This file only
+ * applies them to the document: no hex, no font stack, no radius of its own.
  */
+
 html,
 body {
   height: 100%;
 }
 
 body {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Numbers are always tabular: a countdown that reflows is a countdown you misread. */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

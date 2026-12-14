@@ -1,0 +1,192 @@
+/*
+ * Design tokens — transcribed from the Figma sheet "Tartib — Design System Sheet"
+ * (figma.com/design/VDFIHVMkkpmBmqIW6Se1uf, D-96). That sheet is the source of
+ * every value here: 20 base tokens per theme, 10 type levels, squircle radii,
+ * two shadows and three motion curves. Do not add a hex that the sheet does not
+ * define — derive it with color-mix() and record it in docs/decisions.md.
+ *
+ * Dark is the default theme (`:root`); light is the inverted set. Both are
+ * declared as attribute selectors so a subtree can be re-themed — that is what
+ * /design-preview uses to render both themes side by side.
+ */
+
+:root,
+[data-theme="dark"] {
+  /* Tells the browser which chrome to draw for native controls (a date input's
+   * calendar glyph, scrollbars). Inherited, so a re-themed subtree gets it too. */
+  color-scheme: dark;
+  --canvas: #0d1017;
+  --surface-1: #141822;
+  --surface-2: #1a1f2c;
+  --surface-3: #222838;
+  --ink: #edf0f7;
+  --muted: #a2acc4;
+  --hairline: #232938;
+  --primary: #7c8aff;
+  --on-primary: #0d1017;
+  --accent-soft: #1e243b;
+  --violet: #a78bfa;
+  --teal: #4fd1c5;
+  --amber: #e5b55c;
+  --slateblock: #8a94a6;
+  --error: #f4728a;
+  --on-error: #0d1017;
+  --warning: #e5b55c;
+  --on-warning: #0d1017;
+  --success: #4fd1c5;
+  --on-success: #0d1017;
+
+  /* Block kinds resolve to base tokens; backgrounds are tints, never new hexes. */
+  --task: var(--violet);
+  --task-bg: color-mix(in srgb, var(--violet) 14%, transparent);
+  --habit: var(--teal);
+  --habit-bg: color-mix(in srgb, var(--teal) 12%, transparent);
+  --prayer: var(--amber);
+  --prayer-bg: color-mix(in srgb, var(--amber) 12%, transparent);
+  --qada: var(--amber);
+  --meeting: var(--slateblock);
+  --meeting-bg: color-mix(in srgb, var(--slateblock) 18%, transparent);
+  --pinned: var(--amber);
+  --flag: var(--error);
+  --flag-bg: color-mix(in srgb, var(--error) 12%, transparent);
+  --warn: var(--warning);
+  --ok: var(--success);
+  --info: var(--primary);
+  --ai: var(--violet);
+  --auto: var(--teal);
+
+  /* Derived — the sheet defines no value for these two (D-96 point 4). */
+  --line-strong: color-mix(in srgb, var(--ink) 12%, var(--hairline));
+  --text-faint: color-mix(in srgb, var(--muted) 62%, var(--canvas));
+
+  /* Shapes — squircle, nothing sharp. */
+  --radius-sm: 8px;
+  --radius: 13px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
+  --radius-full: 9999px;
+
+  /* Elevation — offsets from the sheet, alphas recorded in D-96 point 5. */
+  --shadow-card: 0 4px 18px -4px rgb(0 0 0 / 0.28);
+  --shadow-soft: 0 8px 30px -8px rgb(0 0 0 / 0.35);
+
+  /* Motion — opacity, transform and colour only. */
+  --dur-state: 150ms;
+  --ease-state: ease-out;
+  --dur-enter: 200ms;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --dur-exit: 150ms;
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f6f7fb;
+  --surface-1: #ffffff;
+  --surface-2: #f0f2f8;
+  --surface-3: #e6e9f2;
+  --ink: #141824;
+  --muted: #5d667e;
+  --hairline: #e2e5ee;
+  --primary: #4f5bd5;
+  --on-primary: #ffffff;
+  --accent-soft: #e9ebfa;
+  --violet: #7c5cfc;
+  --teal: #0f9d8e;
+  --amber: #c78516;
+  --slateblock: #5b6478;
+  --error: #d94662;
+  --on-error: #101010;
+  --warning: #c78516;
+  --on-warning: #2c2c2c;
+  --success: #0f9d8e;
+  --on-success: #252525;
+}
+
+/*
+ * Tailwind v4 mapping. `@theme inline` keeps the utilities pointing at the
+ * runtime custom properties above, so a `data-theme` swap re-colours the whole
+ * tree without rebuilding any class.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent-soft: var(--accent-soft);
+  --color-violet: var(--violet);
+  --color-teal: var(--teal);
+  --color-amber: var(--amber);
+  --color-slateblock: var(--slateblock);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-task: var(--task);
+  --color-habit: var(--habit);
+  --color-prayer: var(--prayer);
+  --color-meeting: var(--meeting);
+  --color-pinned: var(--pinned);
+  --color-flag: var(--flag);
+
+  /* The tinted backgrounds the chips and markers sit on. */
+  --color-task-bg: var(--task-bg);
+  --color-habit-bg: var(--habit-bg);
+  --color-prayer-bg: var(--prayer-bg);
+  --color-meeting-bg: var(--meeting-bg);
+  --color-flag-bg: var(--flag-bg);
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --radius-sm: 8px;
+  --radius-control: 13px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
+
+  --shadow-card: 0 4px 18px -4px rgb(0 0 0 / 0.28);
+  --shadow-soft: 0 8px 30px -8px rgb(0 0 0 / 0.35);
+
+  --ease-state: ease-out;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  --text-headline-lg: 22px;
+  --text-headline-lg--line-height: 28px;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.3px;
+  --text-headline-md: 16px;
+  --text-headline-md--line-height: 22px;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.1px;
+  --text-title-sm: 14px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--font-weight: 600;
+  --text-body-md: 13px;
+  --text-body-md--line-height: 19px;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 17px;
+  --text-label-lg: 12px;
+  --text-label-lg--line-height: 16px;
+  --text-label-lg--font-weight: 600;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 15px;
+  --text-label-sm--font-weight: 600;
+  --text-label-sm--letter-spacing: 0.6px;
+  --text-mono-lg: 18px;
+  --text-mono-lg--line-height: 22px;
+  --text-mono-lg--font-weight: 600;
+  --text-mono-lg--letter-spacing: -0.2px;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-md--font-weight: 500;
+  --text-mono-sm: 11px;
+  --text-mono-sm--line-height: 14px;
+  --text-mono-sm--font-weight: 500;
+  --text-mono-sm--letter-spacing: 0.1px;
+}
