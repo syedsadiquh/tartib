@@ -241,7 +241,7 @@ so plans can be applied end-to-end before real Google exists.
 ## M7 — Web core screens  →  release `v0.8.0`
 - [x] WEB-10 Today — `features/today`: stat strip, day timeline (shared `BlockCard`/`Timeline`/`BlockDrawer`), in-progress card with +15m/+30m/Done, habits today (tick/skip), next prayer (mobile), up-next, engine notices, flags card to `/decisions`; loader/error/empty states; proposal ghosts land with WEB-20
 - [x] WEB-13 Tasks list — `features/tasks`: tabbed server-filtered list (All/Inbox/Scheduled/Overdue/Flagged/Backlog/Done/By agent/Auto-approved/Created by me, tab→query mapping in `useTasks`), grouped sections, search (`/` focuses), desktop table (subject/est/priority/calendar/deadline/split/last-change, overdue red, <24h amber, AI/AUTO markers), row Done/Defer/Backlog/Delete, multi-select bulk (backlog/defer), mobile cards with swipe-left-to-backlog; capture wiring lands with WEB-14
-- [ ] WEB-14 Capture (manual + NL) —
+- [x] WEB-14 Capture — `features/capture`: local parser ported from the backend with shared parity fixtures (no network while typing), Quick Capture sheet (Figma 1:12723/12886) with live chips, manual Title/Estimate/Priority + More options (Deadline/Effort/Split/Min chunk/Subject/Calendar/Depends on/Defer until), subtasks with weight sum, Notes, explicit AI parse (AI-changed fields underlined), Enter = save, ⌘Enter = save & plan → `?review=1`; mounted in the shell (⌘N, FAB, `?capture=1`, palette, tasks "+ New task")
 - [ ] WEB-15 Task detail drawer —
 - [ ] WEB-17 Habits & editor —
 - [ ] WEB-18 Skip / skip-until / delete / reactivate —
