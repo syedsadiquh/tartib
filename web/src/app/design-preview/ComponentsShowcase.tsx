@@ -1,0 +1,137 @@
+"use client";
+
+import { ArrowRight, Plus, Sparkles } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  Duration,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Kbd,
+  MarkerAI,
+  MarkerAuto,
+  Section,
+  Skeleton,
+  Stat,
+  Time,
+} from "@/design/components";
+
+/**
+ * Every component in every state (WEB-02 "Done when"), rendered inside a theme
+ * panel so the same grid can be read in dark and light.
+ *
+ * The timezone is pinned here only because the preview has no settings payload:
+ * WEB-04's `useSettings` supplies the real value everywhere else.
+ */
+
+const PREVIEW_TZ = "Asia/Kolkata";
+const SAMPLE_INSTANT = "2026-11-22T07:50:00Z";
+
+function Row({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div data-testid="component-row" data-component={name} className="flex flex-col gap-2">
+      <code className="text-mono-sm font-mono text-[var(--muted)]">{name}</code>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function ComponentsShowcase() {
+  return (
+    <div className="mt-6">
+      <h3 className="text-label-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
+        Components — every state
+      </h3>
+
+      <div className="mt-3 flex flex-col gap-4">
+        <Row name="Button">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Danger</Button>
+          <Button variant="gold" icon={<Sparkles aria-hidden className="size-4" />}>
+            Capture
+          </Button>
+          <Button loading>Loading</Button>
+          <Button disabled>Disabled</Button>
+          <Button size="sm">Small</Button>
+        </Row>
+
+        <Row name="IconButton">
+          <IconButton aria-label="Add task" variant="secondary">
+            <Plus aria-hidden />
+          </IconButton>
+          <IconButton aria-label="Open task">
+            <ArrowRight aria-hidden />
+          </IconButton>
+        </Row>
+
+        <Row name="Badge">
+          <Badge tone="high" />
+          <Badge tone="med" />
+          <Badge tone="low" />
+          <Badge tone="new" />
+          <Badge tone="moved" />
+          <Badge tone="flag" />
+          <Badge tone="held" />
+          <Badge tone="auto" />
+          <Badge tone="ai" />
+          <Badge count={3} />
+          <Badge count={12} />
+        </Row>
+
+        <Row name="MarkerAI / MarkerAuto">
+          <MarkerAI tokenName="plan.overload_flag" at={SAMPLE_INSTANT} timeZone={PREVIEW_TZ} />
+          <MarkerAuto tokenName="prayer.window" at={SAMPLE_INSTANT} timeZone={PREVIEW_TZ} />
+        </Row>
+
+        <Row name="Duration / Time / Kbd">
+          <Duration minutes={105} />
+          <Duration minutes={105} compact />
+          <Duration minutes={45} />
+          <Time value={SAMPLE_INSTANT} timeZone={PREVIEW_TZ} />
+          <Time value={SAMPLE_INSTANT} timeZone={PREVIEW_TZ} withZone />
+          <span className="flex items-center gap-1 text-body-sm text-[var(--muted)]">
+            Open the palette <Kbd>⌘K</Kbd>
+          </span>
+        </Row>
+
+        <Row name="Card / Section / Stat">
+          <Card title="Next up" className="w-64">
+            <p className="text-body-sm text-[var(--muted)]">DBMS revision · 2h</p>
+          </Card>
+          <div className="w-64">
+            <Section title="Today" action={<Badge count={3} />}>
+              <p className="text-body-sm text-[var(--muted)]">Three items scheduled.</p>
+            </Section>
+          </div>
+          <Stat label="Focus" value="3h 20m" hint="of 4h" />
+        </Row>
+
+        <Row name="Skeleton">
+          <div className="w-64">
+            <Skeleton lines={3} />
+          </div>
+        </Row>
+
+        <Row name="EmptyState">
+          <div className="w-72">
+            <EmptyState
+              title="Nothing scheduled yet"
+              body="Add one task or let it import your calendar."
+              action={<Button size="sm">Add task</Button>}
+            />
+          </div>
+        </Row>
+
+        <Row name="ErrorState">
+          <div className="w-72">
+            <ErrorState message="The plan could not be loaded." onRetry={() => {}} />
+          </div>
+        </Row>
+      </div>
+    </div>
+  );
+}

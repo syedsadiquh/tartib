@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { BLOCK_KINDS, BLOCK_STYLES, PINNED } from "@/design/blockStyles";
 import { BASE_TOKENS, DERIVED_TOKENS, RADII, THEMES, TYPE_SCALE } from "@/design/tokens";
+import { ComponentsShowcase } from "./ComponentsShowcase";
 
 /**
  * Design system preview (WEB-01). Dev-only: it exists so a reviewer can see the
@@ -163,6 +164,8 @@ function ThemePanel({ theme }: { theme: (typeof THEMES)[number] }) {
           </li>
         </ul>
       </div>
+
+      <ComponentsShowcase />
     </section>
   );
 }

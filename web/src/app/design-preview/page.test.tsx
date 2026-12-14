@@ -35,4 +35,21 @@ describe("design preview", () => {
     expect(screen.getAllByTestId("block-kind-pinned")).toHaveLength(2);
     expect(screen.getAllByText("read-only")).toHaveLength(2);
   });
+
+  it("shows the component library in both themes", () => {
+    render(<DesignPreviewPage />);
+
+    // nine rows of components, once per theme panel.
+    expect(screen.getAllByTestId("component-row")).toHaveLength(18);
+    // nine tone pills per theme; three counts (two in the Badge row, one as the
+    // Section action).
+    expect(screen.getAllByTestId("badge")).toHaveLength(18);
+    expect(screen.getAllByTestId("badge-count")).toHaveLength(6);
+    // the states that are easy to ship broken.
+    expect(screen.getAllByTestId("marker-ai")).toHaveLength(2);
+    expect(screen.getAllByTestId("marker-auto")).toHaveLength(2);
+    expect(screen.getAllByTestId("skeleton")).toHaveLength(2);
+    expect(screen.getAllByTestId("empty-state")).toHaveLength(2);
+    expect(screen.getAllByTestId("error-state")).toHaveLength(2);
+  });
 });
