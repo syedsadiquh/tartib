@@ -55,3 +55,51 @@ export function useMovePlacement() {
     },
   });
 }
+
+/**
+ * Create a placement by dropping an unscheduled task on the grid. The server
+ * pins it and returns the undo token with its own label.
+ */
+export function useCreatePlacement() {
+  const refresh = useRefreshSchedule();
+  const announce = useAnnounceUndo();
+
+  return useMutation({
+    mutationFn: async (input: { taskId?: string; habitId?: string; start: string; end: string }) =>
+      unwrap(
+        await api.POST("/api/v1/placements", {
+          body: {
+            task_id: input.taskId ?? null,
+            habit_id: input.habitId ?? null,
+            start: input.start,
+            end: input.end,
+          },
+        }),
+        "POST /placements",
+      ),
+    onSuccess: (data) => {
+      refresh();
+      if ("undo" in data && data.undo) announce(data.undo);
+    },
+  });
+}
+
+/** Unpin a placement (the block menu's Unpin action). */
+export function useUnpinPlacement() {
+  const refresh = useRefreshSchedule();
+  const announce = useAnnounceUndo();
+
+  return useMutation({
+    mutationFn: async (input: { placementId: string }) =>
+      unwrap(
+        await api.POST("/api/v1/placements/{placement_id}/unpin", {
+          params: { path: { placement_id: input.placementId } },
+        }),
+        "POST /placements/{id}/unpin",
+      ),
+    onSuccess: (data) => {
+      refresh();
+      if ("undo" in data && data.undo) announce(data.undo);
+    },
+  });
+}
