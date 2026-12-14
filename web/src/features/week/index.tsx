@@ -31,9 +31,20 @@ import {
   usePlacementProgress,
   useUnpinPlacement,
 } from "@/api/hooks/usePlacementActions";
+import { useCurrentPlan } from "@/api/hooks/usePlanActions";
+import { ReviewPanel } from "@/features/plan/ReviewPanel";
+import { Sheet } from "@/design/components";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
-import { fmtDay, startOfWeek, todayKey } from "@/lib/time";
+import {
+  ProposalGhost,
+  ProposalToggle,
+  ghostInterval,
+  originalInterval,
+  useProposalOverlay,
+  type Proposal,
+} from "@/features/today/components/ProposalGhost";
+import { dayKey, fmtDay, startOfWeek, todayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 
 const PX_PER_MIN = 0.8;
@@ -107,7 +118,10 @@ export function overlapsProtected(
   });
 }
 
-type DragData = { type: "block"; block: Block } | { type: "tray"; taskId: string; minutes: number };
+type DragData =
+  | { type: "block"; block: Block }
+  | { type: "tray"; taskId: string; minutes: number }
+  | { type: "ghost"; proposal: Proposal };
 
 /**
  * Week grid, desktop (WEB-11 first slice, Figma `Tartib — Week` 1:7419):
@@ -131,6 +145,17 @@ export function WeekScreen() {
   const skipHabit = useSkipHabit();
   const [offsetWeeks, setOffsetWeeks] = useState(0);
   const [selected, setSelected] = useState<Block | null>(null);
+  const [overlayOn, toggleOverlay] = useProposalOverlay();
+  const [reviewOpen, setReviewOpen] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("review") === "1",
+  );
+  const [overrides, setOverrides] = useState<Record<string, { start: string; end: string }>>({});
+  const [overrideNote, setOverrideNote] = useState<string | null>(null);
+  const currentPlan = useCurrentPlan();
+  const proposedRun =
+    currentPlan.data && currentPlan.data.status === "proposed" ? currentPlan.data : null;
   const [dragError, setDragError] = useState<string | null>(null);
   const [overDay, setOverDay] = useState<string | null>(null);
   const [overInvalid, setOverInvalid] = useState(false);
@@ -145,7 +170,7 @@ export function WeekScreen() {
     const base = startOfWeek(today, weekStartsOn, timeZone);
     return addDays(base, offsetWeeks * 7);
   }, [today, weekStartsOn, timeZone, offsetWeeks]);
-  const week = useWeek(from);
+  const week = useWeek(from, { proposals: overlayOn });
 
   const workingDays = ((settings.data ?? {}) as Record<string, unknown>)["working_hours"] as
     | {
@@ -190,7 +215,21 @@ export function WeekScreen() {
       range.start,
       Math.min(range.end, snapToGrid(rawMinutes, granularity)),
     );
-    const duration = data.type === "block" ? data.block.minutes : data.minutes;
+    const duration =
+      data.type === "block"
+        ? data.block.minutes
+        : data.type === "ghost"
+          ? Math.max(
+              15,
+              (new Date(
+                ghostInterval(data.proposal)?.end ?? data.proposal.to_interval?.["end"] ?? 0,
+              ).getTime() -
+                new Date(
+                  ghostInterval(data.proposal)?.start ?? data.proposal.to_interval?.["start"] ?? 0,
+                ).getTime()) /
+                60_000,
+            )
+          : data.minutes;
     const startIso = zonedIsoAt(date, startMinutes, timeZone);
     const endIso = zonedIsoAt(date, startMinutes + duration, timeZone);
     const invalid = overlapsProtected(
@@ -224,6 +263,14 @@ export function WeekScreen() {
         start: target.startIso,
         end: target.endIso,
       });
+    } else if (target.data.type === "ghost") {
+      const { proposal } = target.data;
+      setOverrides((prev) => ({
+        ...prev,
+        [proposal.change_id]: { start: target.startIso, end: target.endIso },
+      }));
+      setOverrideNote(`${proposal.title} will be pinned at the new time when you apply.`);
+      setReviewOpen(true);
     } else {
       createPlacement.mutate({
         taskId: target.data.taskId,
@@ -251,7 +298,7 @@ export function WeekScreen() {
   return (
     <div className="flex w-full flex-col gap-3 px-4 py-4 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Button
             size="sm"
             variant="secondary"
@@ -279,6 +326,17 @@ export function WeekScreen() {
           <span className="text-body-sm text-muted">
             {fmtDay(from, timeZone)} · {formatDuration(week.data.total_planned_min)} planned
           </span>
+          <ProposalToggle on={overlayOn} onToggle={toggleOverlay} />
+          {proposedRun ? (
+            <button
+              type="button"
+              onClick={() => setReviewOpen(true)}
+              className="rounded-full bg-primary px-2 py-1 text-label-md font-medium text-on-primary"
+            >
+              Review {proposedRun.changes.length} change
+              {proposedRun.changes.length === 1 ? "" : "s"}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -299,11 +357,49 @@ export function WeekScreen() {
             {dragError}
           </p>
         ) : null}
+        {overrideNote ? (
+          <p
+            role="status"
+            className="rounded-card border border-warning/40 bg-warning/10 px-3 py-2 text-body-sm text-ink"
+          >
+            {overrideNote}
+          </p>
+        ) : null}
+        {reviewOpen && proposedRun ? (
+          <>
+            <div className="fixed inset-y-0 right-0 z-40 hidden w-80 border-l border-hairline bg-surface-1 shadow-soft lg:block">
+              <ReviewPanel
+                run={proposedRun}
+                timeZone={timeZone}
+                overrides={overrides}
+                onClose={() => setReviewOpen(false)}
+                onApplied={() => setOverrides({})}
+              />
+            </div>
+            <Sheet
+              open={reviewOpen}
+              onOpenChange={setReviewOpen}
+              side="bottom"
+              title="Plan review"
+              className="lg:hidden"
+            >
+              <ReviewPanel
+                run={proposedRun}
+                timeZone={timeZone}
+                overrides={overrides}
+                onClose={() => setReviewOpen(false)}
+                onApplied={() => setOverrides({})}
+              />
+            </Sheet>
+          </>
+        ) : null}
         <div className="md:hidden">
           <WeekAgenda
             days={week.data.days}
             today={today}
             timeZone={timeZone}
+            proposals={overlayOn ? week.data.proposals : []}
+            onProposalOpen={() => setReviewOpen(true)}
             onOpen={setSelected}
             onSwipe={(block) => {
               if (block.kind === "habit")
@@ -314,7 +410,7 @@ export function WeekScreen() {
         </div>
         <div className="hidden items-start gap-3 md:flex">
           <details
-            className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
+            className="w-44 shrink-0 rounded-card border border-hairline bg-surface-1 p-2"
             open
           >
             <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
@@ -386,8 +482,8 @@ export function WeekScreen() {
                           {day.deadlines ? ` · ${day.deadlines} due` : ""}
                         </p>
                         {shortMin > 0 ? (
-                          <p className="truncate text-label-sm font-semibold whitespace-nowrap text-danger">
-                            FLAGGED: {formatDuration(shortMin, { compact: true })}
+                          <p className="text-label-sm font-semibold text-danger">
+                            FLAGGED: {formatDuration(shortMin, { compact: true })} short
                           </p>
                         ) : null}
                       </header>
@@ -405,7 +501,7 @@ export function WeekScreen() {
                               range.start) *
                             PX_PER_MIN;
                           const height = Math.max(
-                            38,
+                            26,
                             (minutesOfDay(block.end, timeZone) -
                               minutesOfDay(block.start, timeZone)) *
                               PX_PER_MIN,
@@ -450,6 +546,58 @@ export function WeekScreen() {
                             />
                           );
                         })}
+                        {overlayOn
+                          ? week.data.proposals.flatMap((proposal) => {
+                              const layers: {
+                                key: string;
+                                interval: { start: string; end: string };
+                                faded: boolean;
+                              }[] = [];
+                              const original = originalInterval(proposal);
+                              if (original && dayKey(original.start, timeZone) === day.date)
+                                layers.push({
+                                  key: `${proposal.change_id}-from`,
+                                  interval: original,
+                                  faded: true,
+                                });
+                              const ghost = ghostInterval(proposal);
+                              if (ghost && dayKey(ghost.start, timeZone) === day.date)
+                                layers.push({
+                                  key: `${proposal.change_id}-to`,
+                                  interval: ghost,
+                                  faded: false,
+                                });
+                              return layers.map(({ key, interval, faded }) => {
+                                const top =
+                                  (Math.max(range.start, minutesOfDay(interval.start, timeZone)) -
+                                    range.start) *
+                                  PX_PER_MIN;
+                                const height = Math.max(
+                                  26,
+                                  (minutesOfDay(interval.end, timeZone) -
+                                    minutesOfDay(interval.start, timeZone)) *
+                                    PX_PER_MIN,
+                                );
+                                return faded ? (
+                                  <div
+                                    key={key}
+                                    className="absolute inset-x-0.5 z-20"
+                                    style={{ top, height }}
+                                  >
+                                    <ProposalGhost proposal={proposal} timeZone={timeZone} faded />
+                                  </div>
+                                ) : (
+                                  <GhostDraggable
+                                    key={key}
+                                    proposal={proposal}
+                                    timeZone={timeZone}
+                                    top={top}
+                                    height={height}
+                                  />
+                                );
+                              });
+                            })
+                          : null}
                       </DayColumn>
                     </section>
                   );
@@ -664,8 +812,10 @@ export function WeekAgenda({
   days,
   today,
   timeZone,
+  proposals = [],
   onOpen,
   onSwipe,
+  onProposalOpen,
 }: {
   days: {
     date: string;
@@ -675,8 +825,10 @@ export function WeekAgenda({
   }[];
   today: string;
   timeZone: string;
+  proposals?: Proposal[];
   onOpen: (block: Block) => void;
   onSwipe: (block: Block) => void;
+  onProposalOpen?: () => void;
 }) {
   const anyOverload = days.some(
     (d) => d.overload && Object.values(d.overload).some((v) => Number(v) > 0),
@@ -713,6 +865,20 @@ export function WeekAgenda({
                     onSwipe={onSwipe}
                   />
                 ))}
+                {proposals
+                  .filter((p) => {
+                    const ghost = ghostInterval(p);
+                    return ghost && dayKey(ghost.start, timeZone) === day.date;
+                  })
+                  .map((proposal) => (
+                    <li key={proposal.change_id} className="h-14">
+                      <ProposalGhost
+                        proposal={proposal}
+                        timeZone={timeZone}
+                        onOpen={onProposalOpen ? () => onProposalOpen() : undefined}
+                      />
+                    </li>
+                  ))}
               </ol>
             )}
           </section>
@@ -768,5 +934,44 @@ function AgendaRow({
         </p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * A draggable ghost (WEB-20): dropping it on another slot stores an
+ * override for that change — it then applies at the picked time ("will be
+ * pinned") instead of the engine's. Deletes have nothing to drag.
+ */
+function GhostDraggable({
+  proposal,
+  timeZone,
+  top,
+  height,
+}: {
+  proposal: Proposal;
+  timeZone: string;
+  top: number;
+  height: number;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `ghost:${proposal.change_id}`,
+    disabled: proposal.kind === "delete",
+    data: { type: "ghost", proposal } satisfies DragData,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      data-testid={`ghost-${proposal.change_id}`}
+      className={cn("absolute inset-x-0.5 z-20 touch-none", isDragging && "z-30")}
+      style={{
+        top,
+        height,
+        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+      }}
+    >
+      <ProposalGhost proposal={proposal} timeZone={timeZone} />
+    </div>
   );
 }
