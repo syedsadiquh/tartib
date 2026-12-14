@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { Toaster } from "@/design/components";
 import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -45,7 +46,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        {/* One toaster for the whole app: the login screen reports errors too. */}
+        <Toaster />
+      </body>
     </html>
   );
 }

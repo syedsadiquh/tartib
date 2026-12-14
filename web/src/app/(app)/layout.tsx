@@ -3,7 +3,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { getQueryClient } from "@/api/queryClient";
-import { Toaster } from "@/design/components";
 import { AppShell } from "@/shell/AppShell";
 import { AuthGate } from "@/shell/AuthGate";
 
@@ -23,7 +22,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <AuthGate>
         <AppShell>{children}</AppShell>
       </AuthGate>
-      <Toaster />
     </QueryClientProvider>
   );
 }

@@ -234,7 +234,7 @@ so plans can be applied end-to-end before real Google exists.
 - [x] WEB-03 Shells, nav, precedence rail, shortcuts — `shell/` (#275): `DesktopShell` (rail 220/56 px, header with the ⇄ re-plan badge off `today.plan.ask_count`, `⌘N` capture) and `MobileShell` (large title, avatar sheet for Insights/Log/Decisions/Settings, 56 px capture FAB, five-tab bar), precedence rail reading the user's own order from `/settings`, `useBreakpoint` over `matchMedia`, `shortcuts.ts` as a pure table + matcher (`⌘K`, `⌘N`/`c`, `⌘R`/`r`, `g t|w|k|h|p`, `?`) with a `?` help sheet, `(app)/layout.tsx` guard via `/auth/me`
 - [ ] WEB-05 Auth screens —
 - [ ] WEB-06 Command palette —
-- [ ] WEB-07 Errors, toasts, offline banner —
+- [x] WEB-07 Errors, toasts, offline banner — `(app)/error.tsx` (retry re-renders the segment, digest shown), `global-error.tsx` (own `<html>`, inline styles because the stylesheet may be what failed), `not-found.tsx`, `shell/OfflineBanner.tsx` on `online`/`offline`, and the toaster mounted once in the root layout so the login screen reports errors too (#277)
 - [ ] WEB-28 Live refresh —
 - [ ] F-07 Version surfaces (health, footer, mismatch banner) —
 

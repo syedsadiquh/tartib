@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { DesktopShell } from "./DesktopShell";
 import { MobileShell } from "./MobileShell";
+import { OfflineBanner } from "./OfflineBanner";
 import { NAV_ITEMS } from "./nav";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { useBreakpoint, useRailCollapsed } from "./useBreakpoint";
@@ -51,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <OfflineBanner />
       {mode === "desktop" ? (
         <DesktopShell
           title={title}
