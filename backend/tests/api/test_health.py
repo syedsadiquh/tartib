@@ -5,9 +5,12 @@ Real router tests arrive with BE-01.
 
 from __future__ import annotations
 
+from importlib.metadata import version
+
 from fastapi.testclient import TestClient
 
 from scheduler.api.app import create_app
+from scheduler.config import get_env
 from scheduler.constants import API_PREFIX
 
 
@@ -16,7 +19,12 @@ def test_health_returns_ok() -> None:
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    # F-07 extended the body with the deployed version and commit.
+    assert response.json() == {
+        "status": "ok",
+        "app_version": version("scheduler"),
+        "git_sha": get_env().GIT_SHA,
+    }
 
 
 def test_openapi_is_served_under_api() -> None:
