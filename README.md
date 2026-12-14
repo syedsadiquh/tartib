@@ -103,7 +103,6 @@ Phone / Browser ──► Next.js PWA (Vercel) ──/api rewrite──► FastA
 
 ```
 docs/        requirements, engine spec, decision log, build plans (work packages + roadmap)
-mockups/     desktop and mobile screen designs
 backend/     API, scheduling engine, worker
 web/         Next.js PWA
 deploy/      Docker Compose, Caddy, server scripts

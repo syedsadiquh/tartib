@@ -1,8 +1,9 @@
 # 08 — Web Screens (desktop + mobile)
 
 Each screen package lists: **route**, **data** (API + query key), **layout** (desktop, mobile),
-**interactions**, **states** (loading / empty / error / offline), **tests**. Mockup references are
-for mood. Where this file and a mockup disagree, follow this file.
+**interactions**, **states** (loading / empty / error / offline), **tests**. Design references name
+Figma frames — the retired HTML mockups resolve through `07-web-foundation.md` §0.2 (D-97). Where
+this file and a design disagree, follow this file.
 
 Feature code lives in `web/src/features/<name>/` with `index.tsx` (route component),
 `components/`, `hooks.ts` (if feature-specific), and `*.test.tsx`.

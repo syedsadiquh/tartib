@@ -228,15 +228,15 @@ so plans can be applied end-to-end before real Google exists.
   review table (D-91).
 
 ## M6 — Web foundation  →  release `v0.7.0`
-- [ ] WEB-01 Tokens, fonts, theme —
-- [ ] WEB-02 Component library —
-- [ ] WEB-04 API client & hooks —
-- [ ] WEB-03 Shells, nav, precedence rail, shortcuts —
-- [ ] WEB-05 Auth screens —
-- [ ] WEB-06 Command palette —
-- [ ] WEB-07 Errors, toasts, offline banner —
-- [ ] WEB-28 Live refresh —
-- [ ] F-07 Version surfaces (health, footer, mismatch banner) —
+- [x] WEB-01 Tokens, fonts, theme — Figma sheet is canonical (D-96): `tokens.css` (20 tokens × 2 themes, 10 type levels, squircle radii, shadows, motion), `blockStyles.ts`, `theme.ts` with a pre-paint script, Plus Jakarta Sans + JetBrains Mono via `next/font`; preview at `/design-preview` with `/__design` as a dev-only alias (D-98)
+- [x] WEB-02 Component library — complete across slices (#263–#270): Button, IconButton, Badge, MarkerAI/Auto, Time, Duration, Card/Section/Stat, Kbd, Skeleton/EmptyState/ErrorState; overlays (Sheet, Drawer, Popover, DropdownMenu, ContextMenu, ConfirmDialog); form controls (Switch, Checkbox, Select, Combobox, NumberStepper, TimeInput, DateInput); interaction primitives (Chip, LongPress, SegmentedProgress, StreakDots, Toaster + `toastUndo`). Every component renders in both themes at `/__design`, each with tests
+- [x] WEB-04 API client & hooks — client (#271), `lib/time.ts` (#272), query hooks (#273) and mutations (#274). Typed `openapi-fetch` client (`X-Requested-With`, `Idempotency-Key` on writes, `ApiError` from the envelope, 401 → `/login?next=`), `qk` factory, query-client defaults (30 s / refocus / 1 query retry / 0 mutation retry); zone-explicit date maths proven under three device timezones; read hooks per feature; mutations for subtask toggle, progress, task state, habit log/skip and prayer prayed, with optimistic patches only where the arithmetic is exact (toggle, minutes) and `toastUndo` carrying the server's own label on every undo token
+- [x] WEB-03 Shells, nav, precedence rail, shortcuts — `shell/` (#275): `DesktopShell` (rail 220/56 px, header with the ⇄ re-plan badge off `today.plan.ask_count`, `⌘N` capture) and `MobileShell` (large title, avatar sheet for Insights/Log/Decisions/Settings, 56 px capture FAB, five-tab bar), precedence rail reading the user's own order from `/settings`, `useBreakpoint` over `matchMedia`, `shortcuts.ts` as a pure table + matcher (`⌘K`, `⌘N`/`c`, `⌘R`/`r`, `g t|w|k|h|p`, `?`) with a `?` help sheet, `(app)/layout.tsx` guard via `/auth/me`
+- [x] WEB-05 Auth screens — `/login` (#279): email → "Check your inbox" (the 202 means the form never says whether the address exists), passkey sign-in via `@simplewebauthn/browser` with the options/verify round trip and a cancelled ceremony treated as nothing, `features/auth/AddPasskeyCard` offered once per device while `has_passkey` is false (dismissal in `localStorage`, capability via `useSyncExternalStore` so nothing flashes), `(auth)` layout. Session list in Settings → Account ships with WEB-24
+- [x] WEB-06 Command palette — `cmdk` at ⌘K or `?palette=1` (#280): navigation, actions (capture, review, re-plan), habits with the three skip variants (today ↵ / until tomorrow ⌥↵ / until end of week), tasks (done, defer to tomorrow, open), prayers (mark prayed), and a task-shaped query (`2h DBMS before fri`) offered first as "Add task “…”" → capture prefilled. Items are built by a pure `paletteItems.ts`, so what a query produces is tested without a dialog; day keys come from the server's `today`, never `Date.now()` in render
+- [x] WEB-07 Errors, toasts, offline banner — `(app)/error.tsx` (retry re-renders the segment, digest shown), `global-error.tsx` (own `<html>`, inline styles because the stylesheet may be what failed), `not-found.tsx`, `shell/OfflineBanner.tsx` on `online`/`offline`, and the toaster mounted once in the root layout so the login screen reports errors too (#277)
+- [x] WEB-28 Live refresh — `api/hooks/useLiveVersion.ts` (#278): polls `/version` at 5 s visible, 1 s for 20 s after any mutation settles (subscribed on the mutation cache, so future mutations inherit it), off while hidden with an immediate check on focus/online; a `data_version` bump invalidates today, all weeks, plan, all task lists, habits, all prayer days and decisions; `usePulseOnIncrease` rings the ⇄ badge on 0 → n
+- [x] F-07 Version surfaces (health, footer, mismatch banner) — `/health` now returns `app_version` (from distribution metadata, not the drifting `__version__` literal) and `git_sha` from the build arg (`GIT_SHA` in the typed `Env`) (#281); web shows "Tartib v… · API v…" in Settings and a banner when major.minor differ, fed by `NEXT_PUBLIC_APP_VERSION` set from `package.json` in `next.config.ts`
 
 ## M7 — Web core screens  →  release `v0.8.0`
 - [ ] WEB-10 Today —

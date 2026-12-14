@@ -1744,7 +1744,7 @@ export interface paths {
         };
         /**
          * Check API health
-         * @description Returns `ok` when the API process is ready to serve requests.
+         * @description Returns `ok` when the API process is ready to serve requests, with the version and the commit it was built from. The web app compares its own major.minor against `app_version` and warns when a deploy is half-rolled-out (F-07).
          */
         get: operations["health_api_v1_health_get"];
         put?: never;
@@ -3139,7 +3139,7 @@ export interface components {
         };
         /**
          * HealthResponse
-         * @description Liveness response used by deployment probes.
+         * @description Liveness response used by deployment probes, plus what is running.
          */
         HealthResponse: {
             /**
@@ -3147,6 +3147,10 @@ export interface components {
              * @constant
              */
             status: "ok";
+            /** App Version */
+            app_version?: string;
+            /** Git Sha */
+            git_sha?: string;
         };
         /**
          * ImportBatchOut
