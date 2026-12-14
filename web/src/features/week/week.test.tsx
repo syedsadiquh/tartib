@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/test/msw/server";
-import { WeekScreen, overlapsProtected, snapToGrid } from "./index";
+import { WeekScreen, WeekAgenda, overlapsProtected, snapToGrid } from "./index";
 
 const block = {
   id: "b1",
@@ -178,5 +178,39 @@ describe("drag helpers", () => {
     expect(overlapsProtected([prayerBlock] as never[], start, end)).toBe(true);
     expect(overlapsProtected([meetingBlock] as never[], start, end)).toBe(false);
     expect(overlapsProtected([prayerBlock] as never[], start, end, "bp")).toBe(false);
+  });
+});
+
+describe("WeekAgenda (mobile)", () => {
+  it("groups by day with TODAY and overload headers, swipe-left fires onSwipe, sticky overload links to decisions", () => {
+    const onSwipe = vi.fn();
+    const habitBlock = { ...block, id: "bh", kind: "habit", title: "Gym", compressed_from: 180 };
+    render(
+      <WeekAgenda
+        days={[
+          {
+            date: "2026-12-14",
+            done_min: 45,
+            overload: { short_min: 30 },
+            blocks: [block as never, habitBlock as never],
+          },
+          { date: "2026-12-15", done_min: 0, overload: null, blocks: [] },
+        ]}
+        today="2026-12-14"
+        timeZone="Asia/Kolkata"
+        onOpen={() => {}}
+        onSwipe={onSwipe}
+      />,
+    );
+
+    expect(screen.getByText(/MON 14 · TODAY/)).toBeInTheDocument();
+    expect(screen.getByText(/FLAGGED: 30m SHORT/)).toBeInTheDocument();
+    expect(screen.getByText(/would shrink — compressed from 3h/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /OVERLOAD/ })).toHaveAttribute("href", "/decisions");
+
+    const row = screen.getByTestId("agenda-b1");
+    fireEvent.touchStart(row, { touches: [{ clientX: 200 }] });
+    fireEvent.touchEnd(row, { changedTouches: [{ clientX: 100 }] });
+    expect(onSwipe).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }));
   });
 });
