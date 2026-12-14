@@ -3,6 +3,7 @@
 import { ArrowLeftRight, Plus } from "lucide-react";
 import { useToday } from "@/api/hooks/useSchedule";
 import { useRunPlan } from "@/api/hooks/usePlanActions";
+import { usePulseOnIncrease } from "@/api/hooks/useLiveVersion";
 import { Button } from "@/design/components";
 import { Kbd } from "@/design/components";
 import { useNavigate, withFlag } from "./useNavigate";
@@ -29,6 +30,9 @@ export function Header({
   const { data } = useToday();
   const runPlan = useRunPlan();
   const askCount = data?.plan.ask_count ?? 0;
+  // 0 → n is the transition that matters: a proposal arrived and needs a
+  // decision. The badge pulses so it is not just a number changing.
+  const pulsing = usePulseOnIncrease(askCount);
 
   const openReview = () => navigate(withFlag(pathname, "review"));
 
@@ -63,6 +67,7 @@ export function Header({
           loading={runPlan.isPending}
           icon={<ArrowLeftRight aria-hidden className="size-3.5" />}
           aria-label={askCount > 0 ? `Review ${askCount} plan changes` : "Re-plan"}
+          className={pulsing ? "ring-2 ring-amber transition-shadow" : undefined}
         >
           {askCount > 0 ? askCount : "Re-plan"}
         </Button>

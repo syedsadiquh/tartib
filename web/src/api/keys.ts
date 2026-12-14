@@ -41,6 +41,8 @@ export const qk = {
   plan: () => [...qk.all, "plan"] as const,
 
   tasks: (filters: TasksFilters = {}) => [...qk.all, "tasks", clean(filters)] as const,
+  /** Prefix for every cached task list, whatever its filters. */
+  tasksAll: () => [...qk.all, "tasks"] as const,
   task: (id: string) => [...qk.all, "task", id] as const,
   taskSubtasks: (id: string) => [...qk.all, "task", id, "subtasks"] as const,
 
@@ -49,6 +51,10 @@ export const qk = {
 
   prayers: (date: string) => [...qk.all, "prayers", date] as const,
   prayersWeek: () => [...qk.all, "prayers", "week"] as const,
+  /** Prefix for every cached prayer day plus the week. */
+  prayersAll: () => [...qk.all, "prayers"] as const,
+
+  version: () => [...qk.all, "version"] as const,
 
   log: (filters: LogFilters = {}) => [...qk.all, "log", clean(filters)] as const,
   decisions: () => [...qk.all, "decisions"] as const,

@@ -235,7 +235,7 @@ so plans can be applied end-to-end before real Google exists.
 - [ ] WEB-05 Auth screens —
 - [ ] WEB-06 Command palette —
 - [x] WEB-07 Errors, toasts, offline banner — `(app)/error.tsx` (retry re-renders the segment, digest shown), `global-error.tsx` (own `<html>`, inline styles because the stylesheet may be what failed), `not-found.tsx`, `shell/OfflineBanner.tsx` on `online`/`offline`, and the toaster mounted once in the root layout so the login screen reports errors too (#277)
-- [ ] WEB-28 Live refresh —
+- [x] WEB-28 Live refresh — `api/hooks/useLiveVersion.ts` (#278): polls `/version` at 5 s visible, 1 s for 20 s after any mutation settles (subscribed on the mutation cache, so future mutations inherit it), off while hidden with an immediate check on focus/online; a `data_version` bump invalidates today, all weeks, plan, all task lists, habits, all prayer days and decisions; `usePulseOnIncrease` rings the ⇄ badge on 0 → n
 - [ ] F-07 Version surfaces (health, footer, mismatch banner) —
 
 ## M7 — Web core screens  →  release `v0.8.0`
