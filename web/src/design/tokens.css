@@ -133,6 +133,13 @@
   --color-pinned: var(--pinned);
   --color-flag: var(--flag);
 
+  /* The tinted backgrounds the chips and markers sit on. */
+  --color-task-bg: var(--task-bg);
+  --color-habit-bg: var(--habit-bg);
+  --color-prayer-bg: var(--prayer-bg);
+  --color-meeting-bg: var(--meeting-bg);
+  --color-flag-bg: var(--flag-bg);
+
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
