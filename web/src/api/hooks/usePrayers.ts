@@ -25,7 +25,7 @@ export function usePrayers(date?: string) {
 
 export function usePrayersWeek() {
   return useQuery({
-    queryKey: [...qk.all, "prayers", "week"],
+    queryKey: qk.prayersWeek(),
     queryFn: async () => unwrap(await api.GET("/api/v1/prayers/week"), "GET /prayers/week"),
   });
 }

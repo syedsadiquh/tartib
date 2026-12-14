@@ -48,6 +48,7 @@ export const qk = {
   habit: (id: string) => [...qk.all, "habit", id] as const,
 
   prayers: (date: string) => [...qk.all, "prayers", date] as const,
+  prayersWeek: () => [...qk.all, "prayers", "week"] as const,
 
   log: (filters: LogFilters = {}) => [...qk.all, "log", clean(filters)] as const,
   decisions: () => [...qk.all, "decisions"] as const,
