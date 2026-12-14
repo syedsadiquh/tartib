@@ -1783,3 +1783,19 @@ was deleted — 31 files, 6.3 MB, the 16 screens plus the wireframe and the topo
 5. **Figma is not a second source of truth for anything written in these files.** Where the two
    disagree on behaviour, layout rules or copy, the plans win; the design wins on colour, type,
    spacing and shape.
+
+## D-98 — The design preview lives at `/design-preview`, with `/__design` as a dev-only alias · PROPOSED (2026-12-14)
+
+WEB-01's "Done when" names a dev-only route at `/__design`. The App Router treats any folder
+prefixed with an underscore as **private** — "opting the folder and all its subfolders out of
+routing" (`next/dist/docs/.../02-project-structure.md`) — so `app/__design/page.tsx` renders
+nothing and the acceptance check would silently 404.
+
+1. **The route is `app/design-preview/page.tsx`**, and a rewrite in `next.config.ts` maps
+   `/__design` to it **in development only** (`isDev`), so the URL the plan names keeps working
+   while a production build has neither the alias nor the page.
+2. **The page 404s in a production build** (`notFound()` when `NODE_ENV === "production"`), which
+   is the "dev-only" half of the requirement the path cannot express.
+3. **Both themes render at once**, each panel carrying its own `data-theme`, because the token
+   sets are declared as attribute selectors rather than only on `:root`. That is what makes the
+   "in both themes" check one page instead of a toggle.
