@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "../schema";
 import { api } from "../client";
 import { qk } from "../keys";
@@ -134,5 +134,23 @@ export function useReactivateHabit() {
     onSuccess: (data) => {
       refresh([qk.habits(), qk.habit(data.id)]);
     },
+  });
+}
+
+/**
+ * Preview a skip-until span (HAB-8a): what it will skip, whether it ends the
+ * streak and which blocks it frees — shown before the user confirms.
+ */
+export function useSkipPreview(habitId: string | undefined, until: string | undefined) {
+  return useQuery({
+    queryKey: [...qk.habit(habitId ?? ""), "skip-preview", until ?? ""] as const,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/v1/habits/{habit_id}/skip-preview", {
+          params: { path: { habit_id: habitId! }, query: { until: until ?? null } },
+        }),
+        "GET /habits/{id}/skip-preview",
+      ),
+    enabled: Boolean(habitId && until),
   });
 }
