@@ -33,7 +33,15 @@ import {
 } from "@/api/hooks/usePlacementActions";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
-import { fmtDay, startOfWeek, todayKey } from "@/lib/time";
+import {
+  ProposalGhost,
+  ProposalToggle,
+  ghostInterval,
+  originalInterval,
+  useProposalOverlay,
+  type Proposal,
+} from "@/features/today/components/ProposalGhost";
+import { dayKey, fmtDay, startOfWeek, todayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 
 const PX_PER_MIN = 0.8;
@@ -131,6 +139,7 @@ export function WeekScreen() {
   const skipHabit = useSkipHabit();
   const [offsetWeeks, setOffsetWeeks] = useState(0);
   const [selected, setSelected] = useState<Block | null>(null);
+  const [overlayOn, toggleOverlay] = useProposalOverlay();
   const [dragError, setDragError] = useState<string | null>(null);
   const [overDay, setOverDay] = useState<string | null>(null);
   const [overInvalid, setOverInvalid] = useState(false);
@@ -145,7 +154,7 @@ export function WeekScreen() {
     const base = startOfWeek(today, weekStartsOn, timeZone);
     return addDays(base, offsetWeeks * 7);
   }, [today, weekStartsOn, timeZone, offsetWeeks]);
-  const week = useWeek(from);
+  const week = useWeek(from, { proposals: overlayOn });
 
   const workingDays = ((settings.data ?? {}) as Record<string, unknown>)["working_hours"] as
     | {
@@ -279,6 +288,7 @@ export function WeekScreen() {
           <span className="text-body-sm text-muted">
             {fmtDay(from, timeZone)} · {formatDuration(week.data.total_planned_min)} planned
           </span>
+          <ProposalToggle on={overlayOn} onToggle={toggleOverlay} />
         </div>
       </div>
 
@@ -304,6 +314,7 @@ export function WeekScreen() {
             days={week.data.days}
             today={today}
             timeZone={timeZone}
+            proposals={overlayOn ? week.data.proposals : []}
             onOpen={setSelected}
             onSwipe={(block) => {
               if (block.kind === "habit")
@@ -453,6 +464,54 @@ export function WeekScreen() {
                             />
                           );
                         })}
+                        {overlayOn
+                          ? week.data.proposals.flatMap((proposal) => {
+                              const layers: {
+                                key: string;
+                                interval: { start: string; end: string };
+                                faded: boolean;
+                              }[] = [];
+                              const original = originalInterval(proposal);
+                              if (original && dayKey(original.start, timeZone) === day.date)
+                                layers.push({
+                                  key: `${proposal.change_id}-from`,
+                                  interval: original,
+                                  faded: true,
+                                });
+                              const ghost = ghostInterval(proposal);
+                              if (ghost && dayKey(ghost.start, timeZone) === day.date)
+                                layers.push({
+                                  key: `${proposal.change_id}-to`,
+                                  interval: ghost,
+                                  faded: false,
+                                });
+                              return layers.map(({ key, interval, faded }) => {
+                                const top =
+                                  (Math.max(range.start, minutesOfDay(interval.start, timeZone)) -
+                                    range.start) *
+                                  PX_PER_MIN;
+                                const height = Math.max(
+                                  26,
+                                  (minutesOfDay(interval.end, timeZone) -
+                                    minutesOfDay(interval.start, timeZone)) *
+                                    PX_PER_MIN,
+                                );
+                                return (
+                                  <div
+                                    key={key}
+                                    className="absolute inset-x-0.5 z-20"
+                                    style={{ top, height }}
+                                  >
+                                    <ProposalGhost
+                                      proposal={proposal}
+                                      timeZone={timeZone}
+                                      faded={faded}
+                                    />
+                                  </div>
+                                );
+                              });
+                            })
+                          : null}
                       </DayColumn>
                     </section>
                   );
@@ -667,6 +726,7 @@ export function WeekAgenda({
   days,
   today,
   timeZone,
+  proposals = [],
   onOpen,
   onSwipe,
 }: {
@@ -678,6 +738,7 @@ export function WeekAgenda({
   }[];
   today: string;
   timeZone: string;
+  proposals?: Proposal[];
   onOpen: (block: Block) => void;
   onSwipe: (block: Block) => void;
 }) {
@@ -716,6 +777,16 @@ export function WeekAgenda({
                     onSwipe={onSwipe}
                   />
                 ))}
+                {proposals
+                  .filter((p) => {
+                    const ghost = ghostInterval(p);
+                    return ghost && dayKey(ghost.start, timeZone) === day.date;
+                  })
+                  .map((proposal) => (
+                    <li key={proposal.change_id} className="h-14">
+                      <ProposalGhost proposal={proposal} timeZone={timeZone} />
+                    </li>
+                  ))}
               </ol>
             )}
           </section>

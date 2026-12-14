@@ -3,6 +3,7 @@
 import { formatTime } from "@/design/components";
 import { BLOCK_STYLES, type BlockKind } from "@/design/blockStyles";
 import { BlockCard, type Block } from "./BlockCard";
+import { ProposalGhost, ghostInterval, originalInterval, type Proposal } from "./ProposalGhost";
 
 const PX_PER_MIN = 1;
 
@@ -17,12 +18,17 @@ export function Timeline({
   timeZone,
   now,
   onOpen,
+  proposals = [],
+  onProposalOpen,
 }: {
   blocks: Block[];
   timeZone: string;
   /** Instant the now-line marks; omitted on a historical or future day. */
   now?: Date;
   onOpen?: (block: Block) => void;
+  /** Proposal ghosts drawn over the day (WEB-20); empty when overlay is off. */
+  proposals?: Proposal[];
+  onProposalOpen?: (proposal: Proposal) => void;
 }) {
   const starts = blocks.map((b) => new Date(b.start).getTime());
   const ends = blocks.map((b) => new Date(b.end).getTime());
@@ -91,6 +97,39 @@ export function Timeline({
               )}
             </div>
           );
+        })}
+        {proposals.flatMap((proposal) => {
+          const layers: {
+            key: string;
+            interval: { start: string; end: string };
+            faded: boolean;
+          }[] = [];
+          const original = originalInterval(proposal);
+          if (original)
+            layers.push({ key: `${proposal.change_id}-from`, interval: original, faded: true });
+          const ghost = ghostInterval(proposal);
+          if (ghost)
+            layers.push({ key: `${proposal.change_id}-to`, interval: ghost, faded: false });
+          return layers.map(({ key, interval, faded }) => {
+            const top =
+              Math.round((new Date(interval.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
+            const height = Math.max(
+              26,
+              Math.round(
+                (new Date(interval.end).getTime() - new Date(interval.start).getTime()) / 60_000,
+              ) * PX_PER_MIN,
+            );
+            return (
+              <div key={key} className="absolute right-0 left-2 z-10" style={{ top, height }}>
+                <ProposalGhost
+                  proposal={proposal}
+                  timeZone={timeZone}
+                  faded={faded}
+                  onOpen={onProposalOpen}
+                />
+              </div>
+            );
+          });
         })}
         {nowOffset !== null && nowOffset >= 0 && nowOffset <= totalMinutes ? (
           <div
