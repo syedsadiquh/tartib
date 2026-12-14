@@ -228,7 +228,7 @@ so plans can be applied end-to-end before real Google exists.
   review table (D-91).
 
 ## M6 — Web foundation  →  release `v0.7.0`
-- [ ] WEB-01 Tokens, fonts, theme —
+- [ ] WEB-01 Tokens, fonts, theme — Figma sheet is canonical (D-96)
 - [ ] WEB-02 Component library —
 - [ ] WEB-04 API client & hooks —
 - [ ] WEB-03 Shells, nav, precedence rail, shortcuts —

@@ -7,7 +7,8 @@
 Companion documents:
 - `02-engine-spec.md` — the scheduling rules in implementation form
 - `03-build-analysis.md` — server, cost and build-effort analysis
-- `../mockups/` — 16 screens (web, mobile, wireframes), HTML sources included
+- the Figma file *Tartib* (`figma.com/design/VDFIHVMkkpmBmqIW6Se1uf`) — the screens and the
+  canonical design-system sheet (D-96, D-97)
 
 ---
 
