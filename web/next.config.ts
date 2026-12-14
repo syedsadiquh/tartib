@@ -45,7 +45,12 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    const rewrites = [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    // The App Router treats a `_`-prefixed folder as private, so the design
+    // preview lives at /design-preview; the documented /__design URL is kept as
+    // a dev-only alias (D-98) and does not exist in a production build.
+    if (isDev) rewrites.push({ source: "/__design", destination: "/design-preview" });
+    return rewrites;
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
