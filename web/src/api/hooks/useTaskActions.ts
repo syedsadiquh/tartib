@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../client";
 import { qk } from "../keys";
 import { unwrap } from "../result";
+import type { components } from "../schema";
 import { useAnnounceUndo, useRefreshSchedule } from "./useUndo";
 
 /**
@@ -19,13 +20,7 @@ import { useAnnounceUndo, useRefreshSchedule } from "./useUndo";
  * the toast and refreshes the schedule if the user takes it.
  */
 
-type Task = Awaited<ReturnType<typeof fetchTask>>;
-async function fetchTask(id: string) {
-  return unwrap(
-    await api.GET("/api/v1/tasks/{task_id}", { params: { path: { task_id: id } } }),
-    "GET /tasks/{id}",
-  );
-}
+type Task = components["schemas"]["TaskOut"];
 
 export function useToggleSubtask() {
   const queryClient = useQueryClient();
