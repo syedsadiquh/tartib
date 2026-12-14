@@ -12,6 +12,9 @@
 
 :root,
 [data-theme="dark"] {
+  /* Tells the browser which chrome to draw for native controls (a date input's
+   * calendar glyph, scrollbars). Inherited, so a re-themed subtree gets it too. */
+  color-scheme: dark;
   --canvas: #0d1017;
   --surface-1: #141822;
   --surface-2: #1a1f2c;
@@ -77,6 +80,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --canvas: #f6f7fb;
   --surface-1: #ffffff;
   --surface-2: #f0f2f8;

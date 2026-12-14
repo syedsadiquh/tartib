@@ -64,6 +64,13 @@ describe("design tokens", () => {
     }
   });
 
+  it("declares a color-scheme per theme so native controls follow it", () => {
+    // Without this a date input inside the dark panel draws light chrome — its
+    // calendar glyph and segment selection stay readable only by luck.
+    expect(css).toMatch(/\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark/);
+    expect(css).toMatch(/\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light/);
+  });
+
   it("keeps the squircle radii and the two shadows", () => {
     expect(valueOf(dark, "radius")).toBe("13px");
     expect(valueOf(dark, "radius-card")).toBe("18px");
