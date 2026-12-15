@@ -42,12 +42,15 @@ export function ProposalGhost({
   proposal,
   timeZone,
   faded = false,
+  dense = false,
   onOpen,
 }: {
   proposal: Proposal;
   timeZone: string;
   /** The pre-change block: faded (move/resize) or struck through (delete). */
   faded?: boolean;
+  /** Short slots: title only — the time line would clip at true height. */
+  dense?: boolean;
   onOpen?: (proposal: Proposal) => void;
 }) {
   const kind = (
@@ -70,10 +73,12 @@ export function ProposalGhost({
           {proposal.title}
         </span>
       </span>
-      <span className="block truncate text-label-sm text-muted tabular-nums">
-        {KIND_TAG[proposal.kind]} · {formatTime(interval.start, timeZone)}–
-        {formatTime(interval.end, timeZone)}
-      </span>
+      {!dense ? (
+        <span className="block truncate text-label-sm text-muted tabular-nums">
+          {KIND_TAG[proposal.kind]} · {formatTime(interval.start, timeZone)}–
+          {formatTime(interval.end, timeZone)}
+        </span>
+      ) : null}
     </>
   );
 

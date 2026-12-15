@@ -131,7 +131,7 @@ describe("TasksScreen", () => {
     render(wrap(<TasksScreen />));
 
     expect(await screen.findAllByText("Overdue agent task")).not.toHaveLength(0);
-    expect(screen.getByText(/1 in inbox · 1 scheduled · 1 overdue/)).toBeInTheDocument();
+    expect(screen.getByText(/1 inbox · 1 scheduled · 1 overdue/)).toBeInTheDocument();
     expect(screen.getAllByTestId("marker-ai")).not.toHaveLength(0);
     const overdueCells = screen
       .getAllByText(/Sun 13/)

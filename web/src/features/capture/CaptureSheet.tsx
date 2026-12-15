@@ -345,7 +345,7 @@ export function CaptureSheet({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      side={mode === "mobile" ? "bottom" : "right"}
+      side={mode === "mobile" ? "bottom" : "center"}
       title="Quick Capture"
       description="Type it like you'd say it — the fields fill in as you type."
     >
@@ -671,11 +671,21 @@ export function CaptureSheet({
             {!priorityKey || !calendarId ? "Saved to inbox — needs a calendar" : ""}
           </span>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary" loading={create.isPending}>
-              Save <span className="font-mono text-label-sm text-muted">Enter</span>
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={create.isPending}
+              title="Save (Enter)"
+            >
+              Save
             </Button>
-            <Button type="button" loading={create.isPending} onClick={() => void save(true)}>
-              Save &amp; plan <span className="font-mono text-label-sm opacity-70">⌘Enter</span>
+            <Button
+              type="button"
+              loading={create.isPending}
+              onClick={() => void save(true)}
+              title="Save & plan (⌘Enter)"
+            >
+              Save &amp; plan
             </Button>
           </div>
         </div>

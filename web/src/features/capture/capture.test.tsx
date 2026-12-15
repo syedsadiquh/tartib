@@ -135,7 +135,7 @@ describe("CaptureSheet", () => {
     fireEvent.change(input, { target: { value: "2h DBMS revision before friday, high" } });
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("DBMS revision"));
 
-    fireEvent.click(screen.getByRole("button", { name: /Save Enter/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(createBodies).toHaveLength(1));
     expect(createBodies[0]).toMatchObject({

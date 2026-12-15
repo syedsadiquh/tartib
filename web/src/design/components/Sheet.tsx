@@ -15,7 +15,7 @@ import { IconButton } from "./IconButton";
  * bottom sheet can be dismissed by dragging it down.
  */
 
-export type SheetSide = "right" | "bottom";
+export type SheetSide = "right" | "bottom" | "center";
 
 /** Drag further than this and the sheet closes; less and it springs back. */
 export const DRAG_CLOSE_PX = 96;
@@ -35,6 +35,8 @@ export type SheetProps = {
    */
   container?: HTMLElement | null;
   className?: string;
+  /** Extra classes for the scrim — e.g. `md:hidden` when the same surface is a layout column on desktop. */
+  overlayClassName?: string;
 };
 
 export function Sheet({
@@ -47,6 +49,7 @@ export function Sheet({
   footer,
   container,
   className,
+  overlayClassName,
 }: SheetProps) {
   const [dragOffset, setDragOffset] = useState(0);
   const dragStart = useRef<number | null>(null);
@@ -95,7 +98,7 @@ export function Sheet({
       <Dialog.Portal container={container ?? undefined}>
         <Dialog.Overlay
           data-testid="sheet-overlay"
-          className="fixed inset-0 z-40 bg-[rgb(0_0_0/0.5)]"
+          className={cn("fixed inset-0 z-40 bg-[rgb(0_0_0/0.5)]", overlayClassName)}
         />
         <Dialog.Content
           data-testid="sheet"
@@ -105,7 +108,9 @@ export function Sheet({
             "focus:outline-none",
             side === "right"
               ? "inset-y-0 right-0 w-[min(420px,100vw)] border-l"
-              : "inset-x-0 bottom-0 max-h-[85vh] rounded-t-panel border-t",
+              : side === "center"
+                ? "top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border"
+                : "inset-x-0 bottom-0 max-h-[85vh] rounded-t-panel border-t",
             className,
           )}
           style={

@@ -26,12 +26,18 @@ export function BlockCard({
   actions,
   onOpen,
   className,
+  dense = false,
+  footerTime = false,
 }: {
   block: Block;
   timeZone: string;
   actions?: ReactNode;
   onOpen?: (block: Block) => void;
   className?: string;
+  /** Short slots (week grid): title + time only, no meta line to clip. */
+  dense?: boolean;
+  /** Tall week blocks: the time range sits bottom-left inside the block. */
+  footerTime?: boolean;
 }) {
   const style = BLOCK_STYLES[styleKind(block)];
   const Icon = style.icon;
@@ -49,7 +55,7 @@ export function BlockCard({
         className="w-1 shrink-0 rounded-full"
         style={{ background: `var(${block.pinned ? PINNED_VAR : style.colorVar})` }}
       />
-      <div className="min-w-0 flex-1 overflow-hidden py-1 pr-2">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden py-1 pr-2">
         <div className="flex items-center gap-1.5">
           <Icon
             aria-hidden
@@ -85,18 +91,29 @@ export function BlockCard({
           {flagged ? (
             <span className="text-label-sm font-semibold text-danger">FLAGGED</span>
           ) : null}
-          <span className="ml-auto shrink-0 text-label-sm text-muted tabular-nums">
-            {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)}
-          </span>
+          {!footerTime ? (
+            <span className="ml-auto shrink-0 text-label-sm text-muted tabular-nums">
+              {dense
+                ? formatDuration(block.minutes, { compact: true })
+                : `${formatTime(block.start, timeZone)}–${formatTime(block.end, timeZone)}`}
+            </span>
+          ) : null}
         </div>
-        <p className="truncate text-label-sm text-muted tabular-nums">
-          {style.label}
-          {block.subtitle ? ` · ${block.subtitle}` : style.subtitle ? ` · ${style.subtitle}` : ""}
-          {block.compressed_from
-            ? ` · compressed from ${formatDuration(block.compressed_from)}`
-            : ""}{" "}
-          · {formatDuration(block.minutes, { compact: true })}
-        </p>
+        {!dense ? (
+          <p className="truncate text-label-sm text-muted tabular-nums">
+            {style.label}
+            {block.subtitle ? ` · ${block.subtitle}` : style.subtitle ? ` · ${style.subtitle}` : ""}
+            {block.compressed_from
+              ? ` · compressed from ${formatDuration(block.compressed_from)}`
+              : ""}{" "}
+            · {formatDuration(block.minutes, { compact: true })}
+          </p>
+        ) : null}
+        {footerTime ? (
+          <p className="mt-auto truncate text-label-sm text-muted tabular-nums">
+            {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)}
+          </p>
+        ) : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1 pr-1">{actions}</div> : null}
     </article>

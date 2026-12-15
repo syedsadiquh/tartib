@@ -5,7 +5,6 @@ import { useToday } from "@/api/hooks/useSchedule";
 import { useRunPlan } from "@/api/hooks/usePlanActions";
 import { usePulseOnIncrease } from "@/api/hooks/useLiveVersion";
 import { Button } from "@/design/components";
-import { Kbd } from "@/design/components";
 import { cn } from "@/lib/cn";
 import { useNavigate, withFlag } from "./useNavigate";
 
@@ -106,9 +105,9 @@ export function Header({
           onClick={() => navigate(withFlag(pathname, "capture"))}
           icon={<Plus aria-hidden className="size-3.5" />}
           aria-label="Capture"
+          title="Capture (⌘N)"
         >
           <span className="hidden md:inline">Capture</span>
-          <Kbd className="hidden lg:inline-flex">⌘N</Kbd>
         </Button>
       </div>
     </header>

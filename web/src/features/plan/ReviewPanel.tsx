@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Flag, X } from "lucide-react";
 import {
   Button,
   Checkbox,
@@ -27,6 +27,13 @@ const KIND_LABEL: Record<PlanChange["kind"], string> = {
   move: "MOVED",
   resize: "RESIZED",
   delete: "DELETE",
+};
+
+const KIND_CHIP: Record<PlanChange["kind"], string> = {
+  create: "bg-habit-bg text-habit",
+  move: "bg-primary text-on-primary",
+  resize: "bg-task-bg text-task",
+  delete: "bg-danger/15 text-danger",
 };
 
 /** A change's task, when the change is about one (Later date needs it). */
@@ -149,21 +156,27 @@ export function ReviewPanel({
 
   return (
     <div className="flex max-h-full flex-col" aria-label="Plan review">
-      <div className="flex items-start justify-between gap-2 border-b border-hairline px-3 py-2">
-        <div>
-          <h2 className="text-title-sm font-semibold text-ink">
-            Re-plan · {fmtDay(new Date(run.started_at), timeZone)} · {changes.length} changes
-          </h2>
+      <div className="flex items-start justify-between gap-2 border-b border-hairline px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="text-title-sm font-semibold text-ink">Re-plan</h2>
+          <p className="text-label-sm text-muted tabular-nums">
+            {fmtDay(new Date(run.started_at), timeZone)} {formatTime(run.started_at, timeZone)}
+          </p>
           <p className="text-body-sm text-muted">Nothing is written until you accept.</p>
         </div>
-        <button
-          type="button"
-          aria-label="Close review"
-          onClick={onClose}
-          className="rounded-md p-1 text-muted hover:text-ink"
-        >
-          <X aria-hidden className="size-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="text-label-lg font-semibold whitespace-nowrap text-primary">
+            {changes.length} change{changes.length === 1 ? "" : "s"}
+          </span>
+          <button
+            type="button"
+            aria-label="Close review"
+            onClick={onClose}
+            className="rounded-md p-1 text-muted hover:text-ink"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
       </div>
 
       <div className="border-b border-hairline px-3 py-2">
@@ -204,7 +217,7 @@ export function ReviewPanel({
               key={change.id}
               data-change-id={change.id}
               className={cn(
-                "rounded-md border border-hairline px-2 py-1.5",
+                "rounded-card border border-hairline bg-surface-2 px-3 py-2.5",
                 isSelected && "ring-2 ring-primary/50",
               )}
             >
@@ -221,27 +234,38 @@ export function ReviewPanel({
                   aria-label={`Details for ${change.title}`}
                   onClick={() => setSelectedId(isSelected ? null : change.id)}
                 >
-                  <span className="block truncate text-body-sm text-ink">
-                    <span
-                      className={
-                        change.classification === "safe"
-                          ? "font-semibold text-success"
-                          : "font-semibold text-warning"
-                      }
-                    >
-                      {change.classification === "safe" ? "SAFE" : "ASK"}
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-body-sm font-medium text-ink">
+                      {change.title}
                     </span>
-                    {overrides[change.id] ? (
-                      <span className="text-label-sm text-primary"> · will be pinned</span>
-                    ) : null}
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2 py-0.5 text-label-sm font-semibold whitespace-nowrap",
+                        KIND_CHIP[change.kind],
+                      )}
+                    >
+                      {KIND_LABEL[change.kind]}
+                    </span>
                   </span>
-                  <span className="block truncate text-label-sm text-muted">
+                  <span className="mt-0.5 block truncate text-label-sm text-muted tabular-nums">
                     {interval
                       ? `${fmtDay(interval.start, timeZone)} ${formatTime(interval.start, timeZone)}–${formatTime(interval.end, timeZone)} · ${formatDuration(Math.max(0, (new Date(interval.end).getTime() - new Date(interval.start).getTime()) / 60_000), { compact: true })}`
                       : change.reason}
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        change.classification === "safe" ? "text-success" : "text-warning",
+                      )}
+                    >
+                      {" "}
+                      · {change.classification === "safe" ? "SAFE" : "ASK"}
+                    </span>
+                    {overrides[change.id] ? (
+                      <span className="text-primary"> · will be pinned</span>
+                    ) : null}
                   </span>
                   {change.why.length ? (
-                    <span className="block truncate text-label-sm text-muted">
+                    <span className="mt-0.5 block text-label-sm text-muted line-clamp-2">
                       Why: {change.why[0]}
                     </span>
                   ) : null}
@@ -288,23 +312,29 @@ export function ReviewPanel({
           );
         })}
         {run.flags.length > 0 ? (
-          <li className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1.5 text-body-sm text-ink">
-            {run.flags.length} flag{run.flags.length === 1 ? "" : "s"} — I will not choose for you.{" "}
-            <a className="underline" href="/decisions">
-              Resolve
-            </a>
+          <li className="rounded-card border border-danger/60 bg-danger/15 px-3 py-2.5 text-body-sm text-ink">
+            <span className="flex items-center gap-1.5 font-semibold text-danger">
+              <Flag aria-hidden className="size-3.5" />
+              Flagged · {run.flags.length} flag{run.flags.length === 1 ? "" : "s"}
+            </span>
+            <span className="mt-1 block">
+              I will not choose for you.{" "}
+              <a className="font-medium text-danger underline" href="/decisions">
+                Resolve
+              </a>
+            </span>
           </li>
         ) : null}
       </ol>
 
-      <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
-        <span className="text-body-sm text-muted">
+      <div className="flex items-center gap-2 border-t border-hairline px-3 py-3">
+        <span className="min-w-0 flex-1 truncate text-label-sm text-muted tabular-nums">
           {accepted.length} to apply · {changes.length - accepted.length} unticked
           {run.flags.length
             ? ` · ${run.flags.length} flag${run.flags.length === 1 ? "" : "s"}`
             : ""}
         </span>
-        <span className="flex gap-1">
+        <span className="flex shrink-0 gap-2">
           <Button
             size="sm"
             variant="secondary"

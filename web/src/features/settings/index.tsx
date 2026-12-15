@@ -134,7 +134,6 @@ export function SettingsScreen() {
   const settings = useSettings();
   const patch = usePatchSettingsSection();
   const [selected, setSelected] = useState("general");
-  const [hasSaved, setHasSaved] = useState(false);
 
   const vocab = useMemo(
     () =>
@@ -146,13 +145,7 @@ export function SettingsScreen() {
 
   const save = (section: string, data: Record<string, unknown>) => {
     const { version } = readSection(settings.data, section);
-    patch.mutate(
-      { section, data, version },
-      {
-        onSuccess: () => setHasSaved(true),
-        onError: () => setHasSaved(false),
-      },
-    );
+    patch.mutate({ section, data, version });
   };
 
   if (settings.isLoading) return <Skeleton lines={10} className="p-4" />;
@@ -173,18 +166,22 @@ export function SettingsScreen() {
     ? { icon: <Loader2 aria-hidden className="size-3.5 animate-spin" />, text: "Saving…" }
     : patch.isError
       ? { icon: null, text: "Could not save — change it again to retry" }
-      : hasSaved
-        ? {
-            icon: <Check aria-hidden className="size-3.5 text-success" />,
-            text: "All changes saved live",
-          }
-        : { icon: null, text: "Changes save as you type" };
+      : {
+          icon: <Check aria-hidden className="size-3.5" />,
+          text: "All changes saved",
+        };
 
   return (
     <div className="p-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-title-lg font-semibold text-ink">Settings</h1>
-        <p role="status" className="flex items-center gap-1 text-body-sm text-muted">
+        <span />
+        <p
+          role="status"
+          className={cn(
+            "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-label-lg font-semibold whitespace-nowrap",
+            patch.isError ? "bg-danger/15 text-danger" : "bg-habit-bg text-habit",
+          )}
+        >
           {saveStatus.icon}
           {saveStatus.text}
         </p>

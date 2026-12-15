@@ -194,7 +194,7 @@ describe("SettingsScreen", () => {
       data: { timezone: "Europe/London", week_starts_on: 1 },
       version: 2,
     });
-    expect(await screen.findByText(/All changes saved live/)).toBeInTheDocument();
+    expect(await screen.findByText(/All changes saved/)).toBeInTheDocument();
   });
 
   it("block rules switch saves the merged section", async () => {

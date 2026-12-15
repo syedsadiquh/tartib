@@ -36,6 +36,8 @@ import { ReviewPanel } from "@/features/plan/ReviewPanel";
 import { Sheet } from "@/design/components";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
+import { BLOCK_STYLES } from "@/design/blockStyles";
+import { formatTime } from "@/design/components";
 import {
   ProposalGhost,
   ProposalToggle,
@@ -366,32 +368,22 @@ export function WeekScreen() {
           </p>
         ) : null}
         {reviewOpen && proposedRun ? (
-          <>
-            <div className="fixed inset-y-0 right-0 z-40 hidden w-80 border-l border-hairline bg-surface-1 shadow-soft lg:block">
-              <ReviewPanel
-                run={proposedRun}
-                timeZone={timeZone}
-                overrides={overrides}
-                onClose={() => setReviewOpen(false)}
-                onApplied={() => setOverrides({})}
-              />
-            </div>
-            <Sheet
-              open={reviewOpen}
-              onOpenChange={setReviewOpen}
-              side="bottom"
-              title="Plan review"
-              className="lg:hidden"
-            >
-              <ReviewPanel
-                run={proposedRun}
-                timeZone={timeZone}
-                overrides={overrides}
-                onClose={() => setReviewOpen(false)}
-                onApplied={() => setOverrides({})}
-              />
-            </Sheet>
-          </>
+          <Sheet
+            open={reviewOpen}
+            onOpenChange={setReviewOpen}
+            side="bottom"
+            title="Plan review"
+            className="md:hidden"
+            overlayClassName="md:hidden"
+          >
+            <ReviewPanel
+              run={proposedRun}
+              timeZone={timeZone}
+              overrides={overrides}
+              onClose={() => setReviewOpen(false)}
+              onApplied={() => setOverrides({})}
+            />
+          </Sheet>
         ) : null}
         <div className="md:hidden">
           <WeekAgenda
@@ -432,7 +424,7 @@ export function WeekScreen() {
             </ul>
           </details>
 
-          <div className="min-w-0 flex-1 overflow-x-auto">
+          <div className="min-w-0 flex-1 overflow-x-auto rounded-panel border border-hairline bg-surface-1 p-3 shadow-card">
             {week.data.days.every((d) => d.blocks.length === 0) ? (
               <EmptyState
                 title="Nothing planned this week"
@@ -462,27 +454,65 @@ export function WeekScreen() {
                   const shortMin = overloadValues.length
                     ? Math.max(...overloadValues.map(Number))
                     : 0;
+                  // Ghosts landing on the same slot stack side-by-side instead
+                  // of covering each other (the frame's snap-ghost treatment).
+                  const shiftedGhosts = new Set<string>();
+                  {
+                    const spans: { key: string; top: number; bottom: number }[] = [];
+                    for (const proposal of week.data.proposals) {
+                      for (const [suffix, interval] of [
+                        ["to", ghostInterval(proposal)],
+                        ["from", originalInterval(proposal)],
+                      ] as const) {
+                        if (!interval || dayKey(interval.start, timeZone) !== day.date) continue;
+                        if (suffix === "from" && !originalInterval(proposal)) continue;
+                        const top = Math.max(range.start, minutesOfDay(interval.start, timeZone));
+                        spans.push({
+                          key: `${proposal.change_id}-${suffix}`,
+                          top,
+                          bottom: Math.max(top + 33, minutesOfDay(interval.end, timeZone)),
+                        });
+                      }
+                    }
+                    spans.sort((a, b) => a.top - b.top);
+                    let prevBottom = -Infinity;
+                    for (const span of spans) {
+                      if (span.top < prevBottom) shiftedGhosts.add(span.key);
+                      prevBottom = Math.max(prevBottom, span.bottom);
+                    }
+                  }
                   return (
                     <section
                       key={day.date}
                       aria-label={fmtDay(day.date, timeZone)}
                       className="min-w-0 flex-1"
                     >
-                      <header className="border-b border-hairline pb-1">
+                      <header
+                        className={cn(
+                          "mb-1 rounded-card border border-hairline bg-surface-2 px-2.5 py-2",
+                          day.date === today && "border-primary/50",
+                        )}
+                      >
                         <p
                           className={cn(
-                            "truncate text-body-sm font-semibold",
+                            "flex items-center gap-1.5 truncate text-body-sm font-semibold",
                             day.date === today ? "text-primary" : "text-ink",
                           )}
                         >
                           {fmtDay(day.date, timeZone)}
+                          {day.date === today ? (
+                            <span aria-hidden className="size-1.5 rounded-full bg-primary" />
+                          ) : null}
                         </p>
                         <p className="text-label-sm text-muted tabular-nums">
                           {formatDuration(day.done_min, { compact: true })} done
                           {day.deadlines ? ` · ${day.deadlines} due` : ""}
                         </p>
                         {shortMin > 0 ? (
-                          <p className="truncate text-label-sm font-semibold whitespace-nowrap text-danger">
+                          <p
+                            className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
+                            title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
+                          >
                             FLAGGED: {formatDuration(shortMin, { compact: true })}
                           </p>
                         ) : null}
@@ -501,7 +531,7 @@ export function WeekScreen() {
                               range.start) *
                             PX_PER_MIN;
                           const height = Math.max(
-                            38,
+                            block.kind === "prayer" || block.kind === "qada" ? 24 : 26,
                             (minutesOfDay(block.end, timeZone) -
                               minutesOfDay(block.start, timeZone)) *
                               PX_PER_MIN,
@@ -573,7 +603,7 @@ export function WeekScreen() {
                                     range.start) *
                                   PX_PER_MIN;
                                 const height = Math.max(
-                                  38,
+                                  26,
                                   (minutesOfDay(interval.end, timeZone) -
                                     minutesOfDay(interval.start, timeZone)) *
                                     PX_PER_MIN,
@@ -582,9 +612,18 @@ export function WeekScreen() {
                                   <div
                                     key={key}
                                     className="absolute inset-x-0.5 z-20"
-                                    style={{ top, height }}
+                                    style={{
+                                      top,
+                                      height,
+                                      ...(shiftedGhosts.has(key) ? { left: "42%" } : {}),
+                                    }}
                                   >
-                                    <ProposalGhost proposal={proposal} timeZone={timeZone} faded />
+                                    <ProposalGhost
+                                      proposal={proposal}
+                                      timeZone={timeZone}
+                                      faded
+                                      dense={height < 36}
+                                    />
                                   </div>
                                 ) : (
                                   <GhostDraggable
@@ -593,6 +632,7 @@ export function WeekScreen() {
                                     timeZone={timeZone}
                                     top={top}
                                     height={height}
+                                    shifted={shiftedGhosts.has(key)}
                                   />
                                 );
                               });
@@ -605,6 +645,21 @@ export function WeekScreen() {
               </div>
             )}
           </div>
+
+          {reviewOpen && proposedRun ? (
+            <aside
+              aria-label="Plan review"
+              className="sticky top-2 hidden max-h-[calc(100dvh-8rem)] w-80 shrink-0 self-start overflow-hidden rounded-panel border border-hairline bg-surface-1 shadow-card md:block"
+            >
+              <ReviewPanel
+                run={proposedRun}
+                timeZone={timeZone}
+                overrides={overrides}
+                onClose={() => setReviewOpen(false)}
+                onApplied={() => setOverrides({})}
+              />
+            </aside>
+          ) : null}
         </div>
       </DndContext>
 
@@ -753,6 +808,10 @@ function DraggableBlock({
     </Popover>
   );
 
+  const isPrayer = block.kind === "prayer" || block.kind === "qada";
+  const prayerStyle = BLOCK_STYLES[block.kind === "pinned" ? "task_chunk" : block.kind];
+  const PrayerIcon = prayerStyle.icon;
+
   return (
     <div
       ref={draggable ? setNodeRef : undefined}
@@ -769,8 +828,34 @@ function DraggableBlock({
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
       }}
     >
-      <BlockCard block={block} timeZone={timeZone} onOpen={onOpen} className="h-full rounded-md" />
-      {menu}
+      {isPrayer ? (
+        <button
+          type="button"
+          onClick={() => onOpen(block)}
+          className="flex h-full w-full items-center justify-between gap-1.5 rounded-full px-2.5 text-label-md font-medium"
+          style={{
+            background: `var(${prayerStyle.bgVar})`,
+            color: `var(${prayerStyle.colorVar})`,
+            border: `1px solid var(${prayerStyle.colorVar})`,
+          }}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <PrayerIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">{block.title}</span>
+          </span>
+          <span className="shrink-0 tabular-nums">{formatTime(block.start, timeZone)}</span>
+        </button>
+      ) : (
+        <BlockCard
+          block={block}
+          timeZone={timeZone}
+          onOpen={onOpen}
+          className="h-full rounded-md"
+          dense={height < 44}
+          footerTime={height >= 84}
+        />
+      )}
+      {!isPrayer ? menu : null}
     </div>
   );
 }
@@ -787,15 +872,21 @@ function TrayItem({ taskId, title, minutes }: { taskId: string; title: string; m
       {...attributes}
       data-testid={`tray-${taskId}`}
       className={cn(
-        "touch-none rounded-md bg-surface-2 px-2 py-1 text-body-sm",
+        "touch-none rounded-card border border-hairline bg-surface-2 px-2.5 py-2 text-body-sm",
         isDragging && "opacity-60",
       )}
       style={{
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
       }}
     >
-      <span className="block truncate text-ink">{title}</span>
-      <span className="text-label-sm text-muted tabular-nums">
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-label-sm font-semibold text-task">Task</span>
+        <span className="text-label-sm text-muted tabular-nums">
+          {formatDuration(minutes, { compact: true })}
+        </span>
+      </span>
+      <span className="mt-0.5 block truncate font-medium text-ink">{title}</span>
+      <span className="block text-label-sm text-muted tabular-nums">
         {formatDuration(minutes, { compact: true })} left
       </span>
     </li>
@@ -947,11 +1038,13 @@ function GhostDraggable({
   timeZone,
   top,
   height,
+  shifted = false,
 }: {
   proposal: Proposal;
   timeZone: string;
   top: number;
   height: number;
+  shifted?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `ghost:${proposal.change_id}`,
@@ -968,10 +1061,11 @@ function GhostDraggable({
       style={{
         top,
         height,
+        ...(shifted ? { left: "42%" } : {}),
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
       }}
     >
-      <ProposalGhost proposal={proposal} timeZone={timeZone} />
+      <ProposalGhost proposal={proposal} timeZone={timeZone} dense={height < 36} />
     </div>
   );
 }
