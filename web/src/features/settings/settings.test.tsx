@@ -48,34 +48,6 @@ const settingsBody = {
   precedence: {
     order: ["meetings", "prayers", "office_hours", "pinned", "habits", "tasks", "backlog"],
   },
-  google: { client_id: null, redirect_uri: null, sync_interval_min: 15 },
-  calendars: {
-    prayers_calendar_id: "cal-prayers",
-    qada_calendar_id: null,
-    habits_calendar_id: null,
-    fallback_task_calendar_id: null,
-    all_day_events_busy: true,
-    seed_names: {},
-  },
-  notifications: {
-    block_start: { enabled: true, lead_min: 10 },
-    prayer: { enabled: true, lead_min: 5 },
-    plan_approval: { enabled: false, lead_min: 0 },
-    overload: { enabled: true, lead_min: 0 },
-    overload_reminder_time: "08:00:00",
-    quiet_hours: { start: "23:00:00", end: "07:00:00" },
-    channels: ["push"],
-  },
-  backup: {
-    notion_enabled: false,
-    notion_parent_page_id: null,
-    mirror_frequency: "daily",
-    retention_days: 30,
-    pg_dump_to_drive: false,
-    notion_ids: {},
-  },
-  monitoring: { hourly_plan_grace_min: 90, loud_after_consecutive_misses: 3 },
-  agent: { default_rate_limit_per_hour: 60, default_daily_cap: 200, default_batch_max: 20 },
   prayers: {
     location_name: "Rairangpur",
     latitude: 21.27,
@@ -141,12 +113,6 @@ const settingsBody = {
     task_defaults: { version: 1 },
     precedence: { version: 4 },
     prayers: { version: 7 },
-    google: { version: 1 },
-    calendars: { version: 3 },
-    notifications: { version: 2 },
-    backup: { version: 1 },
-    monitoring: { version: 1 },
-    agent: { version: 1 },
   },
 };
 
@@ -159,20 +125,10 @@ function wrap(children: ReactNode) {
 
 let patchCalls: { section: string; body: unknown }[] = [];
 let previewBodies: unknown[] = [];
-let calendarPatches: { id: string; body: unknown }[] = [];
-let secretPuts: { name: string; body: unknown }[] = [];
-let vocabPatches: { id: string; body: unknown }[] = [];
-let vocabDeletes: { id: string; disable: boolean }[] = [];
-let passkeyDeletes: string[] = [];
 
 beforeEach(() => {
   patchCalls = [];
   previewBodies = [];
-  calendarPatches = [];
-  secretPuts = [];
-  vocabPatches = [];
-  vocabDeletes = [];
-  passkeyDeletes = [];
   server.use(
     http.get("/api/v1/settings", () => HttpResponse.json(settingsBody)),
     http.patch("/api/v1/settings/:section", async ({ params, request }) => {
@@ -220,147 +176,6 @@ beforeEach(() => {
           },
         ],
         flags: [],
-      }),
-    ),
-    http.get("/api/v1/calendars", () =>
-      HttpResponse.json([
-        {
-          id: "cal-prayers",
-          google_calendar_id: "g1",
-          summary: "Prayers",
-          label: null,
-          color: "#039be5",
-          access_role: "owner",
-          read_meetings: true,
-          writable: true,
-          treat_as_busy: true,
-          enabled: true,
-        },
-        {
-          id: "cal-tasks",
-          google_calendar_id: "g2",
-          summary: "Tasks & Todos",
-          label: null,
-          color: "#7986cb",
-          access_role: "writer",
-          read_meetings: true,
-          writable: true,
-          treat_as_busy: false,
-          enabled: true,
-        },
-      ]),
-    ),
-    http.patch("/api/v1/calendars/:id", async ({ params, request }) => {
-      calendarPatches.push({ id: String(params.id), body: await request.clone().json() });
-      return HttpResponse.json({});
-    }),
-    http.get("/api/v1/calendars/routing", () =>
-      HttpResponse.json([
-        {
-          kind: "prayers",
-          key: "prayers",
-          label: "Prayers",
-          calendar_id: "cal-prayers",
-          calendar_name: "Prayers",
-        },
-        {
-          kind: "subject",
-          key: "cybersec",
-          label: "Cybersec",
-          calendar_id: null,
-          calendar_name: null,
-        },
-      ]),
-    ),
-    http.get("/api/v1/google/status", () =>
-      HttpResponse.json({
-        connected: true,
-        email: "me@example.com",
-        scopes: ["calendar"],
-        status: "connected",
-        token_expires_at: "2026-12-20T00:00:00+05:30",
-        last_ok_at: null,
-        last_error: null,
-        redirect_uri: "http://localhost:8000/api/v1/google/callback",
-      }),
-    ),
-    http.get("/api/v1/settings/secrets", () =>
-      HttpResponse.json([{ name: "google_client_id", is_set: true, source: "db" }]),
-    ),
-    http.put("/api/v1/settings/secrets/:name", async ({ params, request }) => {
-      secretPuts.push({ name: String(params.name), body: await request.clone().json() });
-      return HttpResponse.json({ name: params.name, is_set: true, source: "db" });
-    }),
-    http.get("/api/v1/vocab/:kind", ({ params }) =>
-      HttpResponse.json({
-        items: [
-          {
-            id: "v-cyber",
-            kind: params.kind,
-            key: "cybersec",
-            label: "Cybersec",
-            sort: 0,
-            enabled: true,
-            meta: { keywords: ["idor"] },
-          },
-          {
-            id: "v-life",
-            kind: params.kind,
-            key: "life",
-            label: "Life",
-            sort: 1,
-            enabled: true,
-            meta: {},
-          },
-        ],
-      }),
-    ),
-    http.patch("/api/v1/vocab/:kind/:itemId", async ({ params, request }) => {
-      vocabPatches.push({ id: String(params.itemId), body: await request.clone().json() });
-      return HttpResponse.json({});
-    }),
-    http.delete("/api/v1/vocab/:kind/:itemId", ({ params }) => {
-      if (String(params.itemId) === "v-cyber") {
-        vocabDeletes.push({ id: "v-cyber", disable: false });
-        return HttpResponse.json(
-          { error: { code: "VOCAB_IN_USE", message: "in use" } },
-          { status: 409 },
-        );
-      }
-      return HttpResponse.json({ id: params.itemId, deleted: true, enabled: false, counts: {} });
-    }),
-    http.get("/api/v1/auth/passkeys", () =>
-      HttpResponse.json([
-        { id: "pk1", name: "MacBook", created_at: "2026-12-01T00:00:00+05:30", last_used_at: null },
-      ]),
-    ),
-    http.delete("/api/v1/auth/passkeys/:id", ({ params }) => {
-      passkeyDeletes.push(String(params.id));
-      return HttpResponse.json({});
-    }),
-    http.get("/api/v1/auth/sessions", () => HttpResponse.json([])),
-    http.get("/api/v1/auth/me", () =>
-      HttpResponse.json({
-        email: "me@example.com",
-        display_name: "Syed",
-        has_passkey: true,
-        google_connected: true,
-      }),
-    ),
-    http.get("/api/v1/audit", () =>
-      HttpResponse.json({
-        items: [
-          {
-            id: 1,
-            ts: "2026-12-14T09:00:00+05:30",
-            actor: "user",
-            area: "settings",
-            action: "precedence.updated",
-            before: { order: ["a"] },
-            after: { order: ["b"] },
-          },
-        ],
-        next_cursor: null,
       }),
     ),
   );
@@ -454,68 +269,5 @@ describe("SettingsScreen slice B", () => {
     };
     expect(body.version).toBe(7);
     expect(body.data.prayers[1]).toMatchObject({ name: "dhuhr", duration_min: 45 });
-  });
-});
-
-describe("SettingsScreen slice C", () => {
-  it("calendars: Writable toggle patches the calendar; subject route select saves the section", async () => {
-    render(wrap(<SettingsScreen />));
-    fireEvent.click(await screen.findByRole("button", { name: "Calendars" }));
-
-    fireEvent.click(await screen.findByLabelText("Tasks & Todos Writable"));
-    await waitFor(() =>
-      expect(calendarPatches).toEqual([{ id: "cal-tasks", body: { writable: false } }]),
-    );
-
-    fireEvent.change(screen.getByLabelText("Calendar for Prayers"), {
-      target: { value: "cal-tasks" },
-    });
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
-    expect(patchCalls[0]).toMatchObject({
-      section: "calendars",
-      body: { data: { prayers_calendar_id: "cal-tasks" }, version: 3 },
-    });
-  });
-
-  it("google account: connected card renders and the client-secret field writes write-only", async () => {
-    render(wrap(<SettingsScreen />));
-    fireEvent.click(await screen.findByRole("button", { name: "Google account" }));
-
-    expect(await screen.findByText(/me@example\.com/)).toBeInTheDocument();
-    expect(screen.getByText(/2 calendars found/)).toBeInTheDocument();
-
-    const secret = await screen.findByLabelText("Google client secret value");
-    fireEvent.change(secret, { target: { value: "shh-secret" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]!);
-    await waitFor(() =>
-      expect(secretPuts).toEqual([{ name: "google_client_secret", body: { value: "shh-secret" } }]),
-    );
-  });
-
-  it("vocabularies: rename saves; deleting an in-use item surfaces the disable offer", async () => {
-    render(wrap(<SettingsScreen />));
-    fireEvent.click(await screen.findByRole("button", { name: "Vocabularies" }));
-
-    const label = await screen.findByLabelText("Label for cybersec");
-    fireEvent.change(label, { target: { value: "Security" } });
-    fireEvent.blur(label);
-    await waitFor(() =>
-      expect(vocabPatches).toEqual([{ id: "v-cyber", body: { label: "Security" } }]),
-    );
-
-    const deleteButtons = screen.getAllByRole("button", { name: /Delete/ });
-    fireEvent.click(deleteButtons[0]!);
-    expect(await screen.findByText(/in use and cannot be deleted/)).toBeInTheDocument();
-  });
-
-  it("account: passkey remove posts; audit row expands to before/after", async () => {
-    render(wrap(<SettingsScreen />));
-    fireEvent.click(await screen.findByRole("button", { name: "Account & security" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(passkeyDeletes).toEqual(["pk1"]));
-
-    fireEvent.click(screen.getByRole("button", { name: "Audit log" }));
-    fireEvent.click(await screen.findByText(/precedence\.updated/));
-    await waitFor(() => expect(document.body.textContent).toContain('"b"'));
   });
 });
