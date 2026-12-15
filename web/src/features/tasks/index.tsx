@@ -317,7 +317,9 @@ function TaskRow({
       </td>
       <td className="py-2 pr-2">
         <span className="flex items-center gap-1.5 font-medium text-ink">
-          {task.title}
+          <a href={`/tasks/${task.id}`} className="hover:underline">
+            {task.title}
+          </a>
           {task.is_ai ? (
             <MarkerAI tokenName={task.source || "agent"} at={task.created_at} timeZone={timeZone} />
           ) : null}

@@ -31,3 +31,27 @@ export function usePlacementProgress() {
     },
   });
 }
+
+/**
+ * Move a placement to a new start (drag on the week grid, "Pin time" in the
+ * task drawer). Moving pins server-side; the response carries the undo token.
+ */
+export function useMovePlacement() {
+  const refresh = useRefreshSchedule();
+  const announce = useAnnounceUndo();
+
+  return useMutation({
+    mutationFn: async (input: { placementId: string; start: string; end?: string | null }) =>
+      unwrap(
+        await api.POST("/api/v1/placements/{placement_id}/move", {
+          params: { path: { placement_id: input.placementId } },
+          body: { start: input.start, end: input.end ?? null },
+        }),
+        "POST /placements/{id}/move",
+      ),
+    onSuccess: (data) => {
+      refresh();
+      if ("undo" in data && data.undo) announce(data.undo);
+    },
+  });
+}

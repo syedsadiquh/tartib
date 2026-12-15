@@ -188,3 +188,27 @@ export function useCreateTask() {
     },
   });
 }
+
+/**
+ * Edit a task's properties (the detail drawer's save-on-change fields).
+ * Only the fields sent are applied server-side; explicit nulls clear.
+ */
+export function usePatchTask() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshSchedule();
+
+  return useMutation({
+    mutationFn: async (input: { taskId: string; body: components["schemas"]["TaskPatch"] }) =>
+      unwrap(
+        await api.PATCH("/api/v1/tasks/{task_id}", {
+          params: { path: { task_id: input.taskId } },
+          body: input.body,
+        }),
+        "PATCH /tasks/{id}",
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData(qk.task(data.id), data);
+      refresh([qk.tasks(), qk.task(data.id)]);
+    },
+  });
+}
