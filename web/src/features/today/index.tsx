@@ -22,6 +22,7 @@ import { useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { BlockCard, type Block } from "./components/BlockCard";
 import { BlockDrawer } from "./components/BlockDrawer";
+import { ProposalGhost, ProposalToggle, useProposalOverlay } from "./components/ProposalGhost";
 import { Timeline } from "./components/Timeline";
 
 /**
@@ -33,7 +34,8 @@ import { Timeline } from "./components/Timeline";
  */
 export function TodayScreen() {
   const timeZone = useTimezone();
-  const today = useToday();
+  const [overlayOn, toggleOverlay] = useProposalOverlay();
+  const today = useToday({ proposals: overlayOn });
   const logHabit = useLogHabit();
   const skipHabit = useSkipHabit();
   const progress = usePlacementProgress();
@@ -68,12 +70,15 @@ export function TodayScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
-      <p className="text-body-sm text-muted">
-        {fmtDay(data.date, timeZone)} · {formatDuration(data.stats.left_min)} left
-        {habitsNeeding
-          ? ` · ${habitsNeeding} habit${habitsNeeding === 1 ? "" : "s"} need${habitsNeeding === 1 ? "s" : ""} you`
-          : ""}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-body-sm text-muted">
+          {fmtDay(data.date, timeZone)} · {formatDuration(data.stats.left_min)} left
+          {habitsNeeding
+            ? ` · ${habitsNeeding} habit${habitsNeeding === 1 ? "" : "s"} need${habitsNeeding === 1 ? "s" : ""} you`
+            : ""}
+        </p>
+        <ProposalToggle on={overlayOn} onToggle={toggleOverlay} />
+      </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat label="Planned" value={formatDuration(data.stats.planned_min)} />
@@ -152,6 +157,7 @@ export function TodayScreen() {
                   timeZone={timeZone}
                   now={now}
                   onOpen={setSelected}
+                  proposals={overlayOn ? data.proposals : []}
                 />
               </div>
               <ol className="flex flex-col gap-1 lg:hidden" aria-label="Today's blocks">
@@ -165,6 +171,13 @@ export function TodayScreen() {
                     />
                   </li>
                 ))}
+                {overlayOn
+                  ? data.proposals.map((proposal) => (
+                      <li key={proposal.change_id} className="h-14">
+                        <ProposalGhost proposal={proposal} timeZone={timeZone} />
+                      </li>
+                    ))
+                  : null}
               </ol>
             </>
           )}

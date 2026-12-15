@@ -11,10 +11,16 @@ import { unwrap } from "../result";
  * the client never recomputes the schedule itself.
  */
 
-export function useToday() {
+export function useToday(options?: { proposals?: boolean }) {
   return useQuery({
-    queryKey: qk.today(),
-    queryFn: async () => unwrap(await api.GET("/api/v1/today"), "GET /today"),
+    queryKey: [...qk.today(), options?.proposals ?? false] as const,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/v1/today", {
+          params: { query: { proposals: options?.proposals } },
+        }),
+        "GET /today",
+      ),
   });
 }
 
