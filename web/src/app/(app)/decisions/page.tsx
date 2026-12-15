@@ -1,8 +1,6 @@
-"use client";
+import { DecisionsScreen } from "@/features/decisions";
 
-import { PlaceholderPage } from "@/shell/PlaceholderPage";
-
-/** Placeholder for decisions — replaced by WEB-21. */
+/** Decisions (WEB-21) — everything that needs the user, grouped. */
 export default function Page() {
-  return <PlaceholderPage title="Decisions" owner="WEB-21" />;
+  return <DecisionsScreen />;
 }

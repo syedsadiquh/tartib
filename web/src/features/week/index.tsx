@@ -482,10 +482,7 @@ export function WeekScreen() {
                           {day.deadlines ? ` · ${day.deadlines} due` : ""}
                         </p>
                         {shortMin > 0 ? (
-                          <p
-                            className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
-                            title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
-                          >
+                          <p className="truncate text-label-sm font-semibold whitespace-nowrap text-danger">
                             FLAGGED: {formatDuration(shortMin, { compact: true })}
                           </p>
                         ) : null}

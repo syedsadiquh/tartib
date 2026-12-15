@@ -249,7 +249,7 @@ so plans can be applied end-to-end before real Google exists.
 - [x] WEB-11 Week grid (desktop, drag = pin) — `features/week`: settings-week columns with office shading, done/deadline/overload headers, blocks by time; dnd-kit drag for task chunks/habits (snapped to slot granularity, refused over prayers/qada with an inline reason, allowed over meetings), tray drag creates placements pinned, block ⋯ menu (Open/Pin here/Unpin/Mark done/Defer-or-Skip/Extend-Shorten 30m), BlockDrawer on click
 - [x] WEB-12 Week agenda (mobile) — grouped day list (accent TODAY header, done totals, red FLAGGED overload headers, "would shrink" notes on compressed habits), tap → BlockDrawer, swipe-left → defer task / skip habit with undo, sticky OVERLOAD footer to `/decisions`; rendered below md in place of the grid
 - [x] WEB-20 Plan review on the calendar (ghost overlay) — ghosts on Today/Week/agenda with persisted toggle (#305); review panel (desktop side panel, mobile sheet, `?review=1`): accept-all default with requires-closure unchecking, Not now reject, Later-date defer+replan, ghost-drag overrides ("will be pinned"), auto-apply-safe toggle, hard-confirm apply with per-kind summary; nothing writes until Apply confirms
-- [ ] WEB-21 Decisions —
+- [x] WEB-21 Decisions — `features/decisions`: grouped overload cards (needs/placed/short, FLAGGED, lazy levers with clears-flag marks, one-tap apply + undo, "if you do nothing" note, shrink-rule side panel), needs-fields inline editors (est/priority/calendar patch in place), blocked cards with Unpin for pinned conflicts, agent proposals Approve/Reject, prayer-drift card, honest empty state; rail badge count wired from the decisions query
 - [ ] WEB-22 Engine log —
 - [ ] WEB-24 Settings —
 - [ ] WEB-27 Onboarding —
