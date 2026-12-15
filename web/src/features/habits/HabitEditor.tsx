@@ -125,7 +125,7 @@ export function HabitEditor({
                   aria-label={`Weekday ${letter} ${day}`}
                   onClick={() => toggleDay(day)}
                   className={cn(
-                    "size-8 rounded-full text-label-md font-semibold",
+                    "size-8 rounded-full text-label-lg font-semibold",
                     active
                       ? "bg-primary text-on-primary"
                       : "bg-surface-2 text-muted hover:text-ink",

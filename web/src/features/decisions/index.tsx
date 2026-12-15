@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Check } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle, CircleCheck } from "lucide-react";
 import { Button, Card, ErrorState, Skeleton, formatDuration } from "@/design/components";
 import {
   useAgentProposals,
@@ -18,6 +18,7 @@ import { useCalendars } from "@/api/hooks/useCapture";
 import { useSettings, useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ShellAside, ShellHeaderSubtitle } from "@/shell/ShellSlots";
 
 const FIELD_CLASS =
   "h-9 w-full rounded-control border border-hairline bg-surface-2 px-2 text-body-sm text-ink";
@@ -52,134 +53,157 @@ export function DecisionsScreen() {
   const pendingProposals = (proposals.data?.proposals ?? []).filter((p) => p.status === "pending");
   const nothing =
     data.flags.length === 0 && pendingProposals.length === 0 && data.import_batches_pending === 0;
+  const mathFlag = selectedOverload ?? byGroup("overload")[0] ?? null;
+
+  const groupShell = (label: string, status: ReactNode, children: ReactNode): ReactNode => (
+    <Card className="p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+          {label}
+        </h2>
+        <span className="text-label-sm text-muted">{status}</span>
+      </div>
+      <div className="flex flex-col gap-2">{children}</div>
+    </Card>
+  );
 
   return (
-    <div className="flex items-start gap-4 p-4">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-title-lg font-semibold text-ink">Decisions</h1>
-        <p className="text-body-sm text-muted">Everything that needs you, in one place.</p>
+    <div className="flex flex-col gap-4 pb-4">
+      <div className="flex min-w-0 flex-col gap-4">
+        <ShellHeaderSubtitle>Everything that needs you, in one place.</ShellHeaderSubtitle>
 
         {nothing ? (
-          <Card className="mt-4 p-4">
+          <Card className="p-4">
             <p className="text-body-md text-ink">Nothing needs you. The plan is honest.</p>
           </Card>
         ) : null}
 
-        {byGroup("overload").length ? (
-          <section aria-label="Overload" className="mt-4 flex flex-col gap-2">
-            <h2 className="text-title-sm font-semibold text-ink">Overload</h2>
-            {byGroup("overload").map((flag) => (
-              <OverloadCard
-                key={`${flag.code}-${flag.subject_id}`}
-                flag={flag}
-                timeZone={timeZone}
-                selected={selectedOverload?.subject_id === flag.subject_id}
-                onSelect={() => setSelectedOverload(flag)}
-              />
-            ))}
-          </section>
-        ) : null}
+        {byGroup("overload").length
+          ? groupShell(
+              `Overload · ${byGroup("overload").length} flagged`,
+              <span className="font-semibold text-danger">Priority #4 · Task</span>,
+              byGroup("overload").map((flag) => (
+                <OverloadCard
+                  key={`${flag.code}-${flag.subject_id}`}
+                  flag={flag}
+                  timeZone={timeZone}
+                  selected={selectedOverload?.subject_id === flag.subject_id}
+                  onSelect={() => setSelectedOverload(flag)}
+                />
+              )),
+            )
+          : null}
 
-        {byGroup("needs_fields").length ? (
-          <section aria-label="Needs fields" className="mt-4 flex flex-col gap-2">
-            <h2 className="text-title-sm font-semibold text-ink">Needs fields</h2>
-            {byGroup("needs_fields").map((flag) => (
-              <NeedsFieldsCard key={`${flag.code}-${flag.subject_id}`} flag={flag} />
-            ))}
-          </section>
-        ) : null}
+        {byGroup("needs_fields").length
+          ? groupShell(
+              `Needs fields · ${byGroup("needs_fields").length} tasks`,
+              <span className="font-semibold text-success">Save-on-change</span>,
+              byGroup("needs_fields").map((flag) => (
+                <NeedsFieldsCard key={`${flag.code}-${flag.subject_id}`} flag={flag} />
+              )),
+            )
+          : null}
 
-        {byGroup("blocked").length ? (
-          <section aria-label="Blocked" className="mt-4 flex flex-col gap-2">
-            <h2 className="text-title-sm font-semibold text-ink">Blocked</h2>
-            {byGroup("blocked").map((flag) => (
-              <BlockedCard key={`${flag.code}-${flag.subject_id}`} flag={flag} />
-            ))}
-          </section>
-        ) : null}
+        {byGroup("blocked").length
+          ? groupShell(
+              "Blocked · Dependencies & pins",
+              `${byGroup("blocked").length} item${byGroup("blocked").length === 1 ? "" : "s"}`,
+              byGroup("blocked").map((flag) => (
+                <BlockedCard key={`${flag.code}-${flag.subject_id}`} flag={flag} />
+              )),
+            )
+          : null}
 
-        {pendingProposals.length ? (
-          <section aria-label="Agent proposals" className="mt-4 flex flex-col gap-2">
-            <h2 className="text-title-sm font-semibold text-ink">Agent proposals</h2>
-            {pendingProposals.map((proposal) => (
-              <AgentProposalCard
-                key={proposal.id}
-                id={proposal.id}
-                summary={proposal.summary}
-                kind={proposal.kind}
-              />
-            ))}
-          </section>
-        ) : null}
+        {pendingProposals.length
+          ? groupShell(
+              "Agent proposals · Held actions",
+              `${pendingProposals.length} waiting`,
+              pendingProposals.map((proposal) => (
+                <AgentProposalCard
+                  key={proposal.id}
+                  id={proposal.id}
+                  summary={proposal.summary}
+                  kind={proposal.kind}
+                />
+              )),
+            )
+          : null}
 
         {byGroup("prayer").length ? (
-          <section aria-label="Prayer drift" className="mt-4 flex flex-col gap-2">
-            <h2 className="text-title-sm font-semibold text-ink">Prayer drift</h2>
+          <section aria-label="Prayer drift" className="flex flex-col gap-2">
             {byGroup("prayer").map((flag) => (
-              <Card key={`${flag.code}-${flag.subject_id}`} className="p-3">
-                <p className="flex items-center gap-2 text-body-md font-medium text-ink">
-                  <AlertTriangle aria-hidden className="size-4 text-warning" /> {flag.title}
+              <div
+                key={`${flag.code}-${flag.subject_id}`}
+                className="rounded-panel border border-warning/40 bg-warning/10 p-4 shadow-card"
+              >
+                <p className="flex items-center gap-2 text-body-md font-semibold text-ink">
+                  <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />{" "}
+                  {flag.title}
                 </p>
                 <p className="mt-1 text-body-sm text-muted">{flag.detail}</p>
                 <a
                   href="/prayers"
-                  className="mt-2 inline-block text-body-sm font-medium text-primary underline"
+                  className="mt-3 inline-flex h-8 items-center rounded-full border border-hairline bg-surface-2 px-3.5 text-label-lg font-semibold text-ink hover:bg-surface-3"
                 >
-                  Open prayer settings
+                  Prayer settings
                 </a>
-              </Card>
+              </div>
             ))}
           </section>
         ) : null}
 
         {data.import_batches_pending > 0 ? (
-          <p className="mt-4 text-body-sm text-muted">
+          <p className="text-body-sm text-muted">
             {data.import_batches_pending} import batch
             {data.import_batches_pending === 1 ? "" : "es"} waiting for review.
           </p>
         ) : null}
       </div>
 
-      {selectedOverload ? (
-        <aside aria-label="The shrink rule" className="sticky top-4 hidden w-72 shrink-0 lg:block">
-          <Card className="p-3">
-            <h2 className="text-title-sm font-semibold text-ink">The shrink rule, stated once</h2>
-            <p className="mt-1 text-body-sm text-muted">
-              Prayers never shrink. Habits compress toward their minimum first; a task keeps its
-              deadline and flags whatever could not fit. Levers above trade one of those off
-              explicitly — your tap, undoable.
-            </p>
-            <h3 className="mt-3 text-title-sm font-semibold text-ink">
-              Shrink math — {selectedOverload.title}
-            </h3>
-            <dl className="mt-1 flex flex-col gap-1 text-body-sm">
+      <ShellAside label="How decisions work">
+        <Card className="p-4">
+          <h2 className="text-title-sm font-semibold text-ink">The shrink rule</h2>
+          <p className="mt-1 text-body-sm text-muted">
+            Prayers never shrink. Habits compress toward their minimum first; a task keeps its
+            deadline and flags whatever could not fit. Levers trade one of those off explicitly —
+            your tap, undoable.
+          </p>
+        </Card>
+        {mathFlag ? (
+          <Card className="p-4">
+            <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+              Shrink math · {mathFlag.title}
+            </h2>
+            <dl className="mt-2 flex flex-col gap-1.5 text-body-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">Needed</dt>
                 <dd className="tabular-nums text-ink">
-                  {formatDuration(selectedOverload.needed_min ?? 0)}
+                  {formatDuration(mathFlag.needed_min ?? 0)}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Placed</dt>
                 <dd className="tabular-nums text-ink">
-                  {formatDuration(selectedOverload.placed_min ?? 0)}
+                  {formatDuration(mathFlag.placed_min ?? 0)}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Still short</dt>
                 <dd className="font-semibold tabular-nums text-danger">
-                  {formatDuration(selectedOverload.short_min ?? 0)}
+                  {formatDuration(mathFlag.short_min ?? 0)}
                 </dd>
               </div>
             </dl>
-            {selectedOverload.levers.length ? (
-              <p className="mt-2 text-label-sm text-muted">
-                Levers the engine sees: {selectedOverload.levers.join(" · ")}
-              </p>
-            ) : null}
           </Card>
-        </aside>
-      ) : null}
+        ) : null}
+        <Card className="p-4">
+          <h2 className="text-title-sm font-semibold text-ink">Undo, not confirmation</h2>
+          <p className="mt-1 text-body-sm text-muted">
+            Every lever applies immediately with single-tap Undo. Only Google Calendar sync or habit
+            deletion asks to confirm.
+          </p>
+        </Card>
+      </ShellAside>
     </div>
   );
 }
@@ -195,22 +219,27 @@ function OverloadCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const levers = useTaskLevers(flag.subject_id, expanded);
+  const levers = useTaskLevers(flag.subject_id, true);
   const applyLever = useApplyLever();
 
   return (
-    <Card className={cn("p-3", selected && "ring-2 ring-primary/50")}>
+    <div
+      className={cn(
+        "rounded-card border border-danger/40 bg-danger/10 p-3",
+        selected && "ring-2 ring-primary/50",
+      )}
+    >
       <button
         type="button"
         className="block w-full text-left"
         onClick={onSelect}
         aria-pressed={selected}
       >
-        <p className="text-body-md font-medium text-ink">
-          {flag.title}{" "}
-          <span className="text-label-sm font-semibold tracking-[0.6px] text-danger uppercase">
-            FLAGGED
+        <p className="flex items-center gap-2 text-body-md font-medium text-ink">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate">{flag.title}</span>
+          <span className="shrink-0 rounded-full bg-danger/15 px-2 py-0.5 text-label-sm font-semibold whitespace-nowrap text-danger">
+            Flagged
           </span>
         </p>
         <p className="mt-1 text-body-sm text-muted tabular-nums">
@@ -223,35 +252,31 @@ function OverloadCard({
         </p>
         {flag.detail ? <p className="mt-1 text-body-sm text-muted">{flag.detail}</p> : null}
       </button>
-      <div className="mt-2 flex gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setExpanded((v) => !v)}>
-          {expanded ? "Hide levers" : "Show levers"}
-        </Button>
-      </div>
-      {expanded ? (
-        <div className="mt-2 flex flex-col gap-1">
-          {levers.isLoading ? <Skeleton lines={3} /> : null}
-          {levers.isError ? (
-            <p className="text-body-sm text-danger">Levers could not be loaded.</p>
-          ) : null}
-          {(levers.data?.levers ?? []).map((lever) => (
-            <div
-              key={lever.lever}
-              className="flex items-center justify-between gap-2 rounded-md border border-hairline px-2 py-1.5"
-            >
-              <div className="min-w-0">
-                <p className="text-body-sm text-ink">
-                  {lever.label}{" "}
-                  {lever.clears_flag ? (
-                    <span className="text-success">
-                      <Check aria-hidden className="inline size-3.5" /> clears the flag
-                    </span>
-                  ) : null}
-                </p>
-                <p className="truncate text-label-sm text-muted">
-                  {lever.effect_text} · cost: {lever.cost_text}
-                </p>
-              </div>
+      <p className="mt-3 text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+        Levers · One-tap with undo
+      </p>
+      <div className="mt-1.5 flex flex-col gap-1.5">
+        {levers.isLoading ? <Skeleton lines={3} /> : null}
+        {levers.isError ? (
+          <p className="text-body-sm text-danger">Levers could not be loaded.</p>
+        ) : null}
+        {(levers.data?.levers ?? []).map((lever) => (
+          <div
+            key={lever.lever}
+            className="flex items-center justify-between gap-2 rounded-card border border-hairline bg-surface-1 px-3 py-2"
+          >
+            <div className="min-w-0">
+              <p className="text-body-sm font-medium text-ink">{lever.label}</p>
+              <p className="text-label-sm text-muted line-clamp-2">
+                {lever.effect_text} · Cost: {lever.cost_text}
+              </p>
+            </div>
+            <span className="flex shrink-0 items-center gap-2">
+              {lever.clears_flag ? (
+                <span className="rounded-full bg-habit-bg px-2 py-0.5 text-label-sm font-semibold whitespace-nowrap text-habit">
+                  Clears flag
+                </span>
+              ) : null}
               <Button
                 size="sm"
                 disabled={applyLever.isPending}
@@ -265,20 +290,20 @@ function OverloadCard({
               >
                 Apply
               </Button>
-            </div>
-          ))}
-          {expanded && !levers.isLoading && (levers.data?.levers.length ?? 0) === 0 ? (
-            <p className="text-body-sm text-muted">
-              No levers for this one — push the deadline from the task itself.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+            </span>
+          </div>
+        ))}
+        {!levers.isLoading && (levers.data?.levers.length ?? 0) === 0 ? (
+          <p className="text-body-sm text-muted">
+            No levers for this one — push the deadline from the task itself.
+          </p>
+        ) : null}
+      </div>
       <p className="mt-2 text-label-sm text-muted">
         If you do nothing: {flag.title} keeps its flag. Exactly one reminder tomorrow morning — not
         hourly.
       </p>
-    </Card>
+    </div>
   );
 }
 
@@ -302,7 +327,7 @@ function NeedsFieldsCard({ flag }: { flag: DecisionFlag }) {
     patch.mutate({ taskId: flag.subject_id, body });
 
   return (
-    <Card className="p-3">
+    <div className="rounded-card border border-hairline bg-surface-2 p-3">
       <p className="text-body-md font-medium text-ink">{flag.title}</p>
       {flag.detail ? <p className="mt-1 text-body-sm text-muted">{flag.detail}</p> : null}
       {task.isLoading ? <Skeleton lines={2} className="mt-2" /> : null}
@@ -369,7 +394,7 @@ function NeedsFieldsCard({ flag }: { flag: DecisionFlag }) {
       >
         Open task
       </a>
-    </Card>
+    </div>
   );
 }
 
@@ -379,7 +404,7 @@ function BlockedCard({ flag }: { flag: DecisionFlag }) {
   const pinned = (task.data?.placements ?? []).filter((p) => p.pinned);
 
   return (
-    <Card className="p-3">
+    <div className="rounded-card border border-hairline bg-surface-2 p-3">
       <p className="text-body-md font-medium text-ink">{flag.title}</p>
       {flag.detail ? <p className="mt-1 text-body-sm text-muted">{flag.detail}</p> : null}
       {flag.blocked_by.length ? (
@@ -407,24 +432,17 @@ function BlockedCard({ flag }: { flag: DecisionFlag }) {
           </Button>
         ))}
       </div>
-    </Card>
+    </div>
   );
 }
 
 function AgentProposalCard({ id, summary, kind }: { id: string; summary: string; kind: string }) {
   const decide = useDecideAgentProposal();
   return (
-    <Card className="p-3">
+    <div className="rounded-card border border-hairline bg-surface-2 p-3">
       <p className="text-body-md text-ink">{summary}</p>
       <p className="mt-0.5 text-label-sm text-muted uppercase">{kind}</p>
       <div className="mt-2 flex gap-2">
-        <Button
-          size="sm"
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ proposalId: id, decision: "approve" })}
-        >
-          Approve
-        </Button>
         <Button
           size="sm"
           variant="secondary"
@@ -433,7 +451,14 @@ function AgentProposalCard({ id, summary, kind }: { id: string; summary: string;
         >
           Reject
         </Button>
+        <Button
+          size="sm"
+          disabled={decide.isPending}
+          onClick={() => decide.mutate({ proposalId: id, decision: "approve" })}
+        >
+          Approve
+        </Button>
       </div>
-    </Card>
+    </div>
   );
 }

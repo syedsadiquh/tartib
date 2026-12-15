@@ -184,6 +184,7 @@ beforeEach(() => {
 describe("SettingsScreen", () => {
   it("saves a general field on blur with the section version, and the header confirms", async () => {
     render(wrap(<SettingsScreen />));
+    fireEvent.click(await screen.findByRole("button", { name: "General" }));
     const tz = await screen.findByLabelText("Timezone");
     fireEvent.change(tz, { target: { value: "Europe/London" } });
     fireEvent.blur(tz);
@@ -194,7 +195,7 @@ describe("SettingsScreen", () => {
       data: { timezone: "Europe/London", week_starts_on: 1 },
       version: 2,
     });
-    expect(await screen.findByText(/All changes saved live/)).toBeInTheDocument();
+    expect(await screen.findByText(/All changes saved/)).toBeInTheDocument();
   });
 
   it("block rules switch saves the merged section", async () => {

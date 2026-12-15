@@ -21,6 +21,8 @@ export { Sheet, DRAG_CLOSE_PX } from "./Sheet";
 export type { SheetProps, SheetSide } from "./Sheet";
 export { Card, Section, Stat } from "./Card";
 export type { CardProps, SectionProps, StatProps } from "./Card";
+export { Surface, SurfacePanel } from "./Surface";
+export type { Radii } from "./Surface";
 export { Checkbox } from "./Checkbox";
 export type { CheckboxProps } from "./Checkbox";
 export { Chip } from "./Chip";

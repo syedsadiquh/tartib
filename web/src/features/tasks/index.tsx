@@ -1,23 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Button,
+  Card,
   EmptyState,
   ErrorState,
   MarkerAI,
-  MarkerAuto,
   Skeleton,
   formatDuration,
-  formatTime,
 } from "@/design/components";
 import { useDeferTask } from "@/api/hooks/useDeferTask";
-import { useDeleteTask, useSetTaskState } from "@/api/hooks/useTaskActions";
+import { useSetTaskState } from "@/api/hooks/useTaskActions";
 import { useTasks } from "@/api/hooks/useTasks";
-import { useCalendars } from "@/api/hooks/useCapture";
 import { useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ShellHeaderSubtitle } from "@/shell/ShellSlots";
 import { groupTasks, isOverdue, tomorrowIso, type Task } from "./grouping";
 
 const TABS = [
@@ -51,13 +50,8 @@ export function TasksScreen() {
   const now = new Date();
 
   const tasks = useTasks({ tab, q: query || undefined });
-  const calendars = useCalendars();
-  const calendarNames = new Map(
-    (Array.isArray(calendars.data) ? calendars.data : []).map((c) => [c.id, c.summary]),
-  );
   const setState = useSetTaskState();
   const defer = useDeferTask();
-  const remove = useDeleteTask();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,149 +114,179 @@ export function TasksScreen() {
                     : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-4 md:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body-sm text-muted">
-          Tasks · {counts.inbox} in inbox · {counts.scheduled} scheduled · {counts.overdue} overdue
-          · {counts.backlog} in backlog
-        </p>
-        <div className="flex gap-2">
-          <Button size="sm" onClick={openCapture}>
-            + New task
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search tasks ( / )"
-          aria-label="Search tasks"
-          className="h-9 w-56 rounded-control border border-hairline bg-surface-1 px-3 text-body-sm text-ink"
-        />
-        <div role="tablist" aria-label="Task filters" className="flex flex-wrap gap-1">
-          {TABS.map((t) => {
-            const count = countFor(t.id);
-            return (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-label-md font-medium",
-                  tab === t.id
-                    ? "bg-primary text-on-primary"
-                    : "bg-surface-2 text-muted hover:text-ink",
-                )}
-              >
-                {t.label}
-                {count !== undefined ? ` · ${count}` : ""}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {selected.size ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline bg-surface-1 px-3 py-2">
-          <span className="text-body-sm text-ink">{selected.size} selected</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              selected.forEach((id) => setState.mutate({ taskId: id, state: "backlog" }))
-            }
-          >
-            Move to backlog
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => selected.forEach(deferTask)}>
-            Defer to tomorrow
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Clear
-          </Button>
-        </div>
-      ) : null}
-
-      {items.length === 0 ? (
-        <EmptyState
-          title="No tasks here"
-          body="Nothing matches this filter. Capture something new or pick another tab."
-        />
-      ) : (
-        sections.map((section) => (
-          <section
-            key={section.title || tab}
-            aria-label={section.title || "Tasks"}
-            className="flex flex-col gap-1"
-          >
-            {section.title ? (
-              <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-                {section.title}
-              </h2>
-            ) : null}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[860px] text-body-sm">
-                <thead>
-                  <tr className="border-b border-hairline text-left text-label-sm text-muted">
-                    <th className="w-8 py-1">
-                      <span className="sr-only">Select</span>
-                    </th>
-                    <th className="py-1">Task</th>
-                    <th>Subject</th>
-                    <th>Est</th>
-                    <th>Priority</th>
-                    <th>Calendar</th>
-                    <th>Deadline</th>
-                    <th>Split</th>
-                    <th>Last change</th>
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {section.tasks.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      calendarName={
-                        task.calendar_id ? calendarNames.get(task.calendar_id) : undefined
-                      }
-                      now={now}
-                      timeZone={timeZone}
-                      selected={selected.has(task.id)}
-                      onToggle={() => toggle(task.id)}
-                      onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
-                      onDefer={() => deferTask(task.id)}
-                      onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
-                      onDelete={() => remove.mutate({ taskId: task.id })}
-                    />
-                  ))}
-                </tbody>
-              </table>
+    <div className="flex w-full flex-col gap-4 pb-4">
+      <Card className="p-4">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShellHeaderSubtitle>
+              {counts.inbox} inbox · {counts.scheduled} scheduled · {counts.overdue} overdue ·{" "}
+              {counts.backlog} backlog
+            </ShellHeaderSubtitle>
+            <div className="ml-auto flex items-center gap-2">
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search tasks…"
+                aria-label="Search tasks"
+                className="h-9 w-52 rounded-control border border-hairline bg-surface-2 px-3 text-body-sm text-ink"
+              />
+              <Button size="sm" onClick={openCapture}>
+                + New task
+              </Button>
             </div>
-            <ul className="flex flex-col gap-1 md:hidden">
-              {section.tasks.map((task) => (
-                <MobileTaskCard
-                  key={task.id}
-                  task={task}
-                  now={now}
-                  timeZone={timeZone}
-                  selected={selected.has(task.id)}
-                  onToggle={() => toggle(task.id)}
-                  onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
-                  onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
-                  onDefer={() => deferTask(task.id)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))
-      )}
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Task filters"
+            className="flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-full border border-hairline bg-surface-2 p-1"
+          >
+            {TABS.map((t) => {
+              const count = countFor(t.id);
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-label-lg font-medium whitespace-nowrap transition-colors",
+                    tab === t.id
+                      ? "bg-surface-3 text-ink"
+                      : t.id === "overdue"
+                        ? "text-danger hover:text-danger"
+                        : "text-muted hover:text-ink",
+                  )}
+                >
+                  {t.label}
+                  {count !== undefined ? (
+                    <span className="ml-1 text-label-sm opacity-70 tabular-nums">{count}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {selected.size ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline bg-surface-1 px-3 py-2">
+              <span className="text-body-sm text-ink">{selected.size} selected</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  selected.forEach((id) => setState.mutate({ taskId: id, state: "backlog" }))
+                }
+              >
+                Move to backlog
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => selected.forEach(deferTask)}>
+                Defer to tomorrow
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                Clear
+              </Button>
+            </div>
+          ) : null}
+
+          {items.length === 0 ? (
+            <EmptyState
+              title="No tasks here"
+              body="Nothing matches this filter. Capture something new or pick another tab."
+            />
+          ) : (
+            <>
+              {/* One table for every group: a table per group recomputes its
+                  column widths from its own rows, so the headings and the rows
+                  of the second group no longer line up. */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[640px] text-body-sm">
+                  <thead>
+                    <tr className="text-left text-label-sm text-muted">
+                      <th className="w-8 pb-1">
+                        <span className="sr-only">Select</span>
+                      </th>
+                      <th className="pb-1 font-semibold tracking-[0.55px] uppercase">Task</th>
+                      <th className="w-40 pb-1 font-semibold tracking-[0.55px] uppercase">
+                        Subject
+                      </th>
+                      <th className="w-20 pb-1 font-semibold tracking-[0.55px] uppercase">Est</th>
+                      <th className="w-24 pb-1 font-semibold tracking-[0.55px] uppercase">
+                        Priority
+                      </th>
+                    </tr>
+                  </thead>
+                  {sections.map((section) => (
+                    <tbody key={section.title || tab}>
+                      {section.title ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className={cn(
+                              "pt-4 pb-1 text-label-sm font-semibold tracking-[0.6px] uppercase",
+                              section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
+                            )}
+                          >
+                            {section.title}
+                            <span className="ml-2 tabular-nums opacity-70">
+                              · {section.tasks.length}
+                            </span>
+                          </td>
+                        </tr>
+                      ) : null}
+                      {section.tasks.map((task) => (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          selected={selected.has(task.id)}
+                          onToggle={() => toggle(task.id)}
+                        />
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-5 md:hidden">
+                {sections.map((section) => (
+                  <section
+                    key={section.title || tab}
+                    aria-label={section.title || "Tasks"}
+                    className="flex flex-col gap-1"
+                  >
+                    {section.title ? (
+                      <h2
+                        className={cn(
+                          "flex items-baseline gap-2 text-label-sm font-semibold tracking-[0.6px] uppercase",
+                          section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
+                        )}
+                      >
+                        {section.title}
+                        <span className="tabular-nums opacity-70">· {section.tasks.length}</span>
+                      </h2>
+                    ) : null}
+                    <ul className="flex flex-col gap-1">
+                      {section.tasks.map((task) => (
+                        <MobileTaskCard
+                          key={task.id}
+                          task={task}
+                          now={now}
+                          timeZone={timeZone}
+                          selected={selected.has(task.id)}
+                          onToggle={() => toggle(task.id)}
+                          onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
+                          onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
+                          onDefer={() => deferTask(task.id)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
     </div>
   );
 }
@@ -274,31 +298,45 @@ function deadlineClass(task: Task, now: Date): string {
   return withinDay ? "text-warning" : "text-muted";
 }
 
+/** Gate codes arrive snake_case from the API (`missing_calendar`); the frame
+ *  shows the human sentence, amber when the task needs input. */
+const GATE_LABELS: Record<string, string> = {
+  missing_calendar: "Needs calendar",
+  missing_priority: "Needs priority",
+  missing_estimate: "Needs estimate",
+  missing_est: "Needs estimate",
+  needs_calendar: "Needs calendar",
+  needs_priority: "Needs priority",
+  needs_estimate: "Needs estimate",
+  needs_est: "Needs estimate",
+};
+
+function humanGate(gate: string): string {
+  return (
+    GATE_LABELS[gate] ??
+    gate
+      .replace(/^(missing|needs)_/, "Needs ")
+      .replace(/_/g, " ")
+      .replace(/^./, (c) => c.toUpperCase())
+  );
+}
+
+function isNeedsGate(gate: string): boolean {
+  return gate.startsWith("missing_") || gate.startsWith("needs_");
+}
+
 function TaskRow({
   task,
-  calendarName,
-  now,
-  timeZone,
   selected,
   onToggle,
-  onDone,
-  onDefer,
-  onBacklog,
-  onDelete,
 }: {
   task: Task;
-  calendarName?: string;
-  now: Date;
-  timeZone: string;
   selected: boolean;
   onToggle: () => void;
-  onDone: () => void;
-  onDefer: () => void;
-  onBacklog: () => void;
-  onDelete: () => void;
 }) {
+  const needsInput = task.gates.some(isNeedsGate);
   const secondLine = [
-    task.gates.length ? task.gates.join(" · ") : null,
+    task.gates.length ? task.gates.map(humanGate).join(" · ") : null,
     task.depends_on.length
       ? `depends on ${task.depends_on.length} task${task.depends_on.length === 1 ? "" : "s"}`
       : null,
@@ -306,8 +344,8 @@ function TaskRow({
     .filter(Boolean)
     .join(" · ");
   return (
-    <tr className="border-b border-hairline align-top">
-      <td className="py-2">
+    <tr className={cn("align-top", selected && "[&>td]:bg-accent-soft")}>
+      <td className="rounded-l-card py-3 pl-3">
         <input
           type="checkbox"
           checked={selected}
@@ -315,50 +353,40 @@ function TaskRow({
           aria-label={`Select ${task.title}`}
         />
       </td>
-      <td className="py-2 pr-2">
-        <span className="flex items-center gap-1.5 font-medium text-ink">
-          <a href={`/tasks/${task.id}`} className="hover:underline">
-            {task.title}
-          </a>
-          {task.is_ai ? (
-            <MarkerAI tokenName={task.source || "agent"} at={task.created_at} timeZone={timeZone} />
-          ) : null}
-          {task.is_auto ? (
-            <MarkerAuto tokenName="automatic" at={task.updated_at} timeZone={timeZone} />
-          ) : null}
-        </span>
-        {secondLine ? <span className="block text-label-sm text-muted">{secondLine}</span> : null}
+      <td className="py-3 pr-2">
+        <a
+          href={`/tasks/${task.id}`}
+          className="text-title-sm font-semibold text-ink hover:underline"
+        >
+          {task.title}
+        </a>
+        {secondLine ? (
+          <span className={cn("block text-label-sm", needsInput ? "text-warning" : "text-muted")}>
+            {secondLine}
+          </span>
+        ) : null}
       </td>
-      <td className="text-muted">{task.subject_key ?? "—"}</td>
-      <td className="tabular-nums">
+      <td className="py-3 text-body-md text-muted">{task.subject_key ?? "—"}</td>
+      <td className="py-3 font-mono text-mono-md tabular-nums">
         {task.est_min != null ? formatDuration(task.est_min, { compact: true }) : "—"}
       </td>
-      <td>{task.priority_key ?? "—"}</td>
-      <td className="max-w-44 truncate text-muted" title={task.calendar_id ?? undefined}>
-        {calendarName ?? (task.calendar_id ? `${task.calendar_id.slice(0, 8)}…` : "—")}
-        {task.calendar_inferred ? " (auto)" : ""}
-      </td>
-      <td className={cn("tabular-nums", deadlineClass(task, now))}>
-        {task.deadline ? fmtDay(task.deadline, timeZone) : "—"}
-      </td>
-      <td className="text-muted">{task.split_key}</td>
-      <td className="text-muted tabular-nums">{formatTime(task.updated_at, timeZone)}</td>
-      <td className="whitespace-nowrap">
-        <Button size="sm" variant="ghost" onClick={onDone} aria-label={`Done ${task.title}`}>
-          Done ✓
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onDefer} aria-label={`Defer ${task.title}`}>
-          Defer ⏭
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onBacklog} aria-label={`Backlog ${task.title}`}>
-          Backlog
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Delete ${task.title}`}>
-          Delete
-        </Button>
-      </td>
+      <td className="rounded-r-card py-3 pr-3">{priorityCell(task.priority_key)}</td>
     </tr>
   );
+}
+
+function priorityCell(key: string | null): ReactNode {
+  if (!key) return <span className="text-faint">—</span>;
+  const lower = key.toLowerCase();
+  const label = key.charAt(0).toUpperCase() + key.slice(1);
+  if (lower.includes("high") || lower === "p1" || lower === "urgent") {
+    return <span className="font-semibold text-danger">{label}</span>;
+  }
+  if (lower.includes("medium") || lower === "p2" || lower === "normal") {
+    return <span className="text-ink">{label}</span>;
+  }
+  if (lower.includes("low")) return <span className="text-muted">{label}</span>;
+  return <span className="text-ink">{label}</span>;
 }
 
 function MobileTaskCard({
@@ -419,7 +447,14 @@ function MobileTaskCard({
             {task.priority_key ? ` · ${task.priority_key}` : ""}
           </p>
           {task.gates.length ? (
-            <p className="text-label-sm text-danger">{task.gates.join(" · ")}</p>
+            <p
+              className={cn(
+                "text-label-sm",
+                task.gates.some(isNeedsGate) ? "text-warning" : "text-danger",
+              )}
+            >
+              {task.gates.map(humanGate).join(" · ")}
+            </p>
           ) : null}
           {task.deadline ? (
             <p className={cn("text-label-sm tabular-nums", deadlineClass(task, now))}>

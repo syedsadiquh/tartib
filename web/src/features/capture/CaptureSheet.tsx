@@ -3,15 +3,16 @@
 import { Sparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Button, Chip, Sheet, formatDuration } from "@/design/components";
+import { Button, Chip, Sheet, formatDuration, formatTime } from "@/design/components";
 import { useCalendars, useCaptureParse } from "@/api/hooks/useCapture";
 import { useSettings, useTimezone } from "@/api/hooks/useMe";
 import { useCreateTask } from "@/api/hooks/useTaskActions";
+import { useCreatePlacement } from "@/api/hooks/usePlacementActions";
 import { useTasks } from "@/api/hooks/useTasks";
 import { useRunPlan } from "@/api/hooks/usePlanActions";
 import { useNavigate } from "@/shell/useNavigate";
 import { useBreakpoint } from "@/shell/useBreakpoint";
-import { todayKey } from "@/lib/time";
+import { dayKey, fmtDay, todayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import {
   parseDeadlineField,
@@ -74,10 +75,13 @@ export function CaptureSheet({
   open,
   onOpenChange,
   initialText = "",
+  slot = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialText?: string;
+  /** A time range picked on the week grid: the new task is pinned there on save. */
+  slot?: { start: string; end: string } | null;
 }) {
   const mode = useBreakpoint();
   const timeZone = useTimezone();
@@ -87,6 +91,7 @@ export function CaptureSheet({
   const calendars = useCalendars();
   const allTasks = useTasks();
   const create = useCreateTask();
+  const createPlacement = useCreatePlacement();
   const parseAi = useCaptureParse();
   const runPlan = useRunPlan();
 
@@ -242,6 +247,12 @@ export function CaptureSheet({
     const parsedEst = estText.trim() ? parseDurationText(estText) : null;
     setEstInvalid(Boolean(estText.trim()) && parsedEst == null);
     if (estText.trim() && parsedEst == null) return;
+    // A slot pick pins the task on save, and a pinned block needs a writable
+    // calendar: fall back to the first one the user can write to.
+    const writable = (calendarList as { id: string; access_role?: string }[]).find(
+      (c) => c.access_role === "owner" || c.access_role === "writer",
+    );
+    const routedCalendar = calendarId || (slot ? (writable?.id ?? "") : "");
     const body = {
       title: title.trim() || nl.trim(),
       state: "inbox" as const,
@@ -252,7 +263,7 @@ export function CaptureSheet({
       effort_key: effortKey || null,
       split_key: splitKey || null,
       subject_key: subjectKey || null,
-      calendar_id: calendarId || null,
+      calendar_id: routedCalendar || null,
       min_chunk_min: minChunkText ? Number(minChunkText) : null,
       depends_on: dependsOnId ? [dependsOnId] : [],
       subtasks: subtasks
@@ -265,10 +276,24 @@ export function CaptureSheet({
         })),
       deferred_until: deferUntil || null,
     };
+    let created;
     try {
-      await create.mutateAsync(body);
+      created = await create.mutateAsync(body);
     } catch {
       return; // inline error below
+    }
+    if (slot) {
+      // Picked on the calendar (Notion-style): the task exists and its slot is
+      // pinned, so the next plan keeps it there instead of re-placing it.
+      try {
+        await createPlacement.mutateAsync({
+          taskId: created.id,
+          start: slot.start,
+          end: slot.end,
+        });
+      } catch {
+        // the task is saved; a failed pin is reported by the mutation surface
+      }
     }
     try {
       window.localStorage.setItem("tartib:capture:last-subject", subjectKey);
@@ -345,9 +370,13 @@ export function CaptureSheet({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      side={mode === "mobile" ? "bottom" : "right"}
+      side={mode === "mobile" ? "bottom" : "center"}
       title="Quick Capture"
-      description="Type it like you'd say it — the fields fill in as you type."
+      description={
+        slot
+          ? `Pinned to ${fmtDay(dayKey(slot.start, timeZone), timeZone)} ${formatTime(slot.start, timeZone)}–${formatTime(slot.end, timeZone)} — it stays there until you move it.`
+          : "Type it like you'd say it — the fields fill in as you type."
+      }
     >
       <form
         className="flex flex-col gap-3"
@@ -639,7 +668,7 @@ export function CaptureSheet({
               ))}
               <button
                 type="button"
-                className="self-start text-label-md text-muted hover:text-ink"
+                className="self-start text-label-lg text-muted hover:text-ink"
                 onClick={() => setSubtasks([...subtasks, { title: "", weight: "" }])}
               >
                 + Add subtask
@@ -671,11 +700,21 @@ export function CaptureSheet({
             {!priorityKey || !calendarId ? "Saved to inbox — needs a calendar" : ""}
           </span>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary" loading={create.isPending}>
-              Save <span className="font-mono text-label-sm text-muted">Enter</span>
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={create.isPending}
+              title="Save (Enter)"
+            >
+              Save
             </Button>
-            <Button type="button" loading={create.isPending} onClick={() => void save(true)}>
-              Save &amp; plan <span className="font-mono text-label-sm opacity-70">⌘Enter</span>
+            <Button
+              type="button"
+              loading={create.isPending}
+              onClick={() => void save(true)}
+              title="Save & plan (⌘Enter)"
+            >
+              Save &amp; plan
             </Button>
           </div>
         </div>

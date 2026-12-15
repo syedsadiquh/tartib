@@ -2,12 +2,12 @@ import {
   BarChart3,
   CalendarDays,
   CalendarRange,
+  CircleCheckBig,
   History,
-  ListTodo,
   Moon,
   Repeat,
   Scale,
-  Settings,
+  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,16 +16,14 @@ import {
  * (later) the command palette: three lists that drift apart is how a route ends
  * up reachable on the phone and missing on the desktop.
  *
- * `group` is the rail's sectioning; the tab bar takes the first five items of
- * `plan` + `anchor`, which is why the order here is the order there.
+ * The rail renders this list flat (the frames have no group headings) and the
+ * tab bar takes the five items flagged `tab`, in this order.
  */
-export type NavGroup = "plan" | "anchor" | "system";
 
 export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  group: NavGroup;
   /** Mobile tab bar membership — the plan's five: Today, Week, Tasks, Habits, Prayer. */
   tab?: boolean;
   /** Where the count in the rail's trailing badge comes from, if anywhere. */
@@ -33,24 +31,24 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/today", label: "Today", icon: CalendarDays, group: "plan", tab: true },
-  { href: "/week", label: "Week", icon: CalendarRange, group: "plan", tab: true },
-  { href: "/tasks", label: "Tasks", icon: ListTodo, group: "plan", tab: true, count: "tasks" },
-  { href: "/habits", label: "Habits", icon: Repeat, group: "plan", tab: true },
-  { href: "/prayers", label: "Prayers", icon: Moon, group: "anchor", tab: true },
-  { href: "/insights", label: "Insights", icon: BarChart3, group: "anchor" },
-  { href: "/log", label: "Log", icon: History, group: "anchor" },
-  { href: "/decisions", label: "Decisions", icon: Scale, group: "anchor", count: "decisions" },
-  { href: "/settings", label: "Settings", icon: Settings, group: "system" },
+  { href: "/today", label: "Today", icon: CalendarDays, tab: true },
+  { href: "/week", label: "Week", icon: CalendarRange, tab: true },
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: CircleCheckBig,
+    tab: true,
+    count: "tasks",
+  },
+  { href: "/habits", label: "Habits", icon: Repeat, tab: true },
+  { href: "/prayers", label: "Prayers", icon: Moon, tab: true },
+  { href: "/insights", label: "Insights", icon: BarChart3 },
+  { href: "/log", label: "Engine log", icon: History },
+  { href: "/decisions", label: "Decisions", icon: Scale, count: "decisions" },
+  { href: "/settings", label: "Settings", icon: SlidersHorizontal },
 ];
 
 export const TAB_ITEMS = NAV_ITEMS.filter((item) => item.tab);
-
-export const RAIL_GROUPS: { key: NavGroup; label: string | null }[] = [
-  { key: "plan", label: "Plan" },
-  { key: "anchor", label: "Anchor" },
-  { key: "system", label: null },
-];
 
 /**
  * The precedence palette (SET-5, FR-2).

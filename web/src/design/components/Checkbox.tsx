@@ -18,6 +18,9 @@ export type CheckboxProps = {
   onCheckedChange: (checked: boolean) => void;
   label: string;
   description?: string;
+  /** The label stays for assistive tech but is not drawn — for rows whose
+   *  own content already shows the text (a review card's title). */
+  hideLabel?: boolean;
   disabled?: boolean;
   className?: string;
 };
@@ -27,6 +30,7 @@ export function Checkbox({
   onCheckedChange,
   label,
   description,
+  hideLabel = false,
   disabled,
   className,
 }: CheckboxProps) {
@@ -58,7 +62,7 @@ export function Checkbox({
           )}
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
-      <div className="min-w-0">
+      <div className={cn("min-w-0", hideLabel && "sr-only")}>
         <label htmlFor={id} className="text-body-md text-ink">
           {label}
         </label>

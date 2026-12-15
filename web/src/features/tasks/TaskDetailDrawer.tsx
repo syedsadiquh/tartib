@@ -279,7 +279,7 @@ export function TaskDetailDrawer({ taskId, onClose }: { taskId: string; onClose:
           <div className="mt-1 flex items-center justify-between">
             <button
               type="button"
-              className="text-label-md text-muted hover:text-ink"
+              className="text-label-lg text-muted hover:text-ink"
               onClick={() => setRows([...rows, { name: "", weight: "", done: false }])}
             >
               + Add subtask

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Repeat } from "lucide-react";
 import {
   Button,
   Card,
@@ -20,6 +21,7 @@ import { useSettings, useTimezone } from "@/api/hooks/useMe";
 import { dayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import type { components } from "@/api/schema";
+import { ShellAside, ShellHeaderSubtitle } from "@/shell/ShellSlots";
 import { HabitEditor } from "./HabitEditor";
 import { ReactivateSheet, SkipUntilSheet } from "./skipFlows";
 
@@ -107,74 +109,85 @@ export function HabitsScreen() {
     Record<string, unknown> | undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
+    <div className="flex w-full flex-col gap-4 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body-sm text-muted">
-          Habits · {active.length} active · {pct}% this week · compress under pressure, never
-          displaced
-        </p>
+        <ShellHeaderSubtitle>
+          {active.length} active · {pct}% this week · compress under pressure, never displaced
+        </ShellHeaderSubtitle>
         <Button size="sm" onClick={() => setEditor({ habit: null, key: `new-${Date.now()}` })}>
           + New habit
         </Button>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex flex-col gap-4">
-          {active.length === 0 ? (
-            <EmptyState
-              title="No habits yet"
-              body="Create your first habit and the engine will protect its slot under pressure."
-            />
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {active.map((habit) => {
-                const status = statusLine(habit);
-                const todayState = habit.today?.occurrence_state;
-                return (
-                  <Card key={habit.id}>
-                    <LongPress onLongPress={() => setSkipUntilHabit(habit)}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-title-sm font-semibold text-ink">
-                            {habit.name}
-                          </p>
-                          <p
-                            className="text-label-sm tracking-[0.35em] text-muted"
-                            aria-label={`Due ${habit.weekdays.join(", ")}`}
-                          >
-                            {DAY_LETTERS.map((letter, i) => (
-                              <span
-                                key={i}
-                                className={
-                                  habit.weekdays.includes(i + 1) ? "font-bold text-ink" : undefined
-                                }
-                              >
-                                {letter}
-                              </span>
-                            ))}
-                          </p>
-                        </div>
-                        <StreakDots
-                          days={streakDays(habit, timeZone)}
-                          label={`${habit.name} last 7 days`}
-                        />
+      <div className="flex flex-col gap-4">
+        {active.length === 0 ? (
+          <EmptyState
+            title="No habits yet"
+            body="Create your first habit and the engine will protect its slot under pressure."
+          />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {active.map((habit) => {
+              const status = statusLine(habit);
+              const todayState = habit.today?.occurrence_state;
+              return (
+                <Card key={habit.id}>
+                  <LongPress onLongPress={() => setSkipUntilHabit(habit)}>
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-habit-bg text-habit"
+                      >
+                        <Repeat className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-title-sm font-semibold text-ink">
+                          {habit.name}
+                        </p>
+                        <p className="text-label-sm text-muted">
+                          {habit.is_hard ? "Hard habit" : "Habit"}
+                        </p>
                       </div>
-                      <p className="mt-1 text-body-sm text-muted">
-                        {habit.is_hard ? (
-                          <>never compressible</>
-                        ) : (
-                          <>
-                            {formatDuration(habit.ideal_min, { compact: true })} → min{" "}
-                            {formatDuration(habit.min_min, { compact: true })}
-                          </>
-                        )}{" "}
-                        · {habit.not_before.slice(0, 5)}–{habit.not_after.slice(0, 5)}
-                        {habit.ideal_time ? ` · ideal ${habit.ideal_time.slice(0, 5)}` : ""} ·{" "}
-                        {habit.streak_current}d streak
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2 py-0.5 text-label-sm font-semibold whitespace-nowrap tabular-nums",
+                          habit.is_hard ? "bg-surface-2 text-muted" : "bg-habit-bg text-habit",
+                        )}
+                      >
+                        {habit.is_hard
+                          ? `${formatDuration(habit.ideal_min, { compact: true })} · never compressible`
+                          : `${formatDuration(habit.ideal_min, { compact: true })} → min ${formatDuration(habit.min_min, { compact: true })}`}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p
+                        className="font-mono text-mono-sm tracking-[0.35em] text-muted"
+                        aria-label={`Due ${habit.weekdays.join(", ")}`}
+                      >
+                        {DAY_LETTERS.map((letter, i) => (
+                          <span
+                            key={i}
+                            className={
+                              habit.weekdays.includes(i + 1) ? "font-bold text-ink" : undefined
+                            }
+                          >
+                            {letter}
+                          </span>
+                        ))}
                       </p>
+                      <p className="truncate font-mono text-mono-sm text-muted tabular-nums">
+                        {habit.not_before.slice(0, 5)}–{habit.not_after.slice(0, 5)}
+                        {habit.ideal_time ? ` · ideal ${habit.ideal_time.slice(0, 5)}` : ""}
+                      </p>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <StreakDots
+                        days={streakDays(habit, timeZone)}
+                        label={`${habit.name} last 7 days`}
+                      />
                       <p
                         className={cn(
-                          "mt-1 text-label-sm font-medium",
+                          "truncate text-label-sm font-medium",
                           status.tone === "danger"
                             ? "text-danger"
                             : status.tone === "warn"
@@ -184,43 +197,45 @@ export function HabitsScreen() {
                       >
                         {status.text}
                         {habit.consecutive_skips >= 2 ? (
-                          <span className="ml-1.5 rounded-full bg-danger/15 px-1.5 py-px text-label-sm font-semibold text-danger">
+                          <span className="ml-1.5 rounded-full bg-danger/15 px-1.5 py-px text-label-sm font-semibold whitespace-nowrap text-danger">
                             1 left
                           </span>
                         ) : null}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {todayState === "done" ? (
-                          <span className="text-label-sm text-muted">Done today</span>
-                        ) : todayState === "skipped" ? (
-                          <span className="text-label-sm text-muted">Skipped today</span>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => logHabit.mutate({ habitId: habit.id, done: true })}
-                            >
-                              Tick
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                skipHabit.mutate({ habitId: habit.id, scope: "today" })
-                              }
-                            >
-                              Skip
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setSkipUntilHabit(habit)}
-                            >
-                              Skip until…
-                            </Button>
-                          </>
-                        )}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-hairline pt-3">
+                      {todayState === "done" ? (
+                        <span className="text-label-sm text-muted">Done today</span>
+                      ) : todayState === "skipped" ? (
+                        <span className="text-label-sm text-muted">Skipped today</span>
+                      ) : (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="bg-habit-bg text-habit hover:opacity-90"
+                            icon={<Check aria-hidden className="size-3.5" />}
+                            onClick={() => logHabit.mutate({ habitId: habit.id, done: true })}
+                          >
+                            Tick
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => skipHabit.mutate({ habitId: habit.id, scope: "today" })}
+                          >
+                            Skip
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSkipUntilHabit(habit)}
+                          >
+                            Skip until…
+                          </Button>
+                        </>
+                      )}
+                      <span className="ml-auto flex gap-1.5">
                         <Button
                           size="sm"
                           variant="ghost"
@@ -231,23 +246,25 @@ export function HabitsScreen() {
                         <Button size="sm" variant="ghost" onClick={() => setToDelete(habit)}>
                           Delete
                         </Button>
-                      </div>
-                    </LongPress>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+                      </span>
+                    </div>
+                  </LongPress>
+                </Card>
+              );
+            })}
+          </div>
+        )}
 
-          {ended.length ? (
+        {ended.length ? (
+          <Card className="p-4">
             <section aria-label="Ended habits" className="flex flex-col gap-2">
               <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-                Ended
+                Ended · {ended.length}
               </h2>
               {ended.map((habit) => (
                 <div
                   key={habit.id}
-                  className="flex items-center justify-between rounded-card border border-hairline bg-surface-1 px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-card border border-hairline bg-surface-2 px-3 py-2"
                 >
                   <span className="text-body-sm text-ink">
                     {habit.name}{" "}
@@ -261,26 +278,28 @@ export function HabitsScreen() {
                 </div>
               ))}
             </section>
-          ) : null}
+          </Card>
+        ) : null}
 
-          {archived.length ? (
-            <details>
-              <summary className="cursor-pointer text-label-sm text-muted">
-                Archived ({archived.length})
-              </summary>
-              <ul className="mt-1 text-body-sm text-muted">
-                {archived.map((h) => (
-                  <li key={h.id}>
-                    {h.name}
-                    {h.archived_at ? ` · ended ${h.archived_at}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </div>
+        {archived.length ? (
+          <details>
+            <summary className="cursor-pointer text-label-sm text-muted">
+              Archived ({archived.length})
+            </summary>
+            <ul className="mt-1 text-body-sm text-muted">
+              {archived.map((h) => (
+                <li key={h.id}>
+                  {h.name}
+                  {h.archived_at ? ` · ended ${h.archived_at}` : ""}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
 
-        <Card className="hidden lg:block">
+      <ShellAside label="Habits context">
+        <Card>
           <Section title="Under pressure — what happens">
             <ol className="list-decimal space-y-1.5 pl-5 text-body-sm text-ink">
               <li>
@@ -296,7 +315,7 @@ export function HabitsScreen() {
             </ol>
           </Section>
         </Card>
-      </div>
+      </ShellAside>
 
       {editor ? (
         <HabitEditor key={editor.key} habit={editor.habit} open onClose={() => setEditor(null)} />

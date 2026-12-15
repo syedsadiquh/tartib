@@ -23,3 +23,27 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Scrollbars: the frames draw none, and a bright OS scrollbar down the day
+ * column reads as chrome the design does not have. Track invisible, thumb one
+ * surface step — visible enough to grab, quiet enough to ignore.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: var(--radius-full);
+}

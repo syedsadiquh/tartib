@@ -42,11 +42,11 @@ const readPaletteFlag = () => new URLSearchParams(window.location.search).get("p
 
 const readCaptureFlag = () => new URLSearchParams(window.location.search).get("capture") === "1";
 
-function titleFor(pathname: string): { title: string; subtitle?: string } {
+function titleFor(pathname: string): string {
   const match = NAV_ITEMS.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   ).sort((a, b) => b.href.length - a.href.length)[0];
-  return { title: match?.label ?? "Tartib" };
+  return match?.label ?? "Tartib";
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -59,12 +59,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [flagDismissed, setFlagDismissed] = useState(false);
   const flagOpen = useSyncExternalStore(subscribePopState, readPaletteFlag, () => false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureSlot, setCaptureSlot] = useState<{ start: string; end: string } | null>(null);
   const captureFlag = useSyncExternalStore(subscribePopState, readCaptureFlag, () => false);
 
-  // The tasks list's "+ New task" and the palette's capture action dispatch
-  // this event; the shell owns the one capture sheet instance.
+  // The tasks list's "+ New task", the palette's capture action and a picked
+  // slot on the week grid dispatch this event; the shell owns the one capture
+  // sheet instance. A slot rides along in `detail` (Notion-style click-to-add).
   useEffect(() => {
-    const open = () => setCaptureOpen(true);
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { start?: string; end?: string } | undefined;
+      setCaptureSlot(detail?.start && detail.end ? { start: detail.start, end: detail.end } : null);
+      setCaptureOpen(true);
+    };
     window.addEventListener("tartib:capture", open);
     return () => window.removeEventListener("tartib:capture", open);
   }, []);
@@ -81,31 +87,30 @@ export function AppShell({ children }: { children: ReactNode }) {
     "goto:prayers": () => navigate(GOTO_PATHS["goto:prayers"]),
   });
 
-  const { title, subtitle } = titleFor(pathname);
+  const title = titleFor(pathname);
 
   return (
     <>
       <OfflineBanner />
       <VersionMismatchBanner />
       {mode === "desktop" ? (
-        <DesktopShell
-          title={title}
-          subtitle={subtitle}
-          pathname={pathname}
-          railCollapsed={railCollapsed}
-        >
+        <DesktopShell title={title} pathname={pathname} railCollapsed={railCollapsed}>
           {children}
         </DesktopShell>
       ) : (
-        <MobileShell title={title} subtitle={subtitle} pathname={pathname}>
+        <MobileShell title={title} pathname={pathname}>
           {children}
         </MobileShell>
       )}
       <CaptureSheet
         open={captureOpen || captureFlag}
+        slot={captureSlot}
         onOpenChange={(open) => {
           setCaptureOpen(open);
-          if (!open && captureFlag) navigate(pathname);
+          if (!open) {
+            setCaptureSlot(null);
+            if (captureFlag) navigate(pathname);
+          }
         }}
       />
       <ShortcutsHelp open={helpOpen} onOpenChange={setHelpOpen} />

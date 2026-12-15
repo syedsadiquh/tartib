@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./Button";
+import { SurfacePanel } from "./Surface";
 
 /**
  * ConfirmDialog — one of the two hard confirms in the app (plan 07 §2, §5).
@@ -51,38 +52,42 @@ export function ConfirmDialog({
           data-testid="confirm-dialog"
           className={cn(
             "fixed left-1/2 top-1/2 z-50 w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2",
-            "rounded-panel border border-hairline bg-surface-1 p-4 text-ink shadow-soft focus:outline-none",
+            "text-ink focus:outline-none",
           )}
         >
-          <Dialog.Title className="flex items-center gap-2 text-headline-md text-ink">
-            <AlertTriangle aria-hidden className="size-4 text-warning" />
-            {title}
-          </Dialog.Title>
+          <SurfacePanel radius={22} shadow="soft">
+            <div className="p-4">
+              <Dialog.Title className="flex items-center gap-2 text-headline-md text-ink">
+                <AlertTriangle aria-hidden className="size-4 text-warning" />
+                {title}
+              </Dialog.Title>
 
-          <Dialog.Description
-            data-testid="confirm-consequence"
-            className="mt-2 rounded-card border border-hairline bg-surface-2 px-3 py-2 text-body-md text-ink"
-          >
-            {consequence}
-          </Dialog.Description>
+              <Dialog.Description
+                data-testid="confirm-consequence"
+                className="mt-2 rounded-card border border-hairline bg-surface-2 px-3 py-2 text-body-md text-ink"
+              >
+                {consequence}
+              </Dialog.Description>
 
-          {children ? <div className="mt-3">{children}</div> : null}
+              {children ? <div className="mt-3">{children}</div> : null}
 
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <Dialog.Close asChild>
-              <Button variant="secondary" size="sm">
-                {cancelLabel}
-              </Button>
-            </Dialog.Close>
-            <Button
-              variant={destructive ? "danger" : "primary"}
-              size="sm"
-              loading={loading}
-              onClick={onConfirm}
-            >
-              {confirmLabel}
-            </Button>
-          </div>
+              <div className="mt-4 flex items-center justify-end gap-2">
+                <Dialog.Close asChild>
+                  <Button variant="secondary" size="sm">
+                    {cancelLabel}
+                  </Button>
+                </Dialog.Close>
+                <Button
+                  variant={destructive ? "danger" : "primary"}
+                  size="sm"
+                  loading={loading}
+                  onClick={onConfirm}
+                >
+                  {confirmLabel}
+                </Button>
+              </div>
+            </div>
+          </SurfacePanel>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

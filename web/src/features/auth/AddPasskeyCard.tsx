@@ -76,23 +76,23 @@ export function AddPasskeyCard() {
   return (
     <div
       data-testid="add-passkey-card"
-      className="mx-5 mt-4 flex items-start gap-3 rounded-card border border-hairline bg-surface-1 p-4"
+      className="mx-5 mt-4 flex items-center gap-3 rounded-card border border-hairline bg-surface-1 px-4 py-3"
     >
-      <Fingerprint aria-hidden className="mt-0.5 size-5 text-amber" />
+      <Fingerprint aria-hidden className="size-5 shrink-0 text-amber" />
       <div className="min-w-0 flex-1">
         <p className="text-body-sm font-medium">Add a passkey to this device</p>
         <p className="mt-0.5 text-label-sm text-muted">
           Sign in with Face ID or a fingerprint instead of waiting for an email.
         </p>
-        <Button size="sm" className="mt-3" loading={busy} onClick={add}>
-          Add passkey
-        </Button>
       </div>
+      <Button size="sm" className="shrink-0" loading={busy} onClick={add}>
+        Add passkey
+      </Button>
       <button
         type="button"
         aria-label="Dismiss"
         onClick={dismissCard}
-        className="rounded-control p-1 text-faint hover:text-ink"
+        className="shrink-0 rounded-control p-1 text-faint hover:text-ink"
       >
         <X aria-hidden className="size-4" />
       </button>

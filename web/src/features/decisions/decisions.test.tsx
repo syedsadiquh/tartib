@@ -128,13 +128,12 @@ describe("DecisionsScreen", () => {
     server.use(decisionsHandler([flag("overload")]));
     render(wrap(<DecisionsScreen />));
 
-    expect(await screen.findByText(/FLAGGED/)).toBeInTheDocument();
+    expect(await screen.findByText(/Flagged/)).toBeInTheDocument();
     expect(document.body.textContent).toContain("needs 3h 30m");
     expect(document.body.textContent).toContain("30m short");
 
-    fireEvent.click(screen.getByRole("button", { name: "Show levers" }));
     expect(await screen.findByText(/Push the deadline/)).toBeInTheDocument();
-    expect(screen.getByText(/clears the flag/)).toBeInTheDocument();
+    expect(screen.getByText(/Clears flag/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() =>

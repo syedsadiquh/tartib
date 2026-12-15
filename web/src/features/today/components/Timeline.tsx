@@ -1,11 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { formatTime } from "@/design/components";
 import { BLOCK_STYLES, type BlockKind } from "@/design/blockStyles";
 import { BlockCard, type Block } from "./BlockCard";
 import { ProposalGhost, ghostInterval, originalInterval, type Proposal } from "./ProposalGhost";
+import { assignLanes, laneStyle } from "@/lib/lanes";
 
-const PX_PER_MIN = 1;
+/** The frames scale the day at 56px per hour (0.933px per minute), not 60. */
+const PX_PER_HOUR = 56;
+const PX_PER_MIN = PX_PER_HOUR / 60;
+/** 28px is the frame's prayer-pill height — 30 minutes on this scale. A taller
+ *  floor (36px = 38min) grows short blocks into their neighbours and invents
+ *  overlaps the schedule does not have. */
+const MIN_BLOCK_PX = 28;
 
 /**
  * The vertical day timeline (plan 08 shared building blocks): hour gutter,
@@ -20,6 +28,7 @@ export function Timeline({
   onOpen,
   proposals = [],
   onProposalOpen,
+  action,
 }: {
   blocks: Block[];
   timeZone: string;
@@ -29,6 +38,8 @@ export function Timeline({
   /** Proposal ghosts drawn over the day (WEB-20); empty when overlay is off. */
   proposals?: Proposal[];
   onProposalOpen?: (proposal: Proposal) => void;
+  /** Screen control for the card's header row, right of the legend. */
+  action?: ReactNode;
 }) {
   const starts = blocks.map((b) => new Date(b.start).getTime());
   const ends = blocks.map((b) => new Date(b.end).getTime());
@@ -47,10 +58,11 @@ export function Timeline({
   const rangeEnd = Math.max(rangeStart + 60 * 60_000, ...ends);
   const totalMinutes = Math.max(1, Math.round((rangeEnd - rangeStart) / 60_000));
 
+  // Marks step from the range's own start, not from the epoch: in a half-hour
+  // offset zone (IST, +05:30) an epoch-aligned grid lands on :30 and the day's
+  // first label reads 05:30 for a 05:00 start.
   const hourMarks: number[] = [];
-  for (let t = Math.ceil(rangeStart / 3_600_000) * 3_600_000; t <= rangeEnd; t += 3_600_000) {
-    hourMarks.push(t);
-  }
+  for (let t = rangeStart; t <= rangeEnd; t += 3_600_000) hourMarks.push(t);
 
   const nowOffset = now ? Math.round((now.getTime() - rangeStart) / 60_000) : null;
 
@@ -71,11 +83,12 @@ export function Timeline({
             Next prayer
           </span>
         </div>
+        {action}
       </div>
       <div className="flex gap-2">
         <div
           aria-hidden
-          className="relative w-11 shrink-0 text-right text-label-sm text-muted tabular-nums"
+          className="relative w-14 shrink-0 text-right text-mono-sm text-muted tabular-nums"
           style={{ height: totalMinutes * PX_PER_MIN }}
         >
           {hourMarks.map((t) => (
@@ -93,38 +106,56 @@ export function Timeline({
           style={{
             height: totalMinutes * PX_PER_MIN,
             backgroundImage: "linear-gradient(to bottom, var(--hairline) 1px, transparent 1px)",
-            backgroundSize: `100% ${60 * PX_PER_MIN}px`,
+            backgroundSize: `100% ${PX_PER_HOUR}px`,
           }}
         >
-          {blocks.map((block) => {
-            const top =
-              Math.round((new Date(block.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
-            const height = Math.max(
-              36,
-              Math.round(
-                (new Date(block.end).getTime() - new Date(block.start).getTime()) / 60_000,
-              ) * PX_PER_MIN,
+          {(() => {
+            // Overlapping blocks share the track in lanes, the way a calendar
+            // draws a clash — side by side, not one painted over the other.
+            const lanes = assignLanes(
+              blocks.map((b) => ({
+                start: new Date(b.start).getTime(),
+                end: new Date(b.end).getTime(),
+              })),
             );
-            const kind: BlockKind = block.kind === "pinned" ? "task_chunk" : block.kind;
-            return (
-              <div key={block.id} className="absolute right-0 left-2" style={{ top, height }}>
-                {BLOCK_STYLES[kind].pill ? (
-                  <PrayerPill block={block} timeZone={timeZone} onOpen={onOpen} />
-                ) : (
-                  <BlockCard
-                    block={block}
-                    timeZone={timeZone}
-                    onOpen={onOpen}
-                    className={
-                      kind === "qada"
-                        ? "h-full border border-dashed border-hairline-strong"
-                        : "h-full overflow-hidden rounded-md"
-                    }
-                  />
-                )}
-              </div>
-            );
-          })}
+            return blocks.map((block, blockIndex) => {
+              const top =
+                Math.round((new Date(block.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
+              const height = Math.max(
+                MIN_BLOCK_PX,
+                Math.round(
+                  (new Date(block.end).getTime() - new Date(block.start).getTime()) / 60_000,
+                ) * PX_PER_MIN,
+              );
+              const kind: BlockKind = block.kind === "pinned" ? "task_chunk" : block.kind;
+              return (
+                <div
+                  key={block.id}
+                  className="absolute right-0 left-0"
+                  style={{
+                    top,
+                    height,
+                    ...laneStyle(lanes[blockIndex] ?? { lane: 0, lanes: 1 }, 2),
+                  }}
+                >
+                  {BLOCK_STYLES[kind].pill ? (
+                    <PrayerPill block={block} timeZone={timeZone} onOpen={onOpen} />
+                  ) : (
+                    <BlockCard
+                      block={block}
+                      timeZone={timeZone}
+                      onOpen={onOpen}
+                      className={
+                        kind === "qada"
+                          ? "h-full rounded-card border border-dashed border-hairline-strong"
+                          : "h-full overflow-hidden rounded-card"
+                      }
+                    />
+                  )}
+                </div>
+              );
+            });
+          })()}
           {proposals.flatMap((proposal) => {
             const layers: {
               key: string;
@@ -141,13 +172,13 @@ export function Timeline({
               const top =
                 Math.round((new Date(interval.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
               const height = Math.max(
-                36,
+                MIN_BLOCK_PX,
                 Math.round(
                   (new Date(interval.end).getTime() - new Date(interval.start).getTime()) / 60_000,
                 ) * PX_PER_MIN,
               );
               return (
-                <div key={key} className="absolute right-0 left-2 z-10" style={{ top, height }}>
+                <div key={key} className="absolute right-0 left-0 z-10" style={{ top, height }}>
                   <ProposalGhost
                     proposal={proposal}
                     timeZone={timeZone}
@@ -188,7 +219,7 @@ function PrayerPill({
       type="button"
       onClick={() => onOpen?.(block)}
       disabled={!onOpen}
-      className="flex h-7 w-full items-center justify-between gap-1.5 rounded-full px-2.5 text-label-md font-medium disabled:cursor-default"
+      className="flex h-7 w-full items-center justify-between gap-1.5 rounded-full px-2.5 text-label-lg font-medium disabled:cursor-default"
       style={{
         background: `var(${style.bgVar})`,
         color: `var(${style.colorVar})`,

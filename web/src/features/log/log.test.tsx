@@ -86,9 +86,9 @@ describe("EngineLogScreen", () => {
   it("renders rows with category badges, markers and counts; filter chips round-trip", async () => {
     render(wrap(<EngineLogScreen />));
 
-    expect(await screen.findByText("Gym shrank to 2h")).toBeInTheDocument();
-    expect(screen.getByText("MIN SHRINK")).toBeInTheDocument();
-    expect(screen.getByText("PRAYER")).toBeInTheDocument();
+    expect((await screen.findAllByText("Gym shrank to 2h")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("MIN SHRINK").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("PRAYER").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Shrinks/ })).toHaveTextContent("3");
 
     fireEvent.click(screen.getByRole("button", { name: /Shrinks/ }));
@@ -103,8 +103,8 @@ describe("EngineLogScreen", () => {
 
   it("actor filter sends the server actor param", async () => {
     render(wrap(<EngineLogScreen />));
-    await screen.findByText("Gym shrank to 2h");
-    fireEvent.change(screen.getByLabelText("Actor"), { target: { value: "agent" } });
+    await screen.findAllByText("Gym shrank to 2h");
+    fireEvent.click(screen.getByRole("button", { name: "Agents", pressed: false }));
     await waitFor(() => expect(logUrls.some((u) => u.includes("actor=agent"))).toBe(true));
   });
 

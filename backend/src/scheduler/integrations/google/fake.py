@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from scheduler.clock import now
@@ -27,7 +28,9 @@ class FakeCalendarPort:
         calendars: list[CalendarInfo] | None = None,
         *,
         tz: ZoneInfo | None = None,
+        id_prefix: str = "fake-event",
     ) -> None:
+        self._id_prefix = id_prefix
         self._calendars = {
             item.id: item
             for item in (
@@ -91,6 +94,19 @@ class FakeCalendarPort:
         self.watch_requests: list[dict[str, str]] = []
         #: Channels closed through ``channels.stop``, as ``(channel_id, resource_id)``.
         self.stopped_channels: list[tuple[str, str]] = []
+
+    def adopt_event(self, cal_id: str, event_id: str, ev: EventBody) -> None:
+        """Materialise a DB-referenced event the fake never saw (dev reloads).
+
+        The fake lives in memory, so a `--reload` restarts it empty while the
+        database still holds placements pointing at ids it handed out earlier
+        (`fake-event-1`). Without this, every move of a pre-reload block fails
+        with "The Google event could not be read."
+        """
+        if cal_id not in self._calendars or event_id in self._events.get(cal_id, {}):
+            return
+        etag = "1"
+        self._changed(self._from_body(event_id, etag, ev), cal_id)
 
     def add_calendar(self, calendar: CalendarInfo) -> None:
         """Add or replace a fake calendar without changing existing events."""
@@ -193,7 +209,7 @@ class FakeCalendarPort:
     def insert_event(self, cal_id: str, ev: EventBody) -> EventRef:
         self._before("insert_event")
         self._require_calendar(cal_id)
-        event_id = f"fake-event-{self._next_event_id}"
+        event_id = f"{self._id_prefix}-{self._next_event_id}"
         self._next_event_id += 1
         etag = "1"
         self._changed(self._from_body(event_id, etag, ev), cal_id)
@@ -263,7 +279,10 @@ class FakeCalendarPort:
         return record[0] if record is not None else None
 
 
-_fake_calendar_port = FakeCalendarPort()
+# Dev singleton: ids carry a per-process token so a reloaded server never
+# minted ids that collide with placements a previous process already stored
+# (`placement.google_event_id` is unique).
+_fake_calendar_port = FakeCalendarPort(id_prefix=f"fake-{uuid4().hex[:6]}-event")
 
 
 def get_fake_calendar_port() -> FakeCalendarPort:

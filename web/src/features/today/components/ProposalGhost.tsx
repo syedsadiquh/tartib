@@ -42,12 +42,15 @@ export function ProposalGhost({
   proposal,
   timeZone,
   faded = false,
+  dense = false,
   onOpen,
 }: {
   proposal: Proposal;
   timeZone: string;
   /** The pre-change block: faded (move/resize) or struck through (delete). */
   faded?: boolean;
+  /** Short slots: title only — the time line would clip at true height. */
+  dense?: boolean;
   onOpen?: (proposal: Proposal) => void;
 }) {
   const kind = (
@@ -66,19 +69,25 @@ export function ProposalGhost({
           className="size-3 shrink-0"
           style={{ color: `var(${style.colorVar})` }}
         />
-        <span className={cn("truncate text-label-md font-medium", struck && "line-through")}>
+        <span className={cn("truncate text-label-lg font-medium", struck && "line-through")}>
           {proposal.title}
         </span>
       </span>
-      <span className="block truncate text-label-sm text-muted tabular-nums">
-        {KIND_TAG[proposal.kind]} · {formatTime(interval.start, timeZone)}–
-        {formatTime(interval.end, timeZone)}
-      </span>
+      {!dense ? (
+        <span className="block truncate text-label-sm text-muted tabular-nums">
+          {KIND_TAG[proposal.kind]} · {formatTime(interval.start, timeZone)}–
+          {formatTime(interval.end, timeZone)}
+        </span>
+      ) : null}
     </>
   );
 
+  // Same corner language as the block underneath: prayers are pills, every
+  // other block sits at the card radius. A ghost with square corners reads as
+  // a different kind of object than the block it is proposing.
   const className = cn(
     "flex h-full w-full flex-col overflow-hidden px-1.5 py-1 text-left",
+    style.pill ? "rounded-full" : "rounded-card",
     faded ? "opacity-45" : "border-2 border-dashed bg-surface-1/90",
   );
   const borderStyle = faded ? undefined : { borderColor: `var(${style.colorVar})` };
@@ -131,7 +140,7 @@ export function ProposalToggle({ on, onToggle }: { on: boolean; onToggle: () => 
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-label-md font-medium",
+        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-label-lg font-medium",
         on ? "bg-primary text-on-primary" : "bg-surface-2 text-muted hover:text-ink",
       )}
     >

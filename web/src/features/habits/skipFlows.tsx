@@ -63,7 +63,7 @@ export function SkipUntilSheet({
               aria-pressed={until === pick.value}
               onClick={() => setUntil(pick.value)}
               className={cn(
-                "rounded-full px-3 py-1.5 text-label-md font-medium",
+                "rounded-full px-3 py-1.5 text-label-lg font-medium",
                 until === pick.value
                   ? "bg-primary text-on-primary"
                   : "bg-surface-2 text-muted hover:text-ink",

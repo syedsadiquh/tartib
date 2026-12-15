@@ -50,16 +50,16 @@ export function PrecedenceRail({ pathname, collapsed = false, className }: Prece
       aria-label="Precedence"
       data-testid="precedence-rail"
       className={cn(
-        "max-h-[42vh] min-h-0 overflow-y-auto border-t border-hairline px-3 py-3",
+        "max-h-[42vh] min-h-0 overflow-y-auto border-t border-hairline px-[25px] pt-4 pb-5",
         className,
       )}
     >
       {!collapsed && (
-        <h2 className="mb-2 px-2 font-mono text-mono-sm uppercase tracking-wide text-faint">
+        <h2 className="mb-[10px] font-mono text-mono-sm uppercase tracking-[0.6px] text-muted">
           Priority order
         </h2>
       )}
-      <ol className="flex flex-col gap-1">
+      <ol className="flex flex-col gap-[7px]">
         {order.map((item, index) => {
           const meta = PRECEDENCE_META[item];
           const isHighlighted = item === highlighted;
@@ -71,14 +71,19 @@ export function PrecedenceRail({ pathname, collapsed = false, className }: Prece
               data-item={item}
               data-highlighted={isHighlighted ? "true" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-control px-2 py-1 text-body-sm",
-                isHighlighted ? "bg-surface-2 text-ink" : "text-muted",
-                collapsed && "justify-center px-0",
+                "flex h-[18px] items-center gap-2 text-body-md",
+                isHighlighted ? "font-medium text-ink" : "text-muted",
+                collapsed && "justify-center gap-0",
               )}
             >
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ background: meta?.color ?? "var(--color-muted)" }}
+              />
               <Icon
                 aria-hidden
-                className="size-4 shrink-0"
+                className="size-3.5 shrink-0"
                 style={{ color: meta?.color ?? "var(--color-muted)" }}
               />
               {!collapsed && (
