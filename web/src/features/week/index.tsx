@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Skeleton,
-  formatDuration,
-} from "@/design/components";
+import { Button, EmptyState, ErrorState, Skeleton, formatDuration } from "@/design/components";
 import { useSettings, useTimezone, useWeekStartsOn } from "@/api/hooks/useMe";
 import { useWeek } from "@/api/hooks/useSchedule";
 import { useTasks } from "@/api/hooks/useTasks";
@@ -115,7 +109,7 @@ export function WeekScreen() {
   return (
     <div className="flex w-full flex-col gap-3 px-4 py-4 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
             variant="secondary"
@@ -148,7 +142,7 @@ export function WeekScreen() {
 
       <div className="flex items-start gap-3">
         <details
-          className="w-44 shrink-0 rounded-card border border-hairline bg-surface-1 p-2"
+          className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
           open
         >
           <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
@@ -220,8 +214,11 @@ export function WeekScreen() {
                         {day.deadlines ? ` · ${day.deadlines} due` : ""}
                       </p>
                       {shortMin > 0 ? (
-                        <p className="text-label-sm font-semibold text-danger">
-                          FLAGGED: {formatDuration(shortMin, { compact: true })} short
+                        <p
+                          className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
+                          title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
+                        >
+                          FLAGGED: {formatDuration(shortMin, { compact: true })}
                         </p>
                       ) : null}
                     </header>
@@ -252,7 +249,7 @@ export function WeekScreen() {
                             range.start) *
                           PX_PER_MIN;
                         const height = Math.max(
-                          26,
+                          38,
                           (minutesOfDay(block.end, timeZone) -
                             minutesOfDay(block.start, timeZone)) *
                             PX_PER_MIN,
