@@ -7,24 +7,21 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  LongPress,
   Section,
   Skeleton,
   StreakDots,
   formatDuration,
   type StreakDay,
 } from "@/design/components";
-import {
-  useDeleteHabit,
-  useLogHabit,
-  useReactivateHabit,
-  useSkipHabit,
-} from "@/api/hooks/useHabitActions";
+import { useDeleteHabit, useLogHabit, useSkipHabit } from "@/api/hooks/useHabitActions";
 import { useHabits } from "@/api/hooks/useHabits";
 import { useSettings, useTimezone } from "@/api/hooks/useMe";
 import { dayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import type { components } from "@/api/schema";
 import { HabitEditor } from "./HabitEditor";
+import { ReactivateSheet, SkipUntilSheet } from "./skipFlows";
 
 export type Habit = components["schemas"]["HabitOut"];
 
@@ -64,6 +61,9 @@ function statusLine(habit: Habit): { text: string; tone: "ok" | "warn" | "danger
   if (habit.skip_warning || habit.consecutive_skips >= 2) {
     return { text: "one more ends the streak", tone: "danger" };
   }
+  if (habit.consecutive_skips === 1 && !habit.skip_warning) {
+    return { text: `skipped recently · streak held at ${habit.streak_current}`, tone: "ok" };
+  }
   if (habit.compressions_this_week > 0) {
     return { text: `compressed ${habit.compressions_this_week}× this week`, tone: "warn" };
   }
@@ -83,9 +83,10 @@ export function HabitsScreen() {
   const logHabit = useLogHabit();
   const skipHabit = useSkipHabit();
   const remove = useDeleteHabit();
-  const reactivate = useReactivateHabit();
   const [editor, setEditor] = useState<{ habit: Habit | null; key: string } | null>(null);
   const [toDelete, setToDelete] = useState<Habit | null>(null);
+  const [skipUntilHabit, setSkipUntilHabit] = useState<Habit | null>(null);
+  const [reactivateHabit, setReactivateHabit] = useState<Habit | null>(null);
 
   if (habits.isLoading) return <Skeleton lines={6} className="p-4" />;
   if (habits.isError || !habits.data) {
@@ -131,91 +132,107 @@ export function HabitsScreen() {
                 const todayState = habit.today?.occurrence_state;
                 return (
                   <Card key={habit.id}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-title-sm font-semibold text-ink">
-                          {habit.name}
-                        </p>
-                        <p
-                          className="text-label-sm tracking-[0.35em] text-muted"
-                          aria-label={`Due ${habit.weekdays.join(", ")}`}
-                        >
-                          {DAY_LETTERS.map((letter, i) => (
-                            <span
-                              key={i}
-                              className={
-                                habit.weekdays.includes(i + 1) ? "font-bold text-ink" : undefined
+                    <LongPress onLongPress={() => setSkipUntilHabit(habit)}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-title-sm font-semibold text-ink">
+                            {habit.name}
+                          </p>
+                          <p
+                            className="text-label-sm tracking-[0.35em] text-muted"
+                            aria-label={`Due ${habit.weekdays.join(", ")}`}
+                          >
+                            {DAY_LETTERS.map((letter, i) => (
+                              <span
+                                key={i}
+                                className={
+                                  habit.weekdays.includes(i + 1) ? "font-bold text-ink" : undefined
+                                }
+                              >
+                                {letter}
+                              </span>
+                            ))}
+                          </p>
+                        </div>
+                        <StreakDots
+                          days={streakDays(habit, timeZone)}
+                          label={`${habit.name} last 7 days`}
+                        />
+                      </div>
+                      <p className="mt-1 text-body-sm text-muted">
+                        {habit.is_hard ? (
+                          <>never compressible</>
+                        ) : (
+                          <>
+                            {formatDuration(habit.ideal_min, { compact: true })} → min{" "}
+                            {formatDuration(habit.min_min, { compact: true })}
+                          </>
+                        )}{" "}
+                        · {habit.not_before.slice(0, 5)}–{habit.not_after.slice(0, 5)}
+                        {habit.ideal_time ? ` · ideal ${habit.ideal_time.slice(0, 5)}` : ""} ·{" "}
+                        {habit.streak_current}d streak
+                      </p>
+                      <p
+                        className={cn(
+                          "mt-1 text-label-sm font-medium",
+                          status.tone === "danger"
+                            ? "text-danger"
+                            : status.tone === "warn"
+                              ? "text-warning"
+                              : "text-muted",
+                        )}
+                      >
+                        {status.text}
+                        {habit.consecutive_skips >= 2 ? (
+                          <span className="ml-1.5 rounded-full bg-danger/15 px-1.5 py-px text-label-sm font-semibold text-danger">
+                            1 left
+                          </span>
+                        ) : null}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {todayState === "done" ? (
+                          <span className="text-label-sm text-muted">Done today</span>
+                        ) : todayState === "skipped" ? (
+                          <span className="text-label-sm text-muted">Skipped today</span>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => logHabit.mutate({ habitId: habit.id, done: true })}
+                            >
+                              Tick
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                skipHabit.mutate({ habitId: habit.id, scope: "today" })
                               }
                             >
-                              {letter}
-                            </span>
-                          ))}
-                        </p>
+                              Skip
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setSkipUntilHabit(habit)}
+                            >
+                              Skip until…
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditor({ habit, key: habit.id })}
+                        >
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setToDelete(habit)}>
+                          Delete
+                        </Button>
                       </div>
-                      <StreakDots
-                        days={streakDays(habit, timeZone)}
-                        label={`${habit.name} last 7 days`}
-                      />
-                    </div>
-                    <p className="mt-1 text-body-sm text-muted">
-                      {habit.is_hard ? (
-                        <>never compressible</>
-                      ) : (
-                        <>
-                          {formatDuration(habit.ideal_min, { compact: true })} → min{" "}
-                          {formatDuration(habit.min_min, { compact: true })}
-                        </>
-                      )}{" "}
-                      · {habit.not_before.slice(0, 5)}–{habit.not_after.slice(0, 5)}
-                      {habit.ideal_time ? ` · ideal ${habit.ideal_time.slice(0, 5)}` : ""} ·{" "}
-                      {habit.streak_current}d streak
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-label-sm font-medium",
-                        status.tone === "danger"
-                          ? "text-danger"
-                          : status.tone === "warn"
-                            ? "text-warning"
-                            : "text-muted",
-                      )}
-                    >
-                      {status.text}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {todayState === "done" ? (
-                        <span className="text-label-sm text-muted">Done today</span>
-                      ) : todayState === "skipped" ? (
-                        <span className="text-label-sm text-muted">Skipped today</span>
-                      ) : (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => logHabit.mutate({ habitId: habit.id, done: true })}
-                          >
-                            Tick
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => skipHabit.mutate({ habitId: habit.id, scope: "today" })}
-                          >
-                            Skip
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditor({ habit, key: habit.id })}
-                      >
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setToDelete(habit)}>
-                        Delete
-                      </Button>
-                    </div>
+                    </LongPress>
                   </Card>
                 );
               })}
@@ -238,11 +255,7 @@ export function HabitsScreen() {
                       · best streak {habit.streak_best}d · ended {habit.ended_at ?? ""}
                     </span>
                   </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => reactivate.mutate({ habitId: habit.id, start: "today" })}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => setReactivateHabit(habit)}>
                     Reactivate
                   </Button>
                 </div>
@@ -288,6 +301,17 @@ export function HabitsScreen() {
       {editor ? (
         <HabitEditor key={editor.key} habit={editor.habit} open onClose={() => setEditor(null)} />
       ) : null}
+
+      <SkipUntilSheet
+        habit={skipUntilHabit}
+        open={skipUntilHabit !== null}
+        onClose={() => setSkipUntilHabit(null)}
+      />
+      <ReactivateSheet
+        habit={reactivateHabit}
+        open={reactivateHabit !== null}
+        onClose={() => setReactivateHabit(null)}
+      />
 
       <ConfirmDialog
         open={toDelete !== null}
