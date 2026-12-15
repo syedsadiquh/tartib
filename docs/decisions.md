@@ -1799,3 +1799,39 @@ nothing and the acceptance check would silently 404.
 3. **Both themes render at once**, each panel carrying its own `data-theme`, because the token
    sets are declared as attribute selectors rather than only on `:root`. That is what makes the
    "in both themes" check one page instead of a toggle.
+## D-99 — M7 screens are re-aligned to the frames: squircle path fixed, shell given a third column · PROPOSED (2026-12-15)
+
+The M7 screens rendered every datum the frames show but did not read as the design. Reading the
+file through the Desktop Bridge (`VDFIHVMkkpmBmqIW6Se1uf`, 19 screen frames) gave the following,
+all of which are now code:
+
+1. **The squircle path was walking two corners backwards.** The frames do specify continuous
+   corners (`cornerSmoothing` 0 on every node, but a 22px radius reads fuller than a circular
+   arc), so the superellipse clip is right; the bug was the arc order. The bottom-left and
+   top-left arc sweeps ran against the path direction, replacing each corner with a diagonal
+   chord — a self-intersecting loop that still fills, so it survived as "corners look wrong"
+   rather than missing geometry. `squirclePath` is now exported and `surface.test.ts` asserts
+   that no long segment is diagonal, that every arc closes on the edge, and that the corner sits
+   within 0.25r of the corner point (a circular arc stays 0.293r away).
+2. **Panels are two nested squircles, so padding belongs inside the clip.** `SurfacePanel`'s
+   `className` now lands on the inner surface and `outerClassName` on the wrapper (width, grid
+   placement, `max-height`). Padding on the wrapper put content outside the clipped shape.
+3. **`drop-shadow()` takes no spread.** The old filter string `drop-shadow(0 4px 18px -4px …)` is
+   invalid CSS and was silently dropped, which is why panels looked flat next to the frames. The
+   panels' shadows are measured: 18px tiles `0 4 18 @0.22`, 22px panels `0 8 30 @0.28`.
+4. **The shell is three columns, not two.** Every frame runs rail · main column (header over its
+   own scroll area) · full-height context panel that starts level with the header. The desktop
+   shell now renders the aside, and screens portal their context content into it through
+   `shell/ShellSlots.tsx` (`ShellAside`, `ShellHeaderSubtitle`), so the second line of the header
+   — the date, what is left, how many habits need you — is the screen's data inside the header
+   panel instead of a stray paragraph above the stat tiles.
+5. **Rail 220, context panel 340.** The Today frame is drawn at 240/320; all six other screen
+   frames are 220/340 and plan 07 §3.2 has said 220 since WEB-03, so Today's rail width is that
+   frame's drift. The rail also loses the `PLAN`/`ANCHOR` headings the frames do not have, gains
+   the theme toggle the frame draws, and routes `/log` as "Engine log".
+6. **The rail's priority block and the context card use label-small caps, not headlines**, and
+   stat values are 22/33 JetBrains Mono Bold as drawn — one step above `--text-mono-lg` (18/22),
+   which stays the value for inline numerals. If the sheet is meant to carry that size, it is a
+   missing level in `tokens.ts`, not a token this pass invents.
+7. **Scrollbars are styled to disappear.** The frames draw none; a bright OS scrollbar down the
+   day column reads as chrome the design does not have.
