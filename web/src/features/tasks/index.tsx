@@ -14,6 +14,7 @@ import {
 import { useDeferTask } from "@/api/hooks/useDeferTask";
 import { useDeleteTask, useSetTaskState } from "@/api/hooks/useTaskActions";
 import { useTasks } from "@/api/hooks/useTasks";
+import { useCalendars } from "@/api/hooks/useCapture";
 import { useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
@@ -50,6 +51,10 @@ export function TasksScreen() {
   const now = new Date();
 
   const tasks = useTasks({ tab, q: query || undefined });
+  const calendars = useCalendars();
+  const calendarNames = new Map(
+    (Array.isArray(calendars.data) ? calendars.data : []).map((c) => [c.id, c.summary]),
+  );
   const setState = useSetTaskState();
   const defer = useDeferTask();
   const remove = useDeleteTask();
@@ -199,8 +204,8 @@ export function TasksScreen() {
                 {section.title}
               </h2>
             ) : null}
-            <div className="hidden md:block">
-              <table className="w-full text-body-sm">
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[860px] text-body-sm">
                 <thead>
                   <tr className="border-b border-hairline text-left text-label-sm text-muted">
                     <th className="w-8 py-1">
@@ -224,6 +229,9 @@ export function TasksScreen() {
                     <TaskRow
                       key={task.id}
                       task={task}
+                      calendarName={
+                        task.calendar_id ? calendarNames.get(task.calendar_id) : undefined
+                      }
                       now={now}
                       timeZone={timeZone}
                       selected={selected.has(task.id)}
@@ -268,6 +276,7 @@ function deadlineClass(task: Task, now: Date): string {
 
 function TaskRow({
   task,
+  calendarName,
   now,
   timeZone,
   selected,
@@ -278,6 +287,7 @@ function TaskRow({
   onDelete,
 }: {
   task: Task;
+  calendarName?: string;
   now: Date;
   timeZone: string;
   selected: boolean;
@@ -322,8 +332,8 @@ function TaskRow({
         {task.est_min != null ? formatDuration(task.est_min, { compact: true }) : "—"}
       </td>
       <td>{task.priority_key ?? "—"}</td>
-      <td className="text-muted">
-        {task.calendar_id ?? "—"}
+      <td className="max-w-44 truncate text-muted" title={task.calendar_id ?? undefined}>
+        {calendarName ?? (task.calendar_id ? `${task.calendar_id.slice(0, 8)}…` : "—")}
         {task.calendar_inferred ? " (auto)" : ""}
       </td>
       <td className={cn("tabular-nums", deadlineClass(task, now))}>

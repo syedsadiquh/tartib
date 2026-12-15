@@ -168,3 +168,23 @@ export function useDeleteTask() {
     },
   });
 }
+
+/**
+ * Create a task from the capture sheet. Missing est/priority/calendar are
+ * allowed: the task lands in the inbox with gates the list screen surfaces.
+ */
+export function useCreateTask() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshSchedule();
+
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["TaskIn"]) =>
+      unwrap(await api.POST("/api/v1/tasks", { body }), "POST /tasks"),
+    onSuccess: (data) => {
+      // Create returns the task itself (no undo envelope); the sheet closes
+      // and the refreshed lists show the new row in the inbox.
+      queryClient.setQueryData(qk.task(data.id), data);
+      refresh([qk.tasks(), qk.task(data.id)]);
+    },
+  });
+}

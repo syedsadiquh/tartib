@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { CaptureSheet } from "@/features/capture/CaptureSheet";
 import { DesktopShell } from "./DesktopShell";
 import { MobileShell } from "./MobileShell";
 import { OfflineBanner } from "./OfflineBanner";
@@ -39,6 +40,8 @@ const subscribePopState = (onChange: () => void) => {
 
 const readPaletteFlag = () => new URLSearchParams(window.location.search).get("palette") === "1";
 
+const readCaptureFlag = () => new URLSearchParams(window.location.search).get("capture") === "1";
+
 function titleFor(pathname: string): { title: string; subtitle?: string } {
   const match = NAV_ITEMS.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
@@ -55,6 +58,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [flagDismissed, setFlagDismissed] = useState(false);
   const flagOpen = useSyncExternalStore(subscribePopState, readPaletteFlag, () => false);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const captureFlag = useSyncExternalStore(subscribePopState, readCaptureFlag, () => false);
+
+  // The tasks list's "+ New task" and the palette's capture action dispatch
+  // this event; the shell owns the one capture sheet instance.
+  useEffect(() => {
+    const open = () => setCaptureOpen(true);
+    window.addEventListener("tartib:capture", open);
+    return () => window.removeEventListener("tartib:capture", open);
+  }, []);
 
   useShortcuts({
     palette: () => setPaletteOpen(true),
@@ -88,6 +101,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </MobileShell>
       )}
+      <CaptureSheet
+        open={captureOpen || captureFlag}
+        onOpenChange={(open) => {
+          setCaptureOpen(open);
+          if (!open && captureFlag) navigate(pathname);
+        }}
+      />
       <ShortcutsHelp open={helpOpen} onOpenChange={setHelpOpen} />
       <Palette
         open={paletteOpen || (flagOpen && !flagDismissed)}
