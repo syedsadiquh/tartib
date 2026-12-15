@@ -172,7 +172,7 @@ export function SettingsScreen() {
         };
 
   return (
-    <div className="p-4">
+    <div className="pb-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <span />
         <p

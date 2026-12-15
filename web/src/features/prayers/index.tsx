@@ -20,6 +20,7 @@ import { usePrayers, usePrayersWeek } from "@/api/hooks/usePrayers";
 import { fmtDay, todayKey } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import type { components } from "@/api/schema";
+import { ShellAside, ShellHeaderSubtitle } from "@/shell/ShellSlots";
 
 export type Prayer = components["schemas"]["PrayerOut"];
 type PrayerConfig = {
@@ -148,12 +149,12 @@ export function PrayersScreen() {
   };
 
   return (
-    <div className="flex w-full flex-col gap-4 p-4">
+    <div className="flex w-full flex-col gap-4 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body-sm text-muted">
+        <ShellHeaderSubtitle>
           {locationName ?? "Location not set"} · method {String(methodId ?? "—")} · {timeZone}
           {!prayersFirst ? " · tasks may hold a prayer slot (check precedence)" : ""}
-        </p>
+        </ShellHeaderSubtitle>
         <Link
           href="/settings"
           className="inline-flex h-8 items-center rounded-full border border-hairline bg-surface-2 px-3.5 text-label-lg font-semibold text-ink hover:bg-surface-3"
@@ -202,157 +203,157 @@ export function PrayersScreen() {
         </section>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card className="p-4">
-            <section aria-label="Today's prayers">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-                  Today · {fmtDay(day.data.date, timeZone)}
-                </h2>
-                <p className="font-mono text-mono-sm text-muted tabular-nums">
-                  {day.data.prayers.filter((p) => p.state !== "qada").length} daily
-                  {day.data.prayers.some((p) => p.state === "qada")
-                    ? ` · ${day.data.prayers.filter((p) => p.state === "qada").length} qada owed`
-                    : ""}
-                </p>
-              </div>
-              {day.data.prayers.length === 0 ? (
-                <EmptyState
-                  title="No prayers today"
-                  body="Prayer instances are generated for the planning window; check the location in prayer settings."
-                />
-              ) : (
-                <ul className="mt-2 flex flex-col gap-1.5">
-                  {day.data.prayers.map((prayer) => {
-                    const config = configs.get(prayer.name);
-                    const tag = tagFor(prayer, config);
-                    return (
-                      <li key={prayer.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelected(prayer)}
-                          data-next={prayer.next || undefined}
-                          className={cn(
-                            "flex w-full items-center justify-between gap-2 rounded-card border border-hairline bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3",
-                            prayer.next && "border-primary/60 bg-primary/10 hover:bg-primary/10",
-                            prayer.state === "qada" &&
-                              "border-dashed border-[var(--prayer)] bg-transparent hover:bg-surface-2",
-                          )}
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-body-md font-medium text-ink">
-                              {prayer.label}
-                            </span>
-                            <span
-                              className={cn(
-                                "block truncate text-label-sm text-muted",
-                                prayer.next && "text-primary",
-                                prayer.state === "qada" && "text-warning",
-                              )}
-                            >
-                              {statusText(prayer, config, timeZone)}
-                            </span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            {tag ? (
-                              <span
-                                className={cn(
-                                  "rounded-full px-1.5 py-px text-label-sm",
-                                  prayer.state === "qada"
-                                    ? "border border-dashed border-[var(--prayer)] text-muted"
-                                    : "bg-surface-2 text-muted",
-                                )}
-                              >
-                                {tag}
-                              </span>
-                            ) : null}
-                            <span
-                              className={cn(
-                                "font-mono text-mono-md font-semibold text-ink tabular-nums",
-                                prayer.next && "text-primary",
-                                prayer.state === "qada" && "text-warning",
-                              )}
-                            >
-                              {formatTime(prayer.anchor, timeZone)}
-                            </span>
-                            <span className="text-label-sm text-muted tabular-nums">
-                              {config?.duration_min
-                                ? formatDuration(config.duration_min, { compact: true })
-                                : ""}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </Card>
-
-          {week.data?.days.length ? (
-            <Card className="p-4">
-              <section aria-label="Next 7 days">
-                <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-                  Next 7 days
-                </h2>
-                <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
-                  {week.data.days.map((d) => {
-                    const pick = (name: string) =>
-                      d.prayers.find((p) => p.name.toLowerCase() === name);
-                    const fajr = pick("fajr");
-                    const midday = pick("jummah") ?? pick("dhuhr");
-                    const maghrib = pick("maghrib");
-                    const isFriday = Boolean(pick("jummah"));
-                    const line = (
-                      key: string,
-                      initial: string,
-                      prayer: (typeof d.prayers)[number] | undefined,
-                    ) =>
-                      prayer ? (
-                        <li
-                          key={key}
-                          className="flex justify-between gap-1.5 font-mono text-mono-sm text-muted tabular-nums"
-                        >
-                          <span>{initial}</span>
-                          <span>{formatTime(prayer.anchor, timeZone)}</span>
-                        </li>
-                      ) : null;
-                    return (
-                      <div
-                        key={d.date}
+      <div className="flex min-w-0 flex-col gap-4">
+        <Card className="p-4">
+          <section aria-label="Today's prayers">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+                Today · {fmtDay(day.data.date, timeZone)}
+              </h2>
+              <p className="font-mono text-mono-sm text-muted tabular-nums">
+                {day.data.prayers.filter((p) => p.state !== "qada").length} daily
+                {day.data.prayers.some((p) => p.state === "qada")
+                  ? ` · ${day.data.prayers.filter((p) => p.state === "qada").length} qada owed`
+                  : ""}
+              </p>
+            </div>
+            {day.data.prayers.length === 0 ? (
+              <EmptyState
+                title="No prayers today"
+                body="Prayer instances are generated for the planning window; check the location in prayer settings."
+              />
+            ) : (
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {day.data.prayers.map((prayer) => {
+                  const config = configs.get(prayer.name);
+                  const tag = tagFor(prayer, config);
+                  return (
+                    <li key={prayer.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(prayer)}
+                        data-next={prayer.next || undefined}
                         className={cn(
-                          "w-24 shrink-0 rounded-card border border-hairline bg-surface-2 p-2.5",
-                          isFriday && "border-warning/50 bg-warning/10",
+                          "flex w-full items-center justify-between gap-2 rounded-card border border-hairline bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3",
+                          prayer.next && "border-primary/60 bg-primary/10 hover:bg-primary/10",
+                          prayer.state === "qada" &&
+                            "border-dashed border-[var(--prayer)] bg-transparent hover:bg-surface-2",
                         )}
                       >
-                        <p
-                          className={cn(
-                            "text-label-sm font-semibold",
-                            isFriday ? "text-warning" : "text-ink",
-                          )}
-                        >
-                          {fmtDay(d.date, timeZone)}
-                        </p>
-                        <ul className="mt-1 flex flex-col gap-0.5">
-                          {line("fajr", "F", fajr)}
-                          {line(
-                            "midday",
-                            midday?.name.toLowerCase() === "jummah" ? "Jummah" : "D",
-                            midday,
-                          )}
-                          {line("maghrib", "M", maghrib)}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            </Card>
-          ) : null}
-        </div>
+                        <span className="min-w-0">
+                          <span className="block truncate text-body-md font-medium text-ink">
+                            {prayer.label}
+                          </span>
+                          <span
+                            className={cn(
+                              "block truncate text-label-sm text-muted",
+                              prayer.next && "text-primary",
+                              prayer.state === "qada" && "text-warning",
+                            )}
+                          >
+                            {statusText(prayer, config, timeZone)}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {tag ? (
+                            <span
+                              className={cn(
+                                "rounded-full px-1.5 py-px text-label-sm",
+                                prayer.state === "qada"
+                                  ? "border border-dashed border-[var(--prayer)] text-muted"
+                                  : "bg-surface-2 text-muted",
+                              )}
+                            >
+                              {tag}
+                            </span>
+                          ) : null}
+                          <span
+                            className={cn(
+                              "font-mono text-mono-md font-semibold text-ink tabular-nums",
+                              prayer.next && "text-primary",
+                              prayer.state === "qada" && "text-warning",
+                            )}
+                          >
+                            {formatTime(prayer.anchor, timeZone)}
+                          </span>
+                          <span className="text-label-sm text-muted tabular-nums">
+                            {config?.duration_min
+                              ? formatDuration(config.duration_min, { compact: true })
+                              : ""}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </Card>
 
+        {week.data?.days.length ? (
+          <Card className="p-4">
+            <section aria-label="Next 7 days">
+              <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+                Next 7 days
+              </h2>
+              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+                {week.data.days.map((d) => {
+                  const pick = (name: string) =>
+                    d.prayers.find((p) => p.name.toLowerCase() === name);
+                  const fajr = pick("fajr");
+                  const midday = pick("jummah") ?? pick("dhuhr");
+                  const maghrib = pick("maghrib");
+                  const isFriday = Boolean(pick("jummah"));
+                  const line = (
+                    key: string,
+                    initial: string,
+                    prayer: (typeof d.prayers)[number] | undefined,
+                  ) =>
+                    prayer ? (
+                      <li
+                        key={key}
+                        className="flex justify-between gap-1.5 font-mono text-mono-sm text-muted tabular-nums"
+                      >
+                        <span>{initial}</span>
+                        <span>{formatTime(prayer.anchor, timeZone)}</span>
+                      </li>
+                    ) : null;
+                  return (
+                    <div
+                      key={d.date}
+                      className={cn(
+                        "w-24 shrink-0 rounded-card border border-hairline bg-surface-2 p-2.5",
+                        isFriday && "border-warning/50 bg-warning/10",
+                      )}
+                    >
+                      <p
+                        className={cn(
+                          "text-label-sm font-semibold",
+                          isFriday ? "text-warning" : "text-ink",
+                        )}
+                      >
+                        {fmtDay(d.date, timeZone)}
+                      </p>
+                      <ul className="mt-1 flex flex-col gap-0.5">
+                        {line("fajr", "F", fajr)}
+                        {line(
+                          "midday",
+                          midday?.name.toLowerCase() === "jummah" ? "Jummah" : "D",
+                          midday,
+                        )}
+                        {line("maghrib", "M", maghrib)}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </Card>
+        ) : null}
+      </div>
+
+      <ShellAside label="Prayers context">
         <div className="flex flex-col gap-4">
           <Card>
             <Section title="Priority #2 · Immovable">
@@ -449,7 +450,7 @@ export function PrayersScreen() {
             </p>
           </div>
         </div>
-      </div>
+      </ShellAside>
 
       <Sheet
         open={selected !== null}

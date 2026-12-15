@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { IconButton } from "./IconButton";
-import { SquirclePanel } from "./Squircle";
+import { SurfacePanel } from "./Surface";
 
 /**
  * Sheet — Radix Dialog, `side="right"` on desktop and `"bottom"` on mobile
@@ -120,10 +120,11 @@ export function Sheet({
               : undefined
           }
         >
-          <SquirclePanel
+          <SurfacePanel
             radius={side === "bottom" ? { topLeft: 22, topRight: 22 } : 22}
             shadow="soft"
-            className="flex min-h-0 flex-1 flex-col"
+            outerClassName="flex min-h-0 flex-1 flex-col"
+            className="min-h-0 flex-1"
           >
             {side === "bottom" ? (
               <div
@@ -161,7 +162,7 @@ export function Sheet({
                 {footer}
               </footer>
             ) : null}
-          </SquirclePanel>
+          </SurfacePanel>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

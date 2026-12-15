@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { SHORTCUTS, formatCombo } from "./shortcuts";
-import { SquirclePanel } from "@/design/components";
+import { SurfacePanel } from "@/design/components";
 
 /**
  * The `?` help sheet (WEB-03). Lists every binding from the one table the
@@ -27,7 +27,7 @@ export function ShortcutsHelp({
           data-testid="shortcuts-help"
           className="fixed left-1/2 top-1/2 z-50 w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2"
         >
-          <SquirclePanel radius={22}>
+          <SurfacePanel radius={22}>
             <div className="p-5">
               <Dialog.Title className="text-title-sm font-semibold">
                 Keyboard shortcuts
@@ -63,7 +63,7 @@ export function ShortcutsHelp({
                 ))}
               </div>
             </div>
-          </SquirclePanel>
+          </SurfacePanel>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

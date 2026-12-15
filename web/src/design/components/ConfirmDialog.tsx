@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./Button";
-import { SquirclePanel } from "./Squircle";
+import { SurfacePanel } from "./Surface";
 
 /**
  * ConfirmDialog — one of the two hard confirms in the app (plan 07 §2, §5).
@@ -55,7 +55,7 @@ export function ConfirmDialog({
             "text-ink focus:outline-none",
           )}
         >
-          <SquirclePanel radius={22} shadow="soft">
+          <SurfacePanel radius={22} shadow="soft">
             <div className="p-4">
               <Dialog.Title className="flex items-center gap-2 text-headline-md text-ink">
                 <AlertTriangle aria-hidden className="size-4 text-warning" />
@@ -87,7 +87,7 @@ export function ConfirmDialog({
                 </Button>
               </div>
             </div>
-          </SquirclePanel>
+          </SurfacePanel>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -122,9 +122,19 @@ describe("AppShell at 1280px", () => {
     expect(await screen.findByTestId("rail")).toBeInTheDocument();
     expect(screen.queryByTestId("tab-bar")).not.toBeInTheDocument();
     expect(screen.getByTestId("desktop-shell")).toBeInTheDocument();
-    // The rail's grouping, which the tab bar does not have.
-    expect(screen.getByRole("heading", { name: "Plan" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Anchor" })).toBeInTheDocument();
+    // One flat list, in the frames' order — the design has no group headings.
+    const links = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(links).toEqual([
+      "Today",
+      "Week",
+      "Tasks",
+      "Habits",
+      "Prayers",
+      "Insights",
+      "Engine log",
+      "Decisions",
+      "Settings",
+    ]);
   });
 
   it("shows the precedence order the settings payload carries", async () => {

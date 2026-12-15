@@ -225,6 +225,7 @@ export function ReviewPanel({
                 <Checkbox
                   checked={!unchecked.has(change.id)}
                   onCheckedChange={(checked) => toggle(change, checked === true)}
+                  hideLabel
                   label={`${KIND_LABEL[change.kind]} ${change.title}`}
                 />
                 <button

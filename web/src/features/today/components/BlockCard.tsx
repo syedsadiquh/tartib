@@ -47,7 +47,24 @@ export function BlockCard({
     <article
       data-testid="block-card"
       data-kind={block.kind}
-      className={cn("flex w-full items-stretch gap-2 text-left", className)}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen ? () => onOpen(block) : undefined}
+      onKeyDown={
+        onOpen
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onOpen(block);
+              }
+            }
+          : undefined
+      }
+      className={cn(
+        "flex w-full items-stretch gap-2 text-left",
+        onOpen && "cursor-pointer",
+        className,
+      )}
       style={{ background: `var(${style.bgVar})` }}
     >
       <span
@@ -62,17 +79,9 @@ export function BlockCard({
             className="size-3.5 shrink-0"
             style={{ color: `var(${style.colorVar})` }}
           />
-          {onOpen ? (
-            <button
-              type="button"
-              onClick={() => onOpen(block)}
-              className="truncate text-body-sm font-medium text-foreground hover:underline"
-            >
-              {block.title}
-            </button>
-          ) : (
-            <span className="truncate text-body-sm font-medium text-foreground">{block.title}</span>
-          )}
+          <span className="min-w-0 truncate text-body-sm font-medium text-foreground">
+            {block.title}
+          </span>
           {block.pinned ? (
             <span className="inline-flex items-center gap-0.5 text-label-sm text-muted">
               <Pin aria-hidden className="size-3" /> pinned
@@ -91,11 +100,12 @@ export function BlockCard({
           {flagged ? (
             <span className="text-label-sm font-semibold text-danger">FLAGGED</span>
           ) : null}
-          {!footerTime ? (
-            <span className="ml-auto shrink-0 text-label-sm text-muted tabular-nums">
-              {dense
-                ? formatDuration(block.minutes, { compact: true })
-                : `${formatTime(block.start, timeZone)}–${formatTime(block.end, timeZone)}`}
+          {/* Short slots (dense) show the title alone: at half a week column —
+              which is what a lane gives an overlapping block — a title plus a
+              duration only ellipsises both. */}
+          {!footerTime && !dense ? (
+            <span className="ml-auto shrink-0 text-label-sm whitespace-nowrap text-muted tabular-nums">
+              {`${formatTime(block.start, timeZone)}–${formatTime(block.end, timeZone)}`}
             </span>
           ) : null}
         </div>
@@ -115,7 +125,15 @@ export function BlockCard({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-1 pr-1">{actions}</div> : null}
+      {actions ? (
+        <div
+          className="flex shrink-0 items-center gap-1 pr-1"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {actions}
+        </div>
+      ) : null}
     </article>
   );
 }

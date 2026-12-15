@@ -16,6 +16,7 @@ import { useTasks } from "@/api/hooks/useTasks";
 import { useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ShellHeaderSubtitle } from "@/shell/ShellSlots";
 import { groupTasks, isOverdue, tomorrowIso, type Task } from "./grouping";
 
 const TABS = [
@@ -113,14 +114,14 @@ export function TasksScreen() {
                     : undefined;
 
   return (
-    <div className="flex w-full flex-col gap-4 p-4">
+    <div className="flex w-full flex-col gap-4 pb-4">
       <Card className="p-4">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-body-sm text-muted">
+            <ShellHeaderSubtitle>
               {counts.inbox} inbox · {counts.scheduled} scheduled · {counts.overdue} overdue ·{" "}
               {counts.backlog} backlog
-            </p>
+            </ShellHeaderSubtitle>
             <div className="ml-auto flex items-center gap-2">
               <input
                 ref={searchRef}
@@ -150,7 +151,7 @@ export function TasksScreen() {
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-label-md font-medium whitespace-nowrap transition-colors",
+                    "rounded-full px-3 py-1.5 text-label-lg font-medium whitespace-nowrap transition-colors",
                     tab === t.id
                       ? "bg-surface-3 text-ink"
                       : t.id === "overdue"
@@ -194,69 +195,95 @@ export function TasksScreen() {
               body="Nothing matches this filter. Capture something new or pick another tab."
             />
           ) : (
-            <div className="flex flex-col gap-5">
-              {sections.map((section, sectionIdx) => (
-                <section
-                  key={section.title || tab}
-                  aria-label={section.title || "Tasks"}
-                  className="flex flex-col gap-1"
-                >
-                  {section.title ? (
-                    <h2
-                      className={cn(
-                        "flex items-baseline gap-2 text-label-sm font-semibold tracking-[0.6px] uppercase",
-                        section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
-                      )}
-                    >
-                      {section.title}
-                      <span className="tabular-nums opacity-70">· {section.tasks.length}</span>
-                    </h2>
-                  ) : null}
-                  <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[640px] border-separate border-spacing-x-0 border-spacing-y-1.5 text-body-sm">
-                      {sectionIdx === 0 ? (
-                        <thead>
-                          <tr className="text-left text-label-sm text-muted">
-                            <th className="w-8 py-1">
-                              <span className="sr-only">Select</span>
-                            </th>
-                            <th className="py-1">Task</th>
-                            <th>Subject</th>
-                            <th>Est</th>
-                            <th>Priority</th>
-                          </tr>
-                        </thead>
+            <>
+              {/* One table for every group: a table per group recomputes its
+                  column widths from its own rows, so the headings and the rows
+                  of the second group no longer line up. */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[640px] text-body-sm">
+                  <thead>
+                    <tr className="text-left text-label-sm text-muted">
+                      <th className="w-8 pb-1">
+                        <span className="sr-only">Select</span>
+                      </th>
+                      <th className="pb-1 font-semibold tracking-[0.55px] uppercase">Task</th>
+                      <th className="w-40 pb-1 font-semibold tracking-[0.55px] uppercase">
+                        Subject
+                      </th>
+                      <th className="w-20 pb-1 font-semibold tracking-[0.55px] uppercase">Est</th>
+                      <th className="w-24 pb-1 font-semibold tracking-[0.55px] uppercase">
+                        Priority
+                      </th>
+                    </tr>
+                  </thead>
+                  {sections.map((section) => (
+                    <tbody key={section.title || tab}>
+                      {section.title ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className={cn(
+                              "pt-4 pb-1 text-label-sm font-semibold tracking-[0.6px] uppercase",
+                              section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
+                            )}
+                          >
+                            {section.title}
+                            <span className="ml-2 tabular-nums opacity-70">
+                              · {section.tasks.length}
+                            </span>
+                          </td>
+                        </tr>
                       ) : null}
-                      <tbody>
-                        {section.tasks.map((task) => (
-                          <TaskRow
-                            key={task.id}
-                            task={task}
-                            selected={selected.has(task.id)}
-                            onToggle={() => toggle(task.id)}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ul className="flex flex-col gap-1 md:hidden">
-                    {section.tasks.map((task) => (
-                      <MobileTaskCard
-                        key={task.id}
-                        task={task}
-                        now={now}
-                        timeZone={timeZone}
-                        selected={selected.has(task.id)}
-                        onToggle={() => toggle(task.id)}
-                        onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
-                        onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
-                        onDefer={() => deferTask(task.id)}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+                      {section.tasks.map((task) => (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          selected={selected.has(task.id)}
+                          onToggle={() => toggle(task.id)}
+                        />
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-5 md:hidden">
+                {sections.map((section) => (
+                  <section
+                    key={section.title || tab}
+                    aria-label={section.title || "Tasks"}
+                    className="flex flex-col gap-1"
+                  >
+                    {section.title ? (
+                      <h2
+                        className={cn(
+                          "flex items-baseline gap-2 text-label-sm font-semibold tracking-[0.6px] uppercase",
+                          section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
+                        )}
+                      >
+                        {section.title}
+                        <span className="tabular-nums opacity-70">· {section.tasks.length}</span>
+                      </h2>
+                    ) : null}
+                    <ul className="flex flex-col gap-1">
+                      {section.tasks.map((task) => (
+                        <MobileTaskCard
+                          key={task.id}
+                          task={task}
+                          now={now}
+                          timeZone={timeZone}
+                          selected={selected.has(task.id)}
+                          onToggle={() => toggle(task.id)}
+                          onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
+                          onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
+                          onDefer={() => deferTask(task.id)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </>
           )}
         </div>
       </Card>
@@ -317,8 +344,8 @@ function TaskRow({
     .filter(Boolean)
     .join(" · ");
   return (
-    <tr className="align-top [&>td]:bg-surface-2 [&>td]:py-2.5">
-      <td className="rounded-l-card py-2.5 pl-3">
+    <tr className={cn("align-top", selected && "[&>td]:bg-accent-soft")}>
+      <td className="rounded-l-card py-3 pl-3">
         <input
           type="checkbox"
           checked={selected}
@@ -326,23 +353,24 @@ function TaskRow({
           aria-label={`Select ${task.title}`}
         />
       </td>
-      <td className="py-2.5 pr-2">
-        <span className="flex items-center gap-1.5 font-medium text-ink">
-          <a href={`/tasks/${task.id}`} className="hover:underline">
-            {task.title}
-          </a>
-        </span>
+      <td className="py-3 pr-2">
+        <a
+          href={`/tasks/${task.id}`}
+          className="text-title-sm font-semibold text-ink hover:underline"
+        >
+          {task.title}
+        </a>
         {secondLine ? (
           <span className={cn("block text-label-sm", needsInput ? "text-warning" : "text-muted")}>
             {secondLine}
           </span>
         ) : null}
       </td>
-      <td className="text-muted">{task.subject_key ?? "—"}</td>
-      <td className="tabular-nums">
+      <td className="py-3 text-body-md text-muted">{task.subject_key ?? "—"}</td>
+      <td className="py-3 font-mono text-mono-md tabular-nums">
         {task.est_min != null ? formatDuration(task.est_min, { compact: true }) : "—"}
       </td>
-      <td className="rounded-r-card py-2.5 pr-3">{priorityCell(task.priority_key)}</td>
+      <td className="rounded-r-card py-3 pr-3">{priorityCell(task.priority_key)}</td>
     </tr>
   );
 }

@@ -69,7 +69,7 @@ export function ProposalGhost({
           className="size-3 shrink-0"
           style={{ color: `var(${style.colorVar})` }}
         />
-        <span className={cn("truncate text-label-md font-medium", struck && "line-through")}>
+        <span className={cn("truncate text-label-lg font-medium", struck && "line-through")}>
           {proposal.title}
         </span>
       </span>
@@ -82,8 +82,12 @@ export function ProposalGhost({
     </>
   );
 
+  // Same corner language as the block underneath: prayers are pills, every
+  // other block sits at the card radius. A ghost with square corners reads as
+  // a different kind of object than the block it is proposing.
   const className = cn(
     "flex h-full w-full flex-col overflow-hidden px-1.5 py-1 text-left",
+    style.pill ? "rounded-full" : "rounded-card",
     faded ? "opacity-45" : "border-2 border-dashed bg-surface-1/90",
   );
   const borderStyle = faded ? undefined : { borderColor: `var(${style.colorVar})` };
@@ -136,7 +140,7 @@ export function ProposalToggle({ on, onToggle }: { on: boolean; onToggle: () => 
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-label-md font-medium",
+        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-label-lg font-medium",
         on ? "bg-primary text-on-primary" : "bg-surface-2 text-muted hover:text-ink",
       )}
     >

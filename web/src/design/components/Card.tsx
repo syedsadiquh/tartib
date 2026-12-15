@@ -1,14 +1,14 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { SquirclePanel } from "./Squircle";
+import { SurfacePanel } from "./Surface";
 
 /**
  * Content containers from plan 07 §2 — `Card`, `Section`, `Stat`.
  *
- * Surfaces render through `SquirclePanel`: the frames' corners are
- * squircles (18px cards, 22px panels), which `border-radius` cannot draw.
- * Layout classes (width, grid placement, `hidden lg:block`, …) stay on the
- * outer element; padding classes move inside the squircle surface.
+ * Surfaces render through `SurfacePanel`: surface-1 under a 1px hairline at
+ * the frame's radius (18px cards, 22px panels). Layout classes (width, grid
+ * placement, `hidden lg:block`, …) stay on the outer element; padding classes
+ * move inside the surface.
  */
 
 const PAD_TOKEN = /^(p|px|py|pt|pr|pb|pl)-/;
@@ -33,12 +33,12 @@ export function Card({ children, title, as: Tag = "div", className }: CardProps)
   const { pad, rest } = splitPadding(className);
   return (
     <Tag data-testid="card" className={rest.join(" ") || undefined}>
-      <SquirclePanel radius={18} className="h-full">
+      <SurfacePanel radius={18} shadow className="h-full">
         <div className={pad.length ? pad.join(" ") : "p-4"}>
           {title ? <h2 className="mb-2 text-title-sm text-ink">{title}</h2> : null}
           {children}
         </div>
-      </SquirclePanel>
+      </SurfacePanel>
     </Tag>
   );
 }
@@ -77,15 +77,17 @@ export function Stat({ label, value, hint, className, valueClassName, valueStyle
   const { pad, rest } = splitPadding(className);
   return (
     <div data-testid="stat" className={rest.join(" ") || undefined}>
-      <SquirclePanel radius={22} className="h-full">
+      <SurfacePanel radius={18} shadow className="h-full">
         <div className={pad.length ? pad.join(" ") : "px-5 py-4"}>
-          <div className="text-label-sm font-semibold uppercase tracking-[0.6px] text-muted">
+          <div className="text-label-sm font-semibold uppercase tracking-[0.55px] text-muted">
             {label}
           </div>
+          {/* The frames set stat values at 22/33 JetBrains Mono Bold — one step
+              above --text-mono-lg, which the sheet reserves for inline numerals. */}
           <div
             style={valueStyle}
             className={cn(
-              "mt-1 font-mono text-mono-lg font-semibold tabular-nums",
+              "mt-1 font-mono text-[22px] leading-[33px] font-bold tabular-nums",
               valueClassName ?? "text-ink",
             )}
           >
@@ -93,7 +95,7 @@ export function Stat({ label, value, hint, className, valueClassName, valueStyle
           </div>
           {hint ? <div className="mt-0.5 text-body-sm text-muted">{hint}</div> : null}
         </div>
-      </SquirclePanel>
+      </SurfacePanel>
     </div>
   );
 }

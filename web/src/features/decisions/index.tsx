@@ -18,6 +18,7 @@ import { useCalendars } from "@/api/hooks/useCapture";
 import { useSettings, useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ShellAside, ShellHeaderSubtitle } from "@/shell/ShellSlots";
 
 const FIELD_CLASS =
   "h-9 w-full rounded-control border border-hairline bg-surface-2 px-2 text-body-sm text-ink";
@@ -67,9 +68,9 @@ export function DecisionsScreen() {
   );
 
   return (
-    <div className="grid items-start gap-4 p-4 lg:grid-cols-[minmax(0,680px)_320px]">
+    <div className="flex flex-col gap-4 pb-4">
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="text-body-sm text-muted">Everything that needs you, in one place.</p>
+        <ShellHeaderSubtitle>Everything that needs you, in one place.</ShellHeaderSubtitle>
 
         {nothing ? (
           <Card className="p-4">
@@ -159,7 +160,7 @@ export function DecisionsScreen() {
         ) : null}
       </div>
 
-      <aside aria-label="How decisions work" className="flex flex-col gap-4 lg:sticky lg:top-4">
+      <ShellAside label="How decisions work">
         <Card className="p-4">
           <h2 className="text-title-sm font-semibold text-ink">The shrink rule</h2>
           <p className="mt-1 text-body-sm text-muted">
@@ -202,7 +203,7 @@ export function DecisionsScreen() {
             deletion asks to confirm.
           </p>
         </Card>
-      </aside>
+      </ShellAside>
     </div>
   );
 }

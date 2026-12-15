@@ -82,7 +82,7 @@ export function OnboardingScreen() {
                 aria-current={active ? "step" : undefined}
                 onClick={() => setStepIndex(i)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label-md font-medium",
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label-lg font-medium",
                   active ? "bg-primary text-on-primary" : "bg-surface-2 text-muted hover:text-ink",
                 )}
               >

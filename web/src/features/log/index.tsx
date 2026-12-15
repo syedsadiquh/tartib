@@ -7,6 +7,7 @@ import { useEngineLog, useUndoToken, type EngineLogItem, type LogActor } from "@
 import { useTimezone, useWeekStartsOn } from "@/api/hooks/useMe";
 import { dayKey, fmtDay, startOfWeek, todayKey, zonedDayStartIso } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { ShellAside, ShellHeaderSubtitle } from "@/shell/ShellSlots";
 
 const CATEGORY_CHIPS = [
   { value: undefined, label: "All" },
@@ -125,12 +126,12 @@ export function EngineLogScreen() {
   );
 
   return (
-    <div className="grid w-full items-start gap-4 p-4 lg:grid-cols-[minmax(0,680px)_340px]">
+    <div className="flex w-full flex-col gap-4 pb-4">
       <div className="flex min-w-0 flex-col gap-4">
         <Card className="p-4">
-          <p className="text-body-sm text-muted">
+          <ShellHeaderSubtitle>
             Every automatic decision, the rule it used, and what it cost
-          </p>
+          </ShellHeaderSubtitle>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {segmented(
               "Range",
@@ -163,7 +164,7 @@ export function EngineLogScreen() {
                   aria-pressed={active}
                   onClick={() => setCategory(chip.value)}
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-label-md whitespace-nowrap transition-colors",
+                    "rounded-full px-3 py-1.5 text-label-lg whitespace-nowrap transition-colors",
                     active
                       ? "bg-surface-3 font-semibold text-ink"
                       : "bg-surface-2 text-muted hover:text-ink",
@@ -228,7 +229,7 @@ export function EngineLogScreen() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+      <ShellAside label="Log detail">
         {selected ? (
           <LogDetail item={selected} timeZone={timeZone} />
         ) : (
@@ -239,7 +240,7 @@ export function EngineLogScreen() {
             </p>
           </Card>
         )}
-      </div>
+      </ShellAside>
     </div>
   );
 }

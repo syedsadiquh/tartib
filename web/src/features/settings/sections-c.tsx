@@ -867,13 +867,13 @@ export function AuditSection() {
               <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <h4 className="text-label-sm font-semibold text-muted uppercase">Before</h4>
-                  <pre className="mt-1 overflow-x-auto rounded-control bg-surface-2 p-2 text-label-md text-ink">
+                  <pre className="mt-1 overflow-x-auto rounded-control bg-surface-2 p-2 text-label-lg text-ink">
                     {JSON.stringify(entry.before, null, 2) ?? "—"}
                   </pre>
                 </div>
                 <div>
                   <h4 className="text-label-sm font-semibold text-muted uppercase">After</h4>
-                  <pre className="mt-1 overflow-x-auto rounded-control bg-surface-2 p-2 text-label-md text-ink">
+                  <pre className="mt-1 overflow-x-auto rounded-control bg-surface-2 p-2 text-label-lg text-ink">
                     {JSON.stringify(entry.after, null, 2) ?? "—"}
                   </pre>
                 </div>
@@ -949,8 +949,8 @@ export function VocabularySection() {
             onClick={() => setKind(tab.kind)}
             className={
               kind === tab.kind
-                ? "rounded-full bg-primary px-2.5 py-1 text-label-md font-medium text-on-primary"
-                : "rounded-full bg-surface-2 px-2.5 py-1 text-label-md font-medium text-muted hover:text-ink"
+                ? "rounded-full bg-primary px-2.5 py-1 text-label-lg font-medium text-on-primary"
+                : "rounded-full bg-surface-2 px-2.5 py-1 text-label-lg font-medium text-muted hover:text-ink"
             }
           >
             {tab.label}
