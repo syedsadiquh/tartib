@@ -45,6 +45,48 @@ const settingsBody = {
     not_after: "22:00:00",
     priority_key: "medium",
   },
+  precedence: {
+    order: ["meetings", "prayers", "office_hours", "pinned", "habits", "tasks", "backlog"],
+  },
+  prayers: {
+    location_name: "Rairangpur",
+    latitude: 21.27,
+    longitude: 86.1,
+    method_id: 3,
+    madhab: "shafi",
+    jummah_overrides_dhuhr: true,
+    qada_rule: "after_isha",
+    qada_cap_per_day: 2,
+    qada_gap_min: 10,
+    meeting_gap_min: 5,
+    drift_threshold_min: 10,
+    prayers: [
+      {
+        name: "fajr",
+        enabled: true,
+        mode: "fixed",
+        fixed_time: "05:30:00",
+        computed_offset_min: 0,
+        duration_min: 20,
+        window_start_offset_min: -15,
+        window_end_offset_min: 45,
+        edge_min: 5,
+        notify_lead_min: 10,
+      },
+      {
+        name: "dhuhr",
+        enabled: true,
+        mode: "computed",
+        fixed_time: null,
+        computed_offset_min: 0,
+        duration_min: 30,
+        window_start_offset_min: -15,
+        window_end_offset_min: 60,
+        edge_min: 5,
+        notify_lead_min: 10,
+      },
+    ],
+  },
   task_defaults: {
     subject_key: null,
     priority_key: null,
@@ -69,6 +111,8 @@ const settingsBody = {
     working_hours: { version: 1 },
     habit_defaults: { version: 1 },
     task_defaults: { version: 1 },
+    precedence: { version: 4 },
+    prayers: { version: 7 },
   },
 };
 
@@ -80,9 +124,11 @@ function wrap(children: ReactNode) {
 }
 
 let patchCalls: { section: string; body: unknown }[] = [];
+let previewBodies: unknown[] = [];
 
 beforeEach(() => {
   patchCalls = [];
+  previewBodies = [];
   server.use(
     http.get("/api/v1/settings", () => HttpResponse.json(settingsBody)),
     http.patch("/api/v1/settings/:section", async ({ params, request }) => {
@@ -96,6 +142,42 @@ beforeEach(() => {
       });
     }),
     http.post("/api/v1/settings/:section/reset", () => HttpResponse.json({})),
+    http.post("/api/v1/settings/precedence/preview", async ({ request }) => {
+      previewBodies.push(await request.clone().json());
+      return HttpResponse.json({
+        warnings: [],
+        changes_this_week: { create: 1, move: 2, resize: 0, delete: 0, safe: 1, ask: 2, flags: 0 },
+        sample_changes: [],
+      });
+    }),
+    http.get("/api/v1/prayers", () =>
+      HttpResponse.json({
+        date: "2026-12-14",
+        prayers: [
+          {
+            id: "p-dhuhr",
+            name: "dhuhr",
+            label: "Dhuhr",
+            anchor: "2026-12-14T12:20:00+05:30",
+            window: { start: "2026-12-14T12:20:00+05:30", end: "2026-12-14T13:20:00+05:30" },
+            block: null,
+            state: "normal",
+            qada_index: null,
+            drift: {
+              source: null,
+              reference_at: null,
+              drift_min: null,
+              drift_flag: false,
+              flags: [],
+            },
+            next: true,
+            countdown_min: 150,
+            rule: "prayer.placed",
+          },
+        ],
+        flags: [],
+      }),
+    ),
   );
 });
 
@@ -135,5 +217,57 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(patchCalls).toHaveLength(1));
     const body = patchCalls[0]?.body as { data: { days: Record<string, { office: unknown }> } };
     expect(body.data.days["1"]?.office).toBeNull();
+  });
+});
+
+describe("SettingsScreen slice B", () => {
+  it("precedence: save stays disabled until this order is previewed, then saves", async () => {
+    render(wrap(<SettingsScreen />));
+    fireEvent.click(await screen.findByRole("button", { name: "Precedence" }));
+
+    expect(screen.getByRole("button", { name: "Save order" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Move Habits up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Habits up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Habits up" }));
+    expect(await screen.findByText(/Moving Prayers below Habits/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview effect on this week" }));
+    await waitFor(() => expect(previewBodies).toHaveLength(1));
+    expect(previewBodies[0]).toEqual({
+      order: ["meetings", "habits", "prayers", "office_hours", "pinned", "tasks", "backlog"],
+    });
+    expect(await screen.findByText(/3 changes this week/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save order" }));
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]).toMatchObject({
+      section: "precedence",
+      body: {
+        data: {
+          order: ["meetings", "habits", "prayers", "office_hours", "pinned", "tasks", "backlog"],
+        },
+        version: 4,
+      },
+    });
+  });
+
+  it("prayers: today table renders mode + anchor; duration save patches the section", async () => {
+    render(wrap(<SettingsScreen />));
+    fireEvent.click(await screen.findByRole("button", { name: "Prayers" }));
+
+    expect(await screen.findByText(/Computed vs fixed/)).toBeInTheDocument();
+    expect(await screen.findByText("Dhuhr")).toBeInTheDocument();
+    expect(screen.getByText("computed")).toBeInTheDocument();
+
+    const duration = screen.getAllByLabelText("Duration (min)")[1]!;
+    fireEvent.change(duration, { target: { value: "45" } });
+    fireEvent.blur(duration);
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    const body = patchCalls[0]?.body as {
+      data: { prayers: { name: string; duration_min: number }[] };
+      version: number;
+    };
+    expect(body.version).toBe(7);
+    expect(body.data.prayers[1]).toMatchObject({ name: "dhuhr", duration_min: 45 });
   });
 });
