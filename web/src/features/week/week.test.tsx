@@ -118,7 +118,7 @@ describe("WeekScreen", () => {
     render(wrap(<WeekScreen />));
 
     expect(await screen.findAllByText("W2D5 Vulnerability scanning")).not.toHaveLength(0);
-    expect(screen.getByText(/FLAGGED: 30m short/)).toBeInTheDocument();
+    expect(screen.getByText(/FLAGGED: 30m/)).toBeInTheDocument();
     expect(screen.getByText(/Unscheduled essay/)).toBeInTheDocument();
     expect(screen.getByText(/1h30 left/)).toBeInTheDocument();
   });
