@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -299,7 +299,20 @@ export function WeekScreen() {
             {dragError}
           </p>
         ) : null}
-        <div className="flex items-start gap-3">
+        <div className="md:hidden">
+          <WeekAgenda
+            days={week.data.days}
+            today={today}
+            timeZone={timeZone}
+            onOpen={setSelected}
+            onSwipe={(block) => {
+              if (block.kind === "habit")
+                skipHabit.mutate({ habitId: block.ref_id, scope: "today" });
+              else defer.mutate({ taskId: block.ref_id, until: addDays(today, 1) });
+            }}
+          />
+        </div>
+        <div className="hidden items-start gap-3 md:flex">
           <details
             className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
             open
@@ -640,6 +653,123 @@ function TrayItem({ taskId, title, minutes }: { taskId: string; title: string; m
       <span className="text-label-sm text-muted tabular-nums">
         {formatDuration(minutes, { compact: true })} left
       </span>
+    </li>
+  );
+}
+
+/**
+ * Week agenda, mobile (WEB-12): grouped by day with done totals and overload
+ * headers; swipe a row left for its tomorrow action (defer a task, skip a
+ * habit) with the server's undo toast; a sticky overload card links to
+ * Decisions while any day is flagged.
+ */
+export function WeekAgenda({
+  days,
+  today,
+  timeZone,
+  onOpen,
+  onSwipe,
+}: {
+  days: {
+    date: string;
+    done_min: number;
+    overload: Record<string, number> | null;
+    blocks: Block[];
+  }[];
+  today: string;
+  timeZone: string;
+  onOpen: (block: Block) => void;
+  onSwipe: (block: Block) => void;
+}) {
+  const anyOverload = days.some(
+    (d) => d.overload && Object.values(d.overload).some((v) => Number(v) > 0),
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {days.map((day) => {
+        const shortMin = day.overload ? Math.max(0, ...Object.values(day.overload).map(Number)) : 0;
+        return (
+          <section key={day.date} aria-label={fmtDay(day.date, timeZone)}>
+            <h2
+              className={cn(
+                "text-label-sm font-semibold tracking-[0.6px] uppercase",
+                shortMin > 0 ? "text-danger" : day.date === today ? "text-primary" : "text-muted",
+              )}
+            >
+              {fmtDay(day.date, timeZone).toUpperCase()}
+              {day.date === today ? " · TODAY" : ""} ·{" "}
+              {formatDuration(day.done_min, { compact: true })} done
+              {shortMin > 0
+                ? ` · FLAGGED: ${formatDuration(shortMin, { compact: true })} SHORT`
+                : ""}
+            </h2>
+            {day.blocks.length === 0 ? (
+              <p className="mt-1 text-body-sm text-muted">Nothing planned.</p>
+            ) : (
+              <ol className="mt-1 flex flex-col gap-1">
+                {day.blocks.map((block) => (
+                  <AgendaRow
+                    key={block.id}
+                    block={block}
+                    timeZone={timeZone}
+                    onOpen={onOpen}
+                    onSwipe={onSwipe}
+                  />
+                ))}
+              </ol>
+            )}
+          </section>
+        );
+      })}
+      {anyOverload ? (
+        <a
+          href="/decisions"
+          className="sticky bottom-2 flex items-center justify-between rounded-card border border-danger/40 bg-danger/10 px-3 py-2 text-body-sm text-ink"
+        >
+          <span>
+            <strong className="font-semibold text-danger">OVERLOAD</strong>{" "}
+            <span className="text-muted">— a day cannot hold its plan</span>
+          </span>
+          <span aria-hidden>→</span>
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function AgendaRow({
+  block,
+  timeZone,
+  onOpen,
+  onSwipe,
+}: {
+  block: Block;
+  timeZone: string;
+  onOpen: (block: Block) => void;
+  onSwipe: (block: Block) => void;
+}) {
+  const startX = useRef<number | null>(null);
+  const swipable = block.kind === "task_chunk" || block.kind === "habit" || block.kind === "pinned";
+  return (
+    <li
+      data-testid={`agenda-${block.id}`}
+      className="rounded-md"
+      onTouchStart={(e) => {
+        startX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        const endX = e.changedTouches[0]?.clientX ?? null;
+        if (swipable && startX.current != null && endX != null && startX.current - endX > 60)
+          onSwipe(block);
+        startX.current = null;
+      }}
+    >
+      <BlockCard block={block} timeZone={timeZone} onOpen={onOpen} />
+      {block.kind === "habit" && block.compressed_from ? (
+        <p className="text-label-sm text-warning">
+          would shrink — compressed from {formatDuration(block.compressed_from, { compact: true })}
+        </p>
+      ) : null}
     </li>
   );
 }
