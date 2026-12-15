@@ -66,9 +66,10 @@
   --radius-panel: 22px;
   --radius-full: 9999px;
 
-  /* Elevation — offsets from the sheet, alphas recorded in D-96 point 5. */
+  /* Elevation — offsets from the sheet, alphas recorded in D-96 point 5.
+   * Soft alpha measured on the Task-drawer frame node (black @0.28). */
   --shadow-card: 0 4px 18px -4px rgb(0 0 0 / 0.28);
-  --shadow-soft: 0 8px 30px -8px rgb(0 0 0 / 0.35);
+  --shadow-soft: 0 8px 30px -8px rgb(0 0 0 / 0.28);
 
   /* Motion — opacity, transform and colour only. */
   --dur-state: 150ms;
