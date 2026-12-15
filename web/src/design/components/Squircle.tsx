@@ -84,12 +84,16 @@ export function Squircle({
  */
 export function SquirclePanel({
   radius = 22,
+  shadow = true,
   className,
   style,
   children,
   label,
 }: {
   radius?: number;
+  /** Layout-column panels in the frames carry no shadow (depth is layering);
+   *  floating surfaces (drawers, sheets) pass the default soft shadow. */
+  shadow?: boolean;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
@@ -100,7 +104,7 @@ export function SquirclePanel({
       aria-label={label}
       className={className}
       style={{
-        filter: "drop-shadow(0 4px 18px -4px rgb(0 0 0 / 0.28))",
+        ...(shadow ? { filter: "drop-shadow(0 4px 18px -4px rgb(0 0 0 / 0.28))" } : {}),
         ...style,
       }}
     >

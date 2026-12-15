@@ -649,7 +649,7 @@ export function WeekScreen() {
               aria-label="Plan review"
               className="sticky top-2 hidden max-h-[calc(100dvh-8rem)] w-80 shrink-0 self-start flex-col md:flex"
             >
-              <SquirclePanel radius={22} className="flex min-h-0 flex-1 flex-col">
+              <SquirclePanel radius={22} shadow={false} className="flex min-h-0 flex-1 flex-col">
                 <ReviewPanel
                   run={proposedRun}
                   timeZone={timeZone}
