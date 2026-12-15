@@ -131,13 +131,16 @@ describe("TodayScreen", () => {
     expect(screen.getByText("Planned")).toBeInTheDocument();
     expect(screen.getByText("Gym")).toBeInTheDocument();
     expect(screen.getByText(/one more ends the streak/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /FLAGGED/ })).toHaveAttribute("href", "/decisions");
+    expect(screen.getByRole("link", { name: /Review flagged/ })).toHaveAttribute(
+      "href",
+      "/decisions",
+    );
     expect(screen.getByText(/Compressed Gym/)).toBeInTheDocument();
   });
 
   it("ticks a habit with one tap", async () => {
     render(wrap(<TodayScreen />));
-    fireEvent.click(await screen.findByRole("button", { name: "Tick" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tick Gym/ }));
 
     await waitFor(() =>
       expect(habitLogBodies).toEqual([{ date: null, minutes: null, done: true }]),

@@ -6,7 +6,14 @@ import { useRunPlan } from "@/api/hooks/usePlanActions";
 import { usePulseOnIncrease } from "@/api/hooks/useLiveVersion";
 import { Button } from "@/design/components";
 import { Kbd } from "@/design/components";
+import { cn } from "@/lib/cn";
 import { useNavigate, withFlag } from "./useNavigate";
+
+const VIEW_LINKS = [
+  { label: "Day", href: "/today" },
+  { label: "Week", href: "/week" },
+  { label: "List", href: "/tasks" },
+] as const;
 
 /**
  * The desktop header (WEB-03 §3.2): title on the left, the two actions the plan
@@ -52,14 +59,36 @@ export function Header({
   return (
     <header
       data-testid="shell-header"
-      className="flex h-[52px] shrink-0 items-center gap-3 border-b border-hairline px-5"
+      className="flex shrink-0 flex-wrap items-center gap-3 rounded-panel border border-hairline bg-surface-1 px-5 py-4 shadow-card"
     >
       <div className="min-w-0">
-        <h1 className="truncate text-title-sm font-semibold tracking-tight">{title}</h1>
+        <h1 className="truncate text-[20px] leading-6 font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="truncate text-label-sm text-muted">{subtitle}</p>}
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <nav
+          aria-label="Views"
+          className="hidden items-center gap-0.5 rounded-full bg-surface-2 p-1 md:flex"
+        >
+          {VIEW_LINKS.map((link) => {
+            const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+            return (
+              <button
+                key={link.label}
+                type="button"
+                onClick={() => navigate(link.href)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded-full px-3 py-1 text-label-lg font-medium transition-colors",
+                  active ? "bg-surface-3 text-ink" : "text-muted hover:text-ink",
+                )}
+              >
+                {link.label}
+              </button>
+            );
+          })}
+        </nav>
         <Button
           variant="secondary"
           size="sm"
@@ -69,10 +98,10 @@ export function Header({
           aria-label={askCount > 0 ? `Review ${askCount} plan changes` : "Re-plan"}
           className={pulsing ? "ring-2 ring-amber transition-shadow" : undefined}
         >
-          {askCount > 0 ? askCount : "Re-plan"}
+          {askCount > 0 ? `Re-plan · ${askCount}` : "Re-plan"}
         </Button>
         <Button
-          variant="gold"
+          variant="primary"
           size="sm"
           onClick={() => navigate(withFlag(pathname, "capture"))}
           icon={<Plus aria-hidden className="size-3.5" />}

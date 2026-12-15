@@ -1,4 +1,4 @@
-import type { ElementType, ReactNode } from "react";
+import type { CSSProperties, ElementType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -54,18 +54,31 @@ export type StatProps = {
   value: string;
   hint?: string;
   className?: string;
+  valueClassName?: string;
+  valueStyle?: CSSProperties;
 };
 
-export function Stat({ label, value, hint, className }: StatProps) {
+export function Stat({ label, value, hint, className, valueClassName, valueStyle }: StatProps) {
   return (
     <div
       data-testid="stat"
-      className={cn("rounded-card border border-hairline bg-surface-1 px-4 py-3", className)}
+      className={cn(
+        "rounded-panel border border-hairline bg-surface-1 px-5 py-4 shadow-card",
+        className,
+      )}
     >
       <div className="text-label-sm font-semibold uppercase tracking-[0.6px] text-muted">
         {label}
       </div>
-      <div className="mt-1 font-mono text-mono-lg font-semibold tabular-nums text-ink">{value}</div>
+      <div
+        style={valueStyle}
+        className={cn(
+          "mt-1 font-mono text-mono-lg font-semibold tabular-nums",
+          valueClassName ?? "text-ink",
+        )}
+      >
+        {value}
+      </div>
       {hint ? <div className="mt-0.5 text-body-sm text-muted">{hint}</div> : null}
     </div>
   );

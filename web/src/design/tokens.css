@@ -133,6 +133,16 @@
   --color-meeting: var(--meeting);
   --color-pinned: var(--pinned);
   --color-flag: var(--flag);
+  /* Aliases the component layer already speaks (danger/faint/strong line);
+     values stay sheet tokens — danger is the sheet's error, faint is the
+     derived --text-faint, the strong hairline is the derived --line-strong. */
+  --color-danger: var(--error);
+  --color-faint: var(--text-faint);
+  --color-hairline-strong: var(--line-strong);
+  --color-on-warning: var(--on-warning);
+  --color-on-error: var(--on-error);
+  --color-on-success: var(--on-success);
+  --color-foreground: var(--ink);
 
   /* The tinted backgrounds the chips and markers sit on. */
   --color-task-bg: var(--task-bg);

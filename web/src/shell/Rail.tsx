@@ -30,8 +30,8 @@ export function Rail({ collapsed = false }: { collapsed?: boolean }) {
       data-testid="rail"
       aria-label="Main"
       className={cn(
-        "flex h-full shrink-0 flex-col border-r border-hairline bg-surface-1",
-        collapsed ? "w-14" : "w-[220px]",
+        "flex h-full shrink-0 flex-col overflow-hidden rounded-panel border border-hairline bg-surface-1 shadow-card",
+        collapsed ? "w-14" : "w-60",
       )}
     >
       <div
