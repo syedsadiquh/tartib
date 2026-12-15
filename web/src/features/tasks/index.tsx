@@ -7,15 +7,12 @@ import {
   EmptyState,
   ErrorState,
   MarkerAI,
-  MarkerAuto,
   Skeleton,
   formatDuration,
-  formatTime,
 } from "@/design/components";
 import { useDeferTask } from "@/api/hooks/useDeferTask";
 import { useSetTaskState } from "@/api/hooks/useTaskActions";
 import { useTasks } from "@/api/hooks/useTasks";
-import { useCalendars } from "@/api/hooks/useCapture";
 import { useTimezone } from "@/api/hooks/useMe";
 import { fmtDay } from "@/lib/time";
 import { cn } from "@/lib/cn";
@@ -52,10 +49,6 @@ export function TasksScreen() {
   const now = new Date();
 
   const tasks = useTasks({ tab, q: query || undefined });
-  const calendars = useCalendars();
-  const calendarNames = new Map(
-    (Array.isArray(calendars.data) ? calendars.data : []).map((c) => [c.id, c.summary]),
-  );
   const setState = useSetTaskState();
   const defer = useDeferTask();
 
@@ -121,161 +114,152 @@ export function TasksScreen() {
 
   return (
     <div className="flex w-full flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body-sm text-muted">
-          {counts.inbox} inbox · {counts.scheduled} scheduled · {counts.overdue} overdue ·{" "}
-          {counts.backlog} backlog
-        </p>
-        <div className="flex gap-2">
-          <Button size="sm" onClick={openCapture}>
-            + New task
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search tasks ( / )"
-          aria-label="Search tasks"
-          className="h-9 w-56 rounded-control border border-hairline bg-surface-1 px-3 text-body-sm text-ink"
-        />
-        <div
-          role="tablist"
-          aria-label="Task filters"
-          className="flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-full border border-hairline bg-surface-1 p-1 shadow-card"
-        >
-          {TABS.map((t) => {
-            const count = countFor(t.id);
-            return (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-label-md font-medium whitespace-nowrap transition-colors",
-                  tab === t.id
-                    ? "bg-surface-3 text-ink"
-                    : t.id === "overdue"
-                      ? "text-danger hover:text-danger"
-                      : "text-muted hover:text-ink",
-                )}
-              >
-                {t.label}
-                {count !== undefined ? (
-                  <span className="ml-1 text-label-sm opacity-70 tabular-nums">{count}</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {selected.size ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline bg-surface-1 px-3 py-2">
-          <span className="text-body-sm text-ink">{selected.size} selected</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              selected.forEach((id) => setState.mutate({ taskId: id, state: "backlog" }))
-            }
-          >
-            Move to backlog
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => selected.forEach(deferTask)}>
-            Defer to tomorrow
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Clear
-          </Button>
-        </div>
-      ) : null}
-
-      {items.length === 0 ? (
-        <EmptyState
-          title="No tasks here"
-          body="Nothing matches this filter. Capture something new or pick another tab."
-        />
-      ) : (
-        <Card className="p-4">
-          <div className="flex flex-col gap-5">
-            {sections.map((section, sectionIdx) => (
-              <section
-                key={section.title || tab}
-                aria-label={section.title || "Tasks"}
-                className="flex flex-col gap-1"
-              >
-                {section.title ? (
-                  <h2
-                    className={cn(
-                      "flex items-baseline gap-2 text-label-sm font-semibold tracking-[0.6px] uppercase",
-                      section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
-                    )}
-                  >
-                    {section.title}
-                    <span className="tabular-nums opacity-70">· {section.tasks.length}</span>
-                  </h2>
-                ) : null}
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[860px] border-separate border-spacing-x-0 border-spacing-y-1.5 text-body-sm">
-                    {sectionIdx === 0 ? (
-                      <thead>
-                        <tr className="text-left text-label-sm text-muted">
-                          <th className="w-8 py-1">
-                            <span className="sr-only">Select</span>
-                          </th>
-                          <th className="py-1">Task</th>
-                          <th>Subject</th>
-                          <th>Est</th>
-                          <th>Priority</th>
-                          <th>Calendar</th>
-                          <th>Deadline</th>
-                          <th>Split</th>
-                          <th>Last change</th>
-                        </tr>
-                      </thead>
-                    ) : null}
-                    <tbody>
-                      {section.tasks.map((task) => (
-                        <TaskRow
-                          key={task.id}
-                          task={task}
-                          calendarName={
-                            task.calendar_id ? calendarNames.get(task.calendar_id) : undefined
-                          }
-                          now={now}
-                          timeZone={timeZone}
-                          selected={selected.has(task.id)}
-                          onToggle={() => toggle(task.id)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <ul className="flex flex-col gap-1 md:hidden">
-                  {section.tasks.map((task) => (
-                    <MobileTaskCard
-                      key={task.id}
-                      task={task}
-                      now={now}
-                      timeZone={timeZone}
-                      selected={selected.has(task.id)}
-                      onToggle={() => toggle(task.id)}
-                      onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
-                      onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
-                      onDefer={() => deferTask(task.id)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
+      <Card className="p-4">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-body-sm text-muted">
+              {counts.inbox} inbox · {counts.scheduled} scheduled · {counts.overdue} overdue ·{" "}
+              {counts.backlog} backlog
+            </p>
+            <div className="ml-auto flex items-center gap-2">
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search tasks…"
+                aria-label="Search tasks"
+                className="h-9 w-52 rounded-control border border-hairline bg-surface-2 px-3 text-body-sm text-ink"
+              />
+              <Button size="sm" onClick={openCapture}>
+                + New task
+              </Button>
+            </div>
           </div>
-        </Card>
-      )}
+
+          <div
+            role="tablist"
+            aria-label="Task filters"
+            className="flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-full border border-hairline bg-surface-2 p-1"
+          >
+            {TABS.map((t) => {
+              const count = countFor(t.id);
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-label-md font-medium whitespace-nowrap transition-colors",
+                    tab === t.id
+                      ? "bg-surface-3 text-ink"
+                      : t.id === "overdue"
+                        ? "text-danger hover:text-danger"
+                        : "text-muted hover:text-ink",
+                  )}
+                >
+                  {t.label}
+                  {count !== undefined ? (
+                    <span className="ml-1 text-label-sm opacity-70 tabular-nums">{count}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {selected.size ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline bg-surface-1 px-3 py-2">
+              <span className="text-body-sm text-ink">{selected.size} selected</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  selected.forEach((id) => setState.mutate({ taskId: id, state: "backlog" }))
+                }
+              >
+                Move to backlog
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => selected.forEach(deferTask)}>
+                Defer to tomorrow
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                Clear
+              </Button>
+            </div>
+          ) : null}
+
+          {items.length === 0 ? (
+            <EmptyState
+              title="No tasks here"
+              body="Nothing matches this filter. Capture something new or pick another tab."
+            />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {sections.map((section, sectionIdx) => (
+                <section
+                  key={section.title || tab}
+                  aria-label={section.title || "Tasks"}
+                  className="flex flex-col gap-1"
+                >
+                  {section.title ? (
+                    <h2
+                      className={cn(
+                        "flex items-baseline gap-2 text-label-sm font-semibold tracking-[0.6px] uppercase",
+                        section.title.startsWith("OVERDUE") ? "text-danger" : "text-muted",
+                      )}
+                    >
+                      {section.title}
+                      <span className="tabular-nums opacity-70">· {section.tasks.length}</span>
+                    </h2>
+                  ) : null}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[640px] border-separate border-spacing-x-0 border-spacing-y-1.5 text-body-sm">
+                      {sectionIdx === 0 ? (
+                        <thead>
+                          <tr className="text-left text-label-sm text-muted">
+                            <th className="w-8 py-1">
+                              <span className="sr-only">Select</span>
+                            </th>
+                            <th className="py-1">Task</th>
+                            <th>Subject</th>
+                            <th>Est</th>
+                            <th>Priority</th>
+                          </tr>
+                        </thead>
+                      ) : null}
+                      <tbody>
+                        {section.tasks.map((task) => (
+                          <TaskRow
+                            key={task.id}
+                            task={task}
+                            selected={selected.has(task.id)}
+                            onToggle={() => toggle(task.id)}
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul className="flex flex-col gap-1 md:hidden">
+                    {section.tasks.map((task) => (
+                      <MobileTaskCard
+                        key={task.id}
+                        task={task}
+                        now={now}
+                        timeZone={timeZone}
+                        selected={selected.has(task.id)}
+                        onToggle={() => toggle(task.id)}
+                        onDone={() => setState.mutate({ taskId: task.id, state: "done" })}
+                        onBacklog={() => setState.mutate({ taskId: task.id, state: "backlog" })}
+                        onDefer={() => deferTask(task.id)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
     </div>
   );
 }
@@ -287,23 +271,45 @@ function deadlineClass(task: Task, now: Date): string {
   return withinDay ? "text-warning" : "text-muted";
 }
 
+/** Gate codes arrive snake_case from the API (`missing_calendar`); the frame
+ *  shows the human sentence, amber when the task needs input. */
+const GATE_LABELS: Record<string, string> = {
+  missing_calendar: "Needs calendar",
+  missing_priority: "Needs priority",
+  missing_estimate: "Needs estimate",
+  missing_est: "Needs estimate",
+  needs_calendar: "Needs calendar",
+  needs_priority: "Needs priority",
+  needs_estimate: "Needs estimate",
+  needs_est: "Needs estimate",
+};
+
+function humanGate(gate: string): string {
+  return (
+    GATE_LABELS[gate] ??
+    gate
+      .replace(/^(missing|needs)_/, "Needs ")
+      .replace(/_/g, " ")
+      .replace(/^./, (c) => c.toUpperCase())
+  );
+}
+
+function isNeedsGate(gate: string): boolean {
+  return gate.startsWith("missing_") || gate.startsWith("needs_");
+}
+
 function TaskRow({
   task,
-  calendarName,
-  now,
-  timeZone,
   selected,
   onToggle,
 }: {
   task: Task;
-  calendarName?: string;
-  now: Date;
-  timeZone: string;
   selected: boolean;
   onToggle: () => void;
 }) {
+  const needsInput = task.gates.some(isNeedsGate);
   const secondLine = [
-    task.gates.length ? task.gates.join(" · ") : null,
+    task.gates.length ? task.gates.map(humanGate).join(" · ") : null,
     task.depends_on.length
       ? `depends on ${task.depends_on.length} task${task.depends_on.length === 1 ? "" : "s"}`
       : null,
@@ -325,31 +331,18 @@ function TaskRow({
           <a href={`/tasks/${task.id}`} className="hover:underline">
             {task.title}
           </a>
-          {task.is_ai ? (
-            <MarkerAI tokenName={task.source || "agent"} at={task.created_at} timeZone={timeZone} />
-          ) : null}
-          {task.is_auto ? (
-            <MarkerAuto tokenName="automatic" at={task.updated_at} timeZone={timeZone} />
-          ) : null}
         </span>
-        {secondLine ? <span className="block text-label-sm text-muted">{secondLine}</span> : null}
+        {secondLine ? (
+          <span className={cn("block text-label-sm", needsInput ? "text-warning" : "text-muted")}>
+            {secondLine}
+          </span>
+        ) : null}
       </td>
       <td className="text-muted">{task.subject_key ?? "—"}</td>
       <td className="tabular-nums">
         {task.est_min != null ? formatDuration(task.est_min, { compact: true }) : "—"}
       </td>
-      <td>{priorityCell(task.priority_key)}</td>
-      <td className="max-w-44 truncate text-muted" title={task.calendar_id ?? undefined}>
-        {calendarName ?? (task.calendar_id ? `${task.calendar_id.slice(0, 8)}…` : "—")}
-        {task.calendar_inferred ? " (auto)" : ""}
-      </td>
-      <td className={cn("tabular-nums", deadlineClass(task, now))}>
-        {task.deadline ? fmtDay(task.deadline, timeZone) : "—"}
-      </td>
-      <td className="text-muted">{task.split_key}</td>
-      <td className="rounded-r-card py-2.5 pr-3 text-muted tabular-nums">
-        {formatTime(task.updated_at, timeZone)}
-      </td>
+      <td className="rounded-r-card py-2.5 pr-3">{priorityCell(task.priority_key)}</td>
     </tr>
   );
 }
@@ -426,7 +419,14 @@ function MobileTaskCard({
             {task.priority_key ? ` · ${task.priority_key}` : ""}
           </p>
           {task.gates.length ? (
-            <p className="text-label-sm text-danger">{task.gates.join(" · ")}</p>
+            <p
+              className={cn(
+                "text-label-sm",
+                task.gates.some(isNeedsGate) ? "text-warning" : "text-danger",
+              )}
+            >
+              {task.gates.map(humanGate).join(" · ")}
+            </p>
           ) : null}
           {task.deadline ? (
             <p className={cn("text-label-sm tabular-nums", deadlineClass(task, now))}>

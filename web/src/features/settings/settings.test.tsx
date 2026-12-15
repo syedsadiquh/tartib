@@ -184,6 +184,7 @@ beforeEach(() => {
 describe("SettingsScreen", () => {
   it("saves a general field on blur with the section version, and the header confirms", async () => {
     render(wrap(<SettingsScreen />));
+    fireEvent.click(await screen.findByRole("button", { name: "General" }));
     const tz = await screen.findByLabelText("Timezone");
     fireEvent.change(tz, { target: { value: "Europe/London" } });
     fireEvent.blur(tz);

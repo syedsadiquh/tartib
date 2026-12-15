@@ -54,7 +54,7 @@ export function GeneralSection({ data, save }: SectionProps) {
     <SectionShell
       section={section}
       title="General"
-      intro="Timezone and when the week starts. Everything else reads these."
+      intro="Timezone, when the week starts, and theme. Everything else reads these."
     >
       <FieldGrid>
         <TextField
@@ -69,16 +69,18 @@ export function GeneralSection({ data, save }: SectionProps) {
           options={WEEKDAY_LABELS.map((label, i) => ({ value: String(i + 1), label }))}
           onSave={(v) => v && withPatch({ week_starts_on: Number(v) })}
         />
-        <SelectField
-          label="Theme"
-          value={str(data, "theme") || "system"}
-          options={[
-            { value: "system", label: "System" },
-            { value: "dark", label: "Dark" },
-            { value: "light", label: "Light" },
-          ]}
-          onSave={(v) => v && withPatch({ theme: v })}
-        />
+        <div className="sm:col-span-2">
+          <SelectField
+            label="Theme"
+            value={str(data, "theme") || "system"}
+            options={[
+              { value: "system", label: "System" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+            ]}
+            onSave={(v) => v && withPatch({ theme: v })}
+          />
+        </div>
       </FieldGrid>
     </SectionShell>
   );

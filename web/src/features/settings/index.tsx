@@ -133,7 +133,7 @@ const GROUPS = ["Connections", "Engine", "System"] as const;
 export function SettingsScreen() {
   const settings = useSettings();
   const patch = usePatchSettingsSection();
-  const [selected, setSelected] = useState("general");
+  const [selected, setSelected] = useState("precedence");
 
   const vocab = useMemo(
     () =>

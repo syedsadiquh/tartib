@@ -2,12 +2,12 @@ import {
   BarChart3,
   CalendarDays,
   CalendarRange,
+  CircleCheckBig,
   History,
-  ListTodo,
   Moon,
   Repeat,
   Scale,
-  Settings,
+  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,13 +35,20 @@ export type NavItem = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/today", label: "Today", icon: CalendarDays, group: "plan", tab: true },
   { href: "/week", label: "Week", icon: CalendarRange, group: "plan", tab: true },
-  { href: "/tasks", label: "Tasks", icon: ListTodo, group: "plan", tab: true, count: "tasks" },
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: CircleCheckBig,
+    group: "plan",
+    tab: true,
+    count: "tasks",
+  },
   { href: "/habits", label: "Habits", icon: Repeat, group: "plan", tab: true },
   { href: "/prayers", label: "Prayers", icon: Moon, group: "anchor", tab: true },
   { href: "/insights", label: "Insights", icon: BarChart3, group: "anchor" },
   { href: "/log", label: "Log", icon: History, group: "anchor" },
   { href: "/decisions", label: "Decisions", icon: Scale, group: "anchor", count: "decisions" },
-  { href: "/settings", label: "Settings", icon: Settings, group: "system" },
+  { href: "/settings", label: "Settings", icon: SlidersHorizontal, group: "system" },
 ];
 
 export const TAB_ITEMS = NAV_ITEMS.filter((item) => item.tab);
