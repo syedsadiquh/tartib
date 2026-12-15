@@ -64,11 +64,14 @@ export function useRejectPlan() {
 }
 
 /** The original run-plan hook (WEB-03 §3.2), kept for the shell badge. */
-export function useRunPlan() {
+export function useRunPlan(options?: { dropHints?: boolean }) {
   const refresh = useRefreshSchedule();
   return useMutation({
     mutationFn: async () =>
-      unwrap(await api.POST("/api/v1/plan/run", { body: { drop_hints: false } }), "POST /plan/run"),
+      unwrap(
+        await api.POST("/api/v1/plan/run", { body: { drop_hints: options?.dropHints ?? false } }),
+        "POST /plan/run",
+      ),
     onSuccess: () => refresh([qk.plan(), qk.today()]),
   });
 }
