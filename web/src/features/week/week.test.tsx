@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "@/test/msw/server";
-import { WeekScreen } from "./index";
+import { WeekScreen, overlapsProtected, snapToGrid } from "./index";
 
 const block = {
   id: "b1",
@@ -128,5 +128,55 @@ describe("WeekScreen", () => {
     fireEvent.click(await screen.findByLabelText("Next week"));
 
     await waitFor(() => expect(weekUrls.some((u) => u.includes("from=2026-12-21"))).toBe(true));
+  });
+
+  it("Pin here moves the placement through the move endpoint", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("/api/v1/placements/:id/move", async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return HttpResponse.json({
+          undo: { token: "t", label: "Pinned", expires_at: "2099-01-01T00:00:00Z" },
+        });
+      }),
+    );
+    render(wrap(<WeekScreen />));
+    fireEvent.click(await screen.findByLabelText("Actions for W2D5 Vulnerability scanning"));
+    fireEvent.click(await screen.findByRole("button", { name: "Pin here" }));
+
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { start: "2026-12-14T09:41:00+05:30", end: "2026-12-14T12:00:00+05:30" },
+      ]),
+    );
+  });
+});
+
+describe("drag helpers", () => {
+  it("snaps drop minutes to the slot grid", () => {
+    expect(snapToGrid(581, 15)).toBe(585);
+    expect(snapToGrid(582, 15)).toBe(585);
+    expect(snapToGrid(587, 15)).toBe(585);
+  });
+
+  it("refuses a drop overlapping a prayer but allows overlapping a meeting", () => {
+    const prayer = { ...block, id: "bp", kind: "prayer", title: "Dhuhr" };
+    const meeting = { ...block, id: "bm", kind: "meeting", title: "Standup" };
+    const start = new Date("2026-12-14T12:20:00+05:30").getTime();
+    const end = start + 30 * 60_000;
+    // block fixture runs 09:41-12:00; prayer window below overlaps the probe slot.
+    const prayerBlock = {
+      ...prayer,
+      start: "2026-12-14T12:20:00+05:30",
+      end: "2026-12-14T12:50:00+05:30",
+    };
+    const meetingBlock = {
+      ...meeting,
+      start: "2026-12-14T12:20:00+05:30",
+      end: "2026-12-14T12:50:00+05:30",
+    };
+    expect(overlapsProtected([prayerBlock] as never[], start, end)).toBe(true);
+    expect(overlapsProtected([meetingBlock] as never[], start, end)).toBe(false);
+    expect(overlapsProtected([prayerBlock] as never[], start, end, "bp")).toBe(false);
   });
 });
