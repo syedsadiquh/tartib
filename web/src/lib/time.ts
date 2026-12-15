@@ -130,4 +130,3 @@ export function zonedDayStartIso(key: string, timeZone: string): string {
   );
   return new Date(naiveUtc.getTime() - (wallAsUtc - naiveUtc.getTime())).toISOString();
 }
-}
