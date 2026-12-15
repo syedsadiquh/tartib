@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useMe } from "@/api/hooks/useMe";
+import { useOnboardingState } from "@/api/hooks/useOnboarding";
 import { Skeleton } from "@/design/components";
 import { useNavigate } from "@/shell/useNavigate";
 
@@ -19,6 +20,7 @@ import { useNavigate } from "@/shell/useNavigate";
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { data, isError, isLoading } = useMe();
+  const onboarding = useOnboardingState();
   const pathname = usePathname();
   const navigate = useNavigate();
 
@@ -27,7 +29,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     navigate(`/login?next=${encodeURIComponent(pathname)}`);
   }, [isError, navigate, pathname]);
 
-  if (isLoading || isError || !data) {
+  // First run (WEB-27): until every step is handled, the wizard owns the
+  // app. An errored state read fails open — never trap a working install
+  // behind a broken onboarding endpoint.
+  const needsOnboarding =
+    onboarding.data != null && !onboarding.data.done && !pathname.startsWith("/onboarding");
+  useEffect(() => {
+    if (needsOnboarding) navigate("/onboarding");
+  }, [needsOnboarding, navigate]);
+
+  if (isLoading || isError || !data || onboarding.isLoading) {
     return (
       <div data-testid="auth-loading" className="p-6">
         <Skeleton lines={3} />
