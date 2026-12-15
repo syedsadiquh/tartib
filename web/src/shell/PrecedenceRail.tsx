@@ -1,8 +1,19 @@
 "use client";
 
+import { Archive, Briefcase, ListTodo, Moon, Pin, Repeat, Users } from "lucide-react";
 import { useSettings } from "@/api/hooks/useMe";
 import { cn } from "@/lib/cn";
 import { PRECEDENCE_META, precedenceForRoute } from "./nav";
+
+const PRECEDENCE_ICONS = {
+  meetings: Users,
+  prayers: Moon,
+  office_hours: Briefcase,
+  pinned: Pin,
+  habits: Repeat,
+  tasks: ListTodo,
+  backlog: Archive,
+} as const;
 
 /**
  * The precedence list at the rail's foot (FR-2, WEB-03).
@@ -45,13 +56,14 @@ export function PrecedenceRail({ pathname, collapsed = false, className }: Prece
     >
       {!collapsed && (
         <h2 className="mb-2 px-2 font-mono text-mono-sm uppercase tracking-wide text-faint">
-          Preced.
+          Priority order
         </h2>
       )}
       <ol className="flex flex-col gap-1">
         {order.map((item, index) => {
           const meta = PRECEDENCE_META[item];
           const isHighlighted = item === highlighted;
+          const Icon = PRECEDENCE_ICONS[item as keyof typeof PRECEDENCE_ICONS] ?? Archive;
           return (
             <li
               key={item}
@@ -64,10 +76,10 @@ export function PrecedenceRail({ pathname, collapsed = false, className }: Prece
                 collapsed && "justify-center px-0",
               )}
             >
-              <span
+              <Icon
                 aria-hidden
-                className="size-2 shrink-0 rounded-full"
-                style={{ background: meta?.color ?? "var(--color-muted)" }}
+                className="size-4 shrink-0"
+                style={{ color: meta?.color ?? "var(--color-muted)" }}
               />
               {!collapsed && (
                 <>

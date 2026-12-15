@@ -85,6 +85,9 @@ export function BlockCard({
           {flagged ? (
             <span className="text-label-sm font-semibold text-danger">FLAGGED</span>
           ) : null}
+          <span className="ml-auto shrink-0 text-label-sm text-muted tabular-nums">
+            {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)}
+          </span>
         </div>
         <p className="truncate text-label-sm text-muted tabular-nums">
           {style.label}
@@ -92,8 +95,7 @@ export function BlockCard({
           {block.compressed_from
             ? ` · compressed from ${formatDuration(block.compressed_from)}`
             : ""}{" "}
-          · {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)} ·{" "}
-          {formatDuration(block.minutes, { compact: true })}
+          · {formatDuration(block.minutes, { compact: true })}
         </p>
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1 pr-1">{actions}</div> : null}

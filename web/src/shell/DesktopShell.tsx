@@ -24,11 +24,11 @@ export function DesktopShell({
   children: ReactNode;
 }) {
   return (
-    <div data-testid="desktop-shell" className="flex h-dvh w-full overflow-hidden">
+    <div data-testid="desktop-shell" className="flex h-dvh w-full gap-4 overflow-hidden p-4">
       <Rail collapsed={railCollapsed} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <Header title={title} subtitle={subtitle} pathname={pathname} />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>
   );

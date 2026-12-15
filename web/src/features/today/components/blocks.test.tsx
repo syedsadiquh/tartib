@@ -80,7 +80,7 @@ describe("Timeline", () => {
 
     expect(screen.getByTestId("timeline")).toBeInTheDocument();
     expect(screen.getByTestId("now-line")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Dhuhr · 12:20/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dhuhr.*12:20/ })).toBeInTheDocument();
   });
 
   it("omits the now line outside the rendered range", () => {
