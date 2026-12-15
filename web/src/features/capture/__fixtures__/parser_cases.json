@@ -1,0 +1,55 @@
+{
+  "today": "2026-12-14",
+  "cases": [
+    { "text": "read a chapter 30m", "expect": { "estMin": 30, "title": "read a chapter" } },
+    { "text": "read a chapter 30 min", "expect": { "estMin": 30 } },
+    { "text": "2h DBMS revision", "expect": { "estMin": 120, "title": "DBMS revision" } },
+    { "text": "2 hours revision", "expect": { "estMin": 120 } },
+    { "text": "1hr lab prep", "expect": { "estMin": 60 } },
+    { "text": "1h 45 practice", "expect": { "estMin": 105 } },
+    { "text": "1h45m practice", "expect": { "estMin": 105 } },
+    { "text": "90m practice", "expect": { "estMin": 90 } },
+    { "text": "1.5h practice", "expect": { "estMin": 90 } },
+    {
+      "text": "3 pomodoros of study",
+      "expect": { "estMin": null, "issues": ["unknown_unit", "no_calendar", "missing_estimate"] }
+    },
+    { "text": "!! prep the lab", "expect": { "priorityKey": "high" } },
+    { "text": "p1 fix the parser", "expect": { "priorityKey": "high" } },
+    { "text": "urgent call home", "expect": { "priorityKey": "high" } },
+    { "text": "medium tidy notes", "expect": { "priorityKey": "medium" } },
+    { "text": "low read backlog", "expect": { "priorityKey": "low" } },
+    { "text": "write notes by today", "expect": { "deadlineOffsetDays": 0 } },
+    { "text": "write notes before tomorrow", "expect": { "deadlineOffsetDays": 1 } },
+    { "text": "write notes due next week", "expect": { "deadlineOffsetDays": 7 } },
+    { "text": "write notes due 2027-01-05", "expect": { "deadlineOffsetDays": 22 } },
+    { "text": "write notes by friday", "expect": { "deadlineOffsetDays": 4 } },
+    { "text": "write notes by mon", "expect": { "deadlineOffsetDays": 0 } },
+    {
+      "text": "cyber lab report 2h",
+      "expect": { "subjectKey": "cybersec", "calendarInferred": true }
+    },
+    {
+      "text": "arabic homework 20m",
+      "expect": { "subjectKey": "arabic", "calendarInferred": true }
+    },
+    { "text": "call home 15m", "expect": { "subjectKey": "personal", "calendarInferred": true } },
+    {
+      "text": "tidy the desk 10m",
+      "expect": { "subjectKey": null, "calendarId": null, "issues": ["no_calendar"] }
+    },
+    {
+      "text": "2h DBMS revision before friday, high",
+      "expect": {
+        "estMin": 120,
+        "priorityKey": "high",
+        "deadlineOffsetDays": 4,
+        "title": "DBMS revision"
+      }
+    },
+    {
+      "text": "practice — 30m — high",
+      "expect": { "title": "practice", "estMin": 30, "priorityKey": "high" }
+    }
+  ]
+}
