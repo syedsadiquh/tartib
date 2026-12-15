@@ -95,3 +95,9 @@ export function startOfWeek(
     "yyyy-MM-dd",
   );
 }
+
+/** Shift a yyyy-MM-dd day key by whole days (calendar arithmetic in the zone). */
+export function addDays(key: string, days: number): DayKey {
+  const zoned = toZoned(`${key}T12:00:00Z`, "UTC");
+  return format(new Date(zoned.getTime() + days * 86_400_000), "yyyy-MM-dd");
+}

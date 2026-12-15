@@ -248,7 +248,7 @@ so plans can be applied end-to-end before real Google exists.
 - [x] WEB-19 Prayers — `features/prayers`: header (location/method/timezone/precedence overlap note), today's list with status text (next countdown, done, shifted with moved times, qada), fixed/computed tags, next-7-days grid, rule card, per-prayer config card, drift-guard card, mobile next-prayer countdown ring; prayer sheet with Mark prayed and qada "Move earlier & mark prayed"
 - [x] WEB-11 Week grid (desktop, drag = pin) — `features/week`: settings-week columns with office shading, done/deadline/overload headers, blocks by time; dnd-kit drag for task chunks/habits (snapped to slot granularity, refused over prayers/qada with an inline reason, allowed over meetings), tray drag creates placements pinned, block ⋯ menu (Open/Pin here/Unpin/Mark done/Defer-or-Skip/Extend-Shorten 30m), BlockDrawer on click
 - [x] WEB-12 Week agenda (mobile) — grouped day list (accent TODAY header, done totals, red FLAGGED overload headers, "would shrink" notes on compressed habits), tap → BlockDrawer, swipe-left → defer task / skip habit with undo, sticky OVERLOAD footer to `/decisions`; rendered below md in place of the grid
-- [ ] WEB-20 Plan review on the calendar (ghost overlay) —
+- [x] WEB-20 Plan review on the calendar (ghost overlay) — ghosts on Today/Week/agenda with persisted toggle (#305); review panel (desktop side panel, mobile sheet, `?review=1`): accept-all default with requires-closure unchecking, Not now reject, Later-date defer+replan, ghost-drag overrides ("will be pinned"), auto-apply-safe toggle, hard-confirm apply with per-kind summary; nothing writes until Apply confirms
 - [ ] WEB-21 Decisions —
 - [ ] WEB-22 Engine log —
 - [ ] WEB-24 Settings —
