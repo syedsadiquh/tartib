@@ -239,7 +239,7 @@ so plans can be applied end-to-end before real Google exists.
 - [x] F-07 Version surfaces (health, footer, mismatch banner) — `/health` now returns `app_version` (from distribution metadata, not the drifting `__version__` literal) and `git_sha` from the build arg (`GIT_SHA` in the typed `Env`) (#281); web shows "Tartib v… · API v…" in Settings and a banner when major.minor differ, fed by `NEXT_PUBLIC_APP_VERSION` set from `package.json` in `next.config.ts`
 
 ## M7 — Web core screens  →  release `v0.8.0`
-- [ ] WEB-10 Today —
+- [x] WEB-10 Today — `features/today`: stat strip, day timeline (shared `BlockCard`/`Timeline`/`BlockDrawer`), in-progress card with +15m/+30m/Done, habits today (tick/skip), next prayer (mobile), up-next, engine notices, flags card to `/decisions`; loader/error/empty states; proposal ghosts land with WEB-20
 - [ ] WEB-13 Tasks list —
 - [ ] WEB-14 Capture (manual + NL) —
 - [ ] WEB-15 Task detail drawer —
