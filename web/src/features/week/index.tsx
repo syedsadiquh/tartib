@@ -33,7 +33,7 @@ import {
 } from "@/api/hooks/usePlacementActions";
 import { useCurrentPlan } from "@/api/hooks/usePlanActions";
 import { ReviewPanel } from "@/features/plan/ReviewPanel";
-import { Sheet } from "@/design/components";
+import { Sheet, SquirclePanel } from "@/design/components";
 import { useBreakpoint } from "@/shell/useBreakpoint";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
@@ -647,15 +647,17 @@ export function WeekScreen() {
           {reviewOpen && proposedRun ? (
             <aside
               aria-label="Plan review"
-              className="sticky top-2 hidden max-h-[calc(100dvh-8rem)] w-80 shrink-0 self-start overflow-hidden rounded-panel border border-hairline bg-surface-1 shadow-card md:block"
+              className="sticky top-2 hidden max-h-[calc(100dvh-8rem)] w-80 shrink-0 self-start flex-col md:flex"
             >
-              <ReviewPanel
-                run={proposedRun}
-                timeZone={timeZone}
-                overrides={overrides}
-                onClose={() => setReviewOpen(false)}
-                onApplied={() => setOverrides({})}
-              />
+              <SquirclePanel radius={22} className="flex min-h-0 flex-1 flex-col">
+                <ReviewPanel
+                  run={proposedRun}
+                  timeZone={timeZone}
+                  overrides={overrides}
+                  onClose={() => setReviewOpen(false)}
+                  onApplied={() => setOverrides({})}
+                />
+              </SquirclePanel>
             </aside>
           ) : null}
         </div>
