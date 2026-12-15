@@ -258,18 +258,21 @@ export function PrayersScreen() {
               <h2 className="text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
                 Next 7 days
               </h2>
-              <div className="mt-1 grid grid-cols-7 gap-1 overflow-x-auto">
+              <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
                 {week.data.days.map((d) => (
                   <div
                     key={d.date}
-                    className="min-w-24 rounded-card border border-hairline bg-surface-1 p-2"
+                    className="w-28 shrink-0 rounded-card border border-hairline bg-surface-1 p-2"
                   >
                     <p className="text-label-sm font-semibold text-ink">
                       {fmtDay(d.date, timeZone)}
                     </p>
                     <ul className="mt-1 flex flex-col gap-0.5">
                       {d.prayers.map((p) => (
-                        <li key={p.id} className="flex justify-between text-label-sm text-muted">
+                        <li
+                          key={p.id}
+                          className="flex justify-between gap-1.5 text-label-sm text-muted"
+                        >
                           <span>{p.label}</span>
                           <span className="tabular-nums">{formatTime(p.anchor, timeZone)}</span>
                         </li>
