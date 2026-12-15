@@ -491,7 +491,7 @@ export function WeekScreen() {
                                     range.start) *
                                   PX_PER_MIN;
                                 const height = Math.max(
-                                  26,
+                                  38,
                                   (minutesOfDay(interval.end, timeZone) -
                                     minutesOfDay(interval.start, timeZone)) *
                                     PX_PER_MIN,

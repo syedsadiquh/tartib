@@ -114,7 +114,7 @@ export function Timeline({
             const top =
               Math.round((new Date(interval.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
             const height = Math.max(
-              26,
+              36,
               Math.round(
                 (new Date(interval.end).getTime() - new Date(interval.start).getTime()) / 60_000,
               ) * PX_PER_MIN,

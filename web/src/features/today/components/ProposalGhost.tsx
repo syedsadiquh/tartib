@@ -70,7 +70,7 @@ export function ProposalGhost({
           {proposal.title}
         </span>
       </span>
-      <span className="block text-label-sm text-muted tabular-nums">
+      <span className="block truncate text-label-sm text-muted tabular-nums">
         {KIND_TAG[proposal.kind]} · {formatTime(interval.start, timeZone)}–
         {formatTime(interval.end, timeZone)}
       </span>
@@ -78,8 +78,8 @@ export function ProposalGhost({
   );
 
   const className = cn(
-    "flex h-full w-full flex-col px-1.5 py-1 text-left",
-    faded ? "opacity-45" : "border-2 border-dashed bg-transparent",
+    "flex h-full w-full flex-col overflow-hidden px-1.5 py-1 text-left",
+    faded ? "opacity-45" : "border-2 border-dashed bg-surface-1/90",
   );
   const borderStyle = faded ? undefined : { borderColor: `var(${style.colorVar})` };
 
