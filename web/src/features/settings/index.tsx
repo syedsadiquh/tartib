@@ -15,6 +15,17 @@ import {
   type SectionProps,
 } from "./sections-a";
 import { PrecedenceSection, PrayersSettingsSection } from "./sections-b";
+import {
+  AccountSection,
+  AgentDefaultsSection,
+  AuditSection,
+  BackupSection,
+  CalendarsSection,
+  GoogleAccountSection,
+  MonitoringSection,
+  NotificationsSection,
+  VocabularySection,
+} from "./sections-c";
 
 type SectionDef = {
   id: string;
@@ -24,14 +35,24 @@ type SectionDef = {
 };
 
 const SECTIONS: SectionDef[] = [
-  { id: "google-account", label: "Google account", group: "Connections" },
+  {
+    id: "google",
+    label: "Google account",
+    group: "Connections",
+    render: (p) => <GoogleAccountSection {...p} />,
+  },
   {
     id: "precedence",
     label: "Precedence",
     group: "Connections",
     render: (p) => <PrecedenceSection {...p} />,
   },
-  { id: "calendars", label: "Calendars", group: "Engine" },
+  {
+    id: "calendars",
+    label: "Calendars",
+    group: "Engine",
+    render: (p) => <CalendarsSection {...p} />,
+  },
   {
     id: "working_hours",
     label: "Working hours",
@@ -62,14 +83,44 @@ const SECTIONS: SectionDef[] = [
     group: "Engine",
     render: (p) => <TaskDefaultsSection {...p} />,
   },
-  { id: "vocabulary", label: "Vocabularies", group: "Engine" },
+  {
+    id: "vocabulary",
+    label: "Vocabularies",
+    group: "Engine",
+    render: () => <VocabularySection />,
+  },
   { id: "general", label: "General", group: "Engine", render: (p) => <GeneralSection {...p} /> },
-  { id: "notifications", label: "Notifications", group: "System" },
-  { id: "monitoring", label: "Monitoring", group: "System" },
-  { id: "backup", label: "Backup & restore", group: "System" },
-  { id: "agent", label: "Agent access", group: "System" },
-  { id: "account", label: "Account & security", group: "System" },
-  { id: "audit", label: "Audit log", group: "System" },
+  {
+    id: "notifications",
+    label: "Notifications",
+    group: "System",
+    render: (p) => <NotificationsSection {...p} />,
+  },
+  {
+    id: "monitoring",
+    label: "Monitoring",
+    group: "System",
+    render: (p) => <MonitoringSection {...p} />,
+  },
+  {
+    id: "backup",
+    label: "Backup & restore",
+    group: "System",
+    render: (p) => <BackupSection {...p} />,
+  },
+  {
+    id: "agent",
+    label: "Agent access",
+    group: "System",
+    render: (p) => <AgentDefaultsSection {...p} />,
+  },
+  {
+    id: "account",
+    label: "Account & security",
+    group: "System",
+    render: (p) => <AccountSection {...p} />,
+  },
+  { id: "audit", label: "Audit log", group: "System", render: () => <AuditSection /> },
 ];
 
 const GROUPS = ["Connections", "Engine", "System"] as const;
