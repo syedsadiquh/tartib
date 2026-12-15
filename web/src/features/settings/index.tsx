@@ -143,7 +143,7 @@ export function SettingsScreen() {
                       aria-current={selected === s.id ? "page" : undefined}
                       onClick={() => setSelected(s.id)}
                       className={cn(
-                        "h-8 rounded-control px-2 text-left text-body-sm transition-colors",
+                        "h-8 rounded-control px-2 text-left text-body-sm transition-colors md:w-full",
                         selected === s.id
                           ? "bg-surface-2 font-medium text-ink"
                           : "text-muted hover:bg-surface-2 hover:text-ink",
