@@ -107,6 +107,17 @@ export function readSection(
   return { data, version: typeof version === "number" ? version : 0 };
 }
 
+/** Preview a precedence order without saving (WEB-24b): warnings + this-week summary. */
+export function usePrecedencePreview() {
+  return useMutation({
+    mutationFn: async (order: string[]) =>
+      unwrap(
+        await api.POST("/api/v1/settings/precedence/preview", { body: { order } }),
+        "POST /settings/precedence/preview",
+      ),
+  });
+}
+
 /** Reset one section to its seeded defaults (SET-15, confirmed by the caller). */
 export function useResetSettingsSection() {
   const queryClient = useQueryClient();

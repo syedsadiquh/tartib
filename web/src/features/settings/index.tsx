@@ -14,6 +14,7 @@ import {
   WorkingHoursSection,
   type SectionProps,
 } from "./sections-a";
+import { PrecedenceSection, PrayersSettingsSection } from "./sections-b";
 
 type SectionDef = {
   id: string;
@@ -24,7 +25,12 @@ type SectionDef = {
 
 const SECTIONS: SectionDef[] = [
   { id: "google-account", label: "Google account", group: "Connections" },
-  { id: "precedence", label: "Precedence", group: "Connections" },
+  {
+    id: "precedence",
+    label: "Precedence",
+    group: "Connections",
+    render: (p) => <PrecedenceSection {...p} />,
+  },
   { id: "calendars", label: "Calendars", group: "Engine" },
   {
     id: "working_hours",
@@ -38,7 +44,12 @@ const SECTIONS: SectionDef[] = [
     group: "Engine",
     render: (p) => <BlockRulesSection {...p} />,
   },
-  { id: "prayers", label: "Prayers", group: "Engine" },
+  {
+    id: "prayers",
+    label: "Prayers",
+    group: "Engine",
+    render: (p) => <PrayersSettingsSection {...p} />,
+  },
   {
     id: "habit_defaults",
     label: "Habit defaults",
