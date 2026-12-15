@@ -15,17 +15,6 @@ import {
   type SectionProps,
 } from "./sections-a";
 import { PrecedenceSection, PrayersSettingsSection } from "./sections-b";
-import {
-  AccountSection,
-  AgentDefaultsSection,
-  AuditSection,
-  BackupSection,
-  CalendarsSection,
-  GoogleAccountSection,
-  MonitoringSection,
-  NotificationsSection,
-  VocabularySection,
-} from "./sections-c";
 
 type SectionDef = {
   id: string;
@@ -35,24 +24,14 @@ type SectionDef = {
 };
 
 const SECTIONS: SectionDef[] = [
-  {
-    id: "google",
-    label: "Google account",
-    group: "Connections",
-    render: (p) => <GoogleAccountSection {...p} />,
-  },
+  { id: "google-account", label: "Google account", group: "Connections" },
   {
     id: "precedence",
     label: "Precedence",
     group: "Connections",
     render: (p) => <PrecedenceSection {...p} />,
   },
-  {
-    id: "calendars",
-    label: "Calendars",
-    group: "Engine",
-    render: (p) => <CalendarsSection {...p} />,
-  },
+  { id: "calendars", label: "Calendars", group: "Engine" },
   {
     id: "working_hours",
     label: "Working hours",
@@ -83,44 +62,14 @@ const SECTIONS: SectionDef[] = [
     group: "Engine",
     render: (p) => <TaskDefaultsSection {...p} />,
   },
-  {
-    id: "vocabulary",
-    label: "Vocabularies",
-    group: "Engine",
-    render: () => <VocabularySection />,
-  },
+  { id: "vocabulary", label: "Vocabularies", group: "Engine" },
   { id: "general", label: "General", group: "Engine", render: (p) => <GeneralSection {...p} /> },
-  {
-    id: "notifications",
-    label: "Notifications",
-    group: "System",
-    render: (p) => <NotificationsSection {...p} />,
-  },
-  {
-    id: "monitoring",
-    label: "Monitoring",
-    group: "System",
-    render: (p) => <MonitoringSection {...p} />,
-  },
-  {
-    id: "backup",
-    label: "Backup & restore",
-    group: "System",
-    render: (p) => <BackupSection {...p} />,
-  },
-  {
-    id: "agent",
-    label: "Agent access",
-    group: "System",
-    render: (p) => <AgentDefaultsSection {...p} />,
-  },
-  {
-    id: "account",
-    label: "Account & security",
-    group: "System",
-    render: (p) => <AccountSection {...p} />,
-  },
-  { id: "audit", label: "Audit log", group: "System", render: () => <AuditSection /> },
+  { id: "notifications", label: "Notifications", group: "System" },
+  { id: "monitoring", label: "Monitoring", group: "System" },
+  { id: "backup", label: "Backup & restore", group: "System" },
+  { id: "agent", label: "Agent access", group: "System" },
+  { id: "account", label: "Account & security", group: "System" },
+  { id: "audit", label: "Audit log", group: "System" },
 ];
 
 const GROUPS = ["Connections", "Engine", "System"] as const;
@@ -205,7 +154,7 @@ export function SettingsScreen() {
                       aria-current={selected === s.id ? "page" : undefined}
                       onClick={() => setSelected(s.id)}
                       className={cn(
-                        "h-8 rounded-control px-2 text-left text-body-sm transition-colors md:w-full",
+                        "h-8 rounded-control px-2 text-left text-body-sm transition-colors",
                         selected === s.id
                           ? "bg-surface-2 font-medium text-ink"
                           : "text-muted hover:bg-surface-2 hover:text-ink",
