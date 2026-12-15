@@ -15,12 +15,52 @@ import { unwrap } from "../result";
  */
 
 function toQuery(filters: TasksFilters) {
-  return {
+  const query: {
+    q: string | null;
+    state: string[] | null;
+    subject: string | null;
+    flagged?: boolean;
+    created_by?: string;
+    auto_approved?: boolean;
+    deadline_before?: string;
+  } = {
     q: filters.q ?? null,
     // `tab` in the UI is a state filter on the server.
     state: filters.status ? [filters.status] : null,
     subject: filters.category ?? null,
   };
+  switch (filters.tab) {
+    case "inbox":
+      query.state = ["inbox"];
+      break;
+    case "scheduled":
+      query.state = ["scheduled", "in_progress", "partial"];
+      break;
+    case "overdue":
+      query.deadline_before = new Date().toISOString();
+      break;
+    case "flagged":
+      query.flagged = true;
+      break;
+    case "backlog":
+      query.state = ["backlog"];
+      break;
+    case "done":
+      query.state = ["done"];
+      break;
+    case "by-agent":
+      query.created_by = "agent";
+      break;
+    case "auto-approved":
+      query.auto_approved = true;
+      break;
+    case "mine":
+      query.created_by = "me";
+      break;
+    default:
+      break;
+  }
+  return query;
 }
 
 export function useTasks(filters: TasksFilters = {}) {

@@ -145,3 +145,26 @@ export function useSetTaskState() {
     },
   });
 }
+
+/**
+ * Soft-delete a task (the row's Delete action). The server returns an undo
+ * token that restores it; the toast carries the server's own label.
+ */
+export function useDeleteTask() {
+  const announce = useAnnounceUndo();
+  const refresh = useRefreshSchedule();
+
+  return useMutation({
+    mutationFn: async (input: { taskId: string }) =>
+      unwrap(
+        await api.DELETE("/api/v1/tasks/{task_id}", {
+          params: { path: { task_id: input.taskId } },
+        }),
+        "DELETE /tasks/{id}",
+      ),
+    onSuccess: (data, input) => {
+      refresh([qk.tasks(), qk.task(input.taskId)]);
+      announce(data.undo);
+    },
+  });
+}
