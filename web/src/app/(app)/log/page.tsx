@@ -1,8 +1,6 @@
-"use client";
+import { EngineLogScreen } from "@/features/log";
 
-import { PlaceholderPage } from "@/shell/PlaceholderPage";
-
-/** Placeholder for log — replaced by WEB-22. */
+/** Engine log (WEB-22) — every automatic decision, grouped and filterable. */
 export default function Page() {
-  return <PlaceholderPage title="Log" owner="WEB-22" />;
+  return <EngineLogScreen />;
 }

@@ -298,7 +298,7 @@ export function WeekScreen() {
   return (
     <div className="flex w-full flex-col gap-3 px-4 py-4 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Button
             size="sm"
             variant="secondary"
@@ -410,7 +410,7 @@ export function WeekScreen() {
         </div>
         <div className="hidden items-start gap-3 md:flex">
           <details
-            className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
+            className="w-44 shrink-0 rounded-card border border-hairline bg-surface-1 p-2"
             open
           >
             <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
@@ -482,8 +482,8 @@ export function WeekScreen() {
                           {day.deadlines ? ` · ${day.deadlines} due` : ""}
                         </p>
                         {shortMin > 0 ? (
-                          <p className="truncate text-label-sm font-semibold whitespace-nowrap text-danger">
-                            FLAGGED: {formatDuration(shortMin, { compact: true })}
+                          <p className="text-label-sm font-semibold text-danger">
+                            FLAGGED: {formatDuration(shortMin, { compact: true })} short
                           </p>
                         ) : null}
                       </header>
@@ -501,7 +501,7 @@ export function WeekScreen() {
                               range.start) *
                             PX_PER_MIN;
                           const height = Math.max(
-                            38,
+                            26,
                             (minutesOfDay(block.end, timeZone) -
                               minutesOfDay(block.start, timeZone)) *
                               PX_PER_MIN,
@@ -573,7 +573,7 @@ export function WeekScreen() {
                                     range.start) *
                                   PX_PER_MIN;
                                 const height = Math.max(
-                                  38,
+                                  26,
                                   (minutesOfDay(interval.end, timeZone) -
                                     minutesOfDay(interval.start, timeZone)) *
                                     PX_PER_MIN,
