@@ -33,7 +33,7 @@ import {
 } from "@/api/hooks/usePlacementActions";
 import { useCurrentPlan } from "@/api/hooks/usePlanActions";
 import { ReviewPanel } from "@/features/plan/ReviewPanel";
-import { Sheet, SquirclePanel } from "@/design/components";
+import { Sheet, Squircle, SquirclePanel } from "@/design/components";
 import { useBreakpoint } from "@/shell/useBreakpoint";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
@@ -399,249 +399,274 @@ export function WeekScreen() {
           />
         </div>
         <div className="hidden items-start gap-3 md:flex">
-          <details
-            className="sticky top-2 max-h-[calc(100dvh-8rem)] w-44 shrink-0 self-start overflow-y-auto rounded-card border border-hairline bg-surface-1 p-2"
-            open
-          >
-            <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
-              Unscheduled ({trayTasks.data?.items.length ?? 0})
-            </summary>
-            <ul className="mt-1 flex flex-col gap-1">
-              {(trayTasks.data?.items ?? []).map((task) => (
-                <TrayItem
-                  key={task.id}
-                  taskId={task.id}
-                  title={task.title}
-                  minutes={Math.min(
-                    task.remaining_min ?? task.est_min ?? 60,
-                    blockRules?.max_chunk_min ?? task.remaining_min ?? task.est_min ?? 60,
-                  )}
-                />
-              ))}
-              {trayTasks.isLoading ? <li className="text-label-sm text-muted">Loading…</li> : null}
-            </ul>
+          <details className="sticky top-2 w-44 shrink-0 self-start" open>
+            <SquirclePanel radius={18} shadow={false} className="max-h-[calc(100dvh-8rem)]">
+              <div className="min-h-0 overflow-y-auto p-2">
+                <summary className="cursor-pointer text-label-sm font-semibold tracking-[0.6px] text-muted uppercase">
+                  Unscheduled ({trayTasks.data?.items.length ?? 0})
+                </summary>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {(trayTasks.data?.items ?? []).map((task) => (
+                    <TrayItem
+                      key={task.id}
+                      taskId={task.id}
+                      title={task.title}
+                      minutes={Math.min(
+                        task.remaining_min ?? task.est_min ?? 60,
+                        blockRules?.max_chunk_min ?? task.remaining_min ?? task.est_min ?? 60,
+                      )}
+                    />
+                  ))}
+                  {trayTasks.isLoading ? (
+                    <li className="text-label-sm text-muted">Loading…</li>
+                  ) : null}
+                </ul>
+              </div>
+            </SquirclePanel>
           </details>
 
-          <div className="min-w-0 flex-1 overflow-x-auto rounded-panel border border-hairline bg-surface-1 p-3 shadow-card">
-            {week.data.days.every((d) => d.blocks.length === 0) ? (
-              <EmptyState
-                title="Nothing planned this week"
-                body="The grid is empty. Capture a task or drag one from the unscheduled tray once dragging lands."
-              />
-            ) : (
-              <div className="flex min-w-[760px] gap-1">
-                <div
-                  aria-hidden
-                  className="relative w-10 shrink-0 text-right text-label-sm text-muted tabular-nums"
-                  style={{ height: totalMinutes * PX_PER_MIN }}
-                >
-                  {hourMarks.map((m) => (
-                    <span
-                      key={m}
-                      className="absolute right-0"
-                      style={{ top: (m - range.start) * PX_PER_MIN }}
+          <div className="min-w-0 flex-1">
+            <SquirclePanel radius={22}>
+              <div className="min-w-0 overflow-x-auto p-3">
+                {week.data.days.every((d) => d.blocks.length === 0) ? (
+                  <EmptyState
+                    title="Nothing planned this week"
+                    body="The grid is empty. Capture a task or drag one from the unscheduled tray once dragging lands."
+                  />
+                ) : (
+                  <div className="flex min-w-[760px] gap-1">
+                    <div
+                      aria-hidden
+                      className="relative w-10 shrink-0 text-right text-label-sm text-muted tabular-nums"
+                      style={{ height: totalMinutes * PX_PER_MIN }}
                     >
-                      {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
-                    </span>
-                  ))}
-                </div>
-                {week.data.days.map((day) => {
-                  const iso = ((new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-                  const office = workingDays?.days?.[String(iso)]?.office;
-                  const overloadValues = day.overload ? Object.values(day.overload) : [];
-                  const shortMin = overloadValues.length
-                    ? Math.max(...overloadValues.map(Number))
-                    : 0;
-                  // Ghosts landing on the same slot stack side-by-side instead
-                  // of covering each other (the frame's snap-ghost treatment).
-                  const shiftedGhosts = new Set<string>();
-                  {
-                    const spans: { key: string; top: number; bottom: number }[] = [];
-                    for (const proposal of week.data.proposals) {
-                      for (const [suffix, interval] of [
-                        ["to", ghostInterval(proposal)],
-                        ["from", originalInterval(proposal)],
-                      ] as const) {
-                        if (!interval || dayKey(interval.start, timeZone) !== day.date) continue;
-                        if (suffix === "from" && !originalInterval(proposal)) continue;
-                        const top = Math.max(range.start, minutesOfDay(interval.start, timeZone));
-                        spans.push({
-                          key: `${proposal.change_id}-${suffix}`,
-                          top,
-                          bottom: Math.max(top + 33, minutesOfDay(interval.end, timeZone)),
-                        });
-                      }
-                    }
-                    spans.sort((a, b) => a.top - b.top);
-                    let prevBottom = -Infinity;
-                    for (const span of spans) {
-                      if (span.top < prevBottom) shiftedGhosts.add(span.key);
-                      prevBottom = Math.max(prevBottom, span.bottom);
-                    }
-                  }
-                  return (
-                    <section
-                      key={day.date}
-                      aria-label={fmtDay(day.date, timeZone)}
-                      className="min-w-0 flex-1"
-                    >
-                      <header
-                        className={cn(
-                          "mb-1 rounded-card border border-hairline bg-surface-2 px-2.5 py-2",
-                          day.date === today && "border-primary/50",
-                        )}
-                      >
-                        <p
-                          className={cn(
-                            "flex items-center gap-1.5 truncate text-body-sm font-semibold",
-                            day.date === today ? "text-primary" : "text-ink",
-                          )}
+                      {hourMarks.map((m) => (
+                        <span
+                          key={m}
+                          className="absolute right-0"
+                          style={{ top: (m - range.start) * PX_PER_MIN }}
                         >
-                          {fmtDay(day.date, timeZone)}
-                          {day.date === today ? (
-                            <span aria-hidden className="size-1.5 rounded-full bg-primary" />
-                          ) : null}
-                        </p>
-                        <p className="text-label-sm text-muted tabular-nums">
-                          {formatDuration(day.done_min, { compact: true })} done
-                          {day.deadlines ? ` · ${day.deadlines} due` : ""}
-                        </p>
-                        {shortMin > 0 ? (
-                          <p
-                            className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
-                            title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
-                          >
-                            FLAGGED: {formatDuration(shortMin, { compact: true })}
-                          </p>
-                        ) : null}
-                      </header>
-                      <DayColumn
-                        date={day.date}
-                        office={office}
-                        rangeStart={range.start}
-                        rangeEnd={range.end}
-                        invalid={overDay === day.date && overInvalid}
-                        highlighted={overDay === day.date && !overInvalid}
-                      >
-                        {day.blocks.map((block) => {
-                          const top =
-                            (Math.max(range.start, minutesOfDay(block.start, timeZone)) -
-                              range.start) *
-                            PX_PER_MIN;
-                          const height = Math.max(
-                            block.kind === "prayer" || block.kind === "qada" ? 24 : 26,
-                            (minutesOfDay(block.end, timeZone) -
-                              minutesOfDay(block.start, timeZone)) *
-                              PX_PER_MIN,
-                          );
-                          return (
-                            <DraggableBlock
-                              key={block.id}
-                              block={block}
-                              timeZone={timeZone}
-                              top={top}
-                              height={height}
-                              onOpen={setSelected}
-                              onPinHere={() =>
-                                move.mutate({
-                                  placementId: block.id,
-                                  start: block.start,
-                                  end: block.end,
-                                })
-                              }
-                              onUnpin={() => unpin.mutate({ placementId: block.id })}
-                              onDone={() => {
-                                if (block.kind === "habit")
-                                  logHabit.mutate({ habitId: block.ref_id, done: true });
-                                else logProgress.mutate({ taskId: block.ref_id, done: true });
-                              }}
-                              onSecondary={() => {
-                                if (block.kind === "habit")
-                                  skipHabit.mutate({ habitId: block.ref_id, scope: "today" });
-                                else
-                                  defer.mutate({ taskId: block.ref_id, until: addDays(today, 1) });
-                              }}
-                              onResize={(deltaMin) => {
-                                const end = new Date(
-                                  new Date(block.end).getTime() + deltaMin * 60_000,
-                                );
-                                move.mutate({
-                                  placementId: block.id,
-                                  start: block.start,
-                                  end: end.toISOString(),
-                                });
-                              }}
-                            />
-                          );
-                        })}
-                        {overlayOn
-                          ? week.data.proposals.flatMap((proposal) => {
-                              const layers: {
-                                key: string;
-                                interval: { start: string; end: string };
-                                faded: boolean;
-                              }[] = [];
-                              const original = originalInterval(proposal);
-                              if (original && dayKey(original.start, timeZone) === day.date)
-                                layers.push({
-                                  key: `${proposal.change_id}-from`,
-                                  interval: original,
-                                  faded: true,
-                                });
-                              const ghost = ghostInterval(proposal);
-                              if (ghost && dayKey(ghost.start, timeZone) === day.date)
-                                layers.push({
-                                  key: `${proposal.change_id}-to`,
-                                  interval: ghost,
-                                  faded: false,
-                                });
-                              return layers.map(({ key, interval, faded }) => {
-                                const top =
-                                  (Math.max(range.start, minutesOfDay(interval.start, timeZone)) -
-                                    range.start) *
-                                  PX_PER_MIN;
-                                const height = Math.max(
-                                  26,
-                                  (minutesOfDay(interval.end, timeZone) -
-                                    minutesOfDay(interval.start, timeZone)) *
-                                    PX_PER_MIN,
-                                );
-                                return faded ? (
-                                  <div
-                                    key={key}
-                                    className="absolute inset-x-0.5 z-20"
-                                    style={{
-                                      top,
-                                      height,
-                                      ...(shiftedGhosts.has(key) ? { left: "42%" } : {}),
-                                    }}
-                                  >
-                                    <ProposalGhost
-                                      proposal={proposal}
-                                      timeZone={timeZone}
-                                      faded
-                                      dense={height < 36}
+                          {`${String(Math.floor(m / 60)).padStart(2, "0")}:00`}
+                        </span>
+                      ))}
+                    </div>
+                    {week.data.days.map((day) => {
+                      const iso = ((new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+                      const office = workingDays?.days?.[String(iso)]?.office;
+                      const overloadValues = day.overload ? Object.values(day.overload) : [];
+                      const shortMin = overloadValues.length
+                        ? Math.max(...overloadValues.map(Number))
+                        : 0;
+                      // Ghosts landing on the same slot stack side-by-side instead
+                      // of covering each other (the frame's snap-ghost treatment).
+                      const shiftedGhosts = new Set<string>();
+                      {
+                        const spans: { key: string; top: number; bottom: number }[] = [];
+                        for (const proposal of week.data.proposals) {
+                          for (const [suffix, interval] of [
+                            ["to", ghostInterval(proposal)],
+                            ["from", originalInterval(proposal)],
+                          ] as const) {
+                            if (!interval || dayKey(interval.start, timeZone) !== day.date)
+                              continue;
+                            if (suffix === "from" && !originalInterval(proposal)) continue;
+                            const top = Math.max(
+                              range.start,
+                              minutesOfDay(interval.start, timeZone),
+                            );
+                            spans.push({
+                              key: `${proposal.change_id}-${suffix}`,
+                              top,
+                              bottom: Math.max(top + 33, minutesOfDay(interval.end, timeZone)),
+                            });
+                          }
+                        }
+                        spans.sort((a, b) => a.top - b.top);
+                        let prevBottom = -Infinity;
+                        for (const span of spans) {
+                          if (span.top < prevBottom) shiftedGhosts.add(span.key);
+                          prevBottom = Math.max(prevBottom, span.bottom);
+                        }
+                      }
+                      return (
+                        <section
+                          key={day.date}
+                          aria-label={fmtDay(day.date, timeZone)}
+                          className="min-w-0 flex-1"
+                        >
+                          <header className="mb-1">
+                            <Squircle
+                              radius={18}
+                              className={cn(
+                                "bg-hairline p-px",
+                                day.date === today && "bg-primary/50",
+                              )}
+                            >
+                              <Squircle radius={17} className="bg-surface-2 px-2.5 py-2">
+                                <p
+                                  className={cn(
+                                    "flex items-center gap-1.5 truncate text-body-sm font-semibold",
+                                    day.date === today ? "text-primary" : "text-ink",
+                                  )}
+                                >
+                                  {fmtDay(day.date, timeZone)}
+                                  {day.date === today ? (
+                                    <span
+                                      aria-hidden
+                                      className="size-1.5 rounded-full bg-primary"
                                     />
-                                  </div>
-                                ) : (
-                                  <GhostDraggable
-                                    key={key}
-                                    proposal={proposal}
-                                    timeZone={timeZone}
-                                    top={top}
-                                    height={height}
-                                    shifted={shiftedGhosts.has(key)}
-                                  />
-                                );
-                              });
-                            })
-                          : null}
-                      </DayColumn>
-                    </section>
-                  );
-                })}
+                                  ) : null}
+                                </p>
+                                <p className="text-label-sm text-muted tabular-nums">
+                                  {formatDuration(day.done_min, { compact: true })} done
+                                  {day.deadlines ? ` · ${day.deadlines} due` : ""}
+                                </p>
+                                {shortMin > 0 ? (
+                                  <p
+                                    className="truncate text-label-sm font-semibold whitespace-nowrap text-danger"
+                                    title={`Flagged: ${formatDuration(shortMin, { compact: true })} short`}
+                                  >
+                                    FLAGGED: {formatDuration(shortMin, { compact: true })}
+                                  </p>
+                                ) : null}
+                              </Squircle>
+                            </Squircle>
+                          </header>
+                          <DayColumn
+                            date={day.date}
+                            office={office}
+                            rangeStart={range.start}
+                            rangeEnd={range.end}
+                            invalid={overDay === day.date && overInvalid}
+                            highlighted={overDay === day.date && !overInvalid}
+                          >
+                            {day.blocks.map((block) => {
+                              const top =
+                                (Math.max(range.start, minutesOfDay(block.start, timeZone)) -
+                                  range.start) *
+                                PX_PER_MIN;
+                              const height = Math.max(
+                                block.kind === "prayer" || block.kind === "qada" ? 24 : 26,
+                                (minutesOfDay(block.end, timeZone) -
+                                  minutesOfDay(block.start, timeZone)) *
+                                  PX_PER_MIN,
+                              );
+                              return (
+                                <DraggableBlock
+                                  key={block.id}
+                                  block={block}
+                                  timeZone={timeZone}
+                                  top={top}
+                                  height={height}
+                                  onOpen={setSelected}
+                                  onPinHere={() =>
+                                    move.mutate({
+                                      placementId: block.id,
+                                      start: block.start,
+                                      end: block.end,
+                                    })
+                                  }
+                                  onUnpin={() => unpin.mutate({ placementId: block.id })}
+                                  onDone={() => {
+                                    if (block.kind === "habit")
+                                      logHabit.mutate({ habitId: block.ref_id, done: true });
+                                    else logProgress.mutate({ taskId: block.ref_id, done: true });
+                                  }}
+                                  onSecondary={() => {
+                                    if (block.kind === "habit")
+                                      skipHabit.mutate({ habitId: block.ref_id, scope: "today" });
+                                    else
+                                      defer.mutate({
+                                        taskId: block.ref_id,
+                                        until: addDays(today, 1),
+                                      });
+                                  }}
+                                  onResize={(deltaMin) => {
+                                    const end = new Date(
+                                      new Date(block.end).getTime() + deltaMin * 60_000,
+                                    );
+                                    move.mutate({
+                                      placementId: block.id,
+                                      start: block.start,
+                                      end: end.toISOString(),
+                                    });
+                                  }}
+                                />
+                              );
+                            })}
+                            {overlayOn
+                              ? week.data.proposals.flatMap((proposal) => {
+                                  const layers: {
+                                    key: string;
+                                    interval: { start: string; end: string };
+                                    faded: boolean;
+                                  }[] = [];
+                                  const original = originalInterval(proposal);
+                                  if (original && dayKey(original.start, timeZone) === day.date)
+                                    layers.push({
+                                      key: `${proposal.change_id}-from`,
+                                      interval: original,
+                                      faded: true,
+                                    });
+                                  const ghost = ghostInterval(proposal);
+                                  if (ghost && dayKey(ghost.start, timeZone) === day.date)
+                                    layers.push({
+                                      key: `${proposal.change_id}-to`,
+                                      interval: ghost,
+                                      faded: false,
+                                    });
+                                  return layers.map(({ key, interval, faded }) => {
+                                    const top =
+                                      (Math.max(
+                                        range.start,
+                                        minutesOfDay(interval.start, timeZone),
+                                      ) -
+                                        range.start) *
+                                      PX_PER_MIN;
+                                    const height = Math.max(
+                                      26,
+                                      (minutesOfDay(interval.end, timeZone) -
+                                        minutesOfDay(interval.start, timeZone)) *
+                                        PX_PER_MIN,
+                                    );
+                                    return faded ? (
+                                      <div
+                                        key={key}
+                                        className="absolute inset-x-0.5 z-20"
+                                        style={{
+                                          top,
+                                          height,
+                                          ...(shiftedGhosts.has(key) ? { left: "42%" } : {}),
+                                        }}
+                                      >
+                                        <ProposalGhost
+                                          proposal={proposal}
+                                          timeZone={timeZone}
+                                          faded
+                                          dense={height < 36}
+                                        />
+                                      </div>
+                                    ) : (
+                                      <GhostDraggable
+                                        key={key}
+                                        proposal={proposal}
+                                        timeZone={timeZone}
+                                        top={top}
+                                        height={height}
+                                        shifted={shiftedGhosts.has(key)}
+                                      />
+                                    );
+                                  });
+                                })
+                              : null}
+                          </DayColumn>
+                        </section>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+            </SquirclePanel>
           </div>
 
           {reviewOpen && proposedRun ? (

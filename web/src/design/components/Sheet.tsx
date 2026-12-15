@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { IconButton } from "./IconButton";
+import { SquirclePanel } from "./Squircle";
 
 /**
  * Sheet — Radix Dialog, `side="right"` on desktop and `"bottom"` on mobile
@@ -104,13 +105,13 @@ export function Sheet({
           data-testid="sheet"
           data-side={side}
           className={cn(
-            "fixed z-50 flex flex-col border-hairline bg-surface-1 text-ink shadow-soft",
+            "fixed z-50 flex flex-col text-ink",
             "focus:outline-none",
             side === "right"
-              ? "inset-y-0 right-0 w-[min(420px,100vw)] border-l"
+              ? "inset-y-0 right-0 w-[min(420px,100vw)]"
               : side === "center"
-                ? "top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border"
-                : "inset-x-0 bottom-0 max-h-[85vh] rounded-t-panel border-t",
+                ? "top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2"
+                : "inset-x-0 bottom-0 max-h-[85vh]",
             className,
           )}
           style={
@@ -119,42 +120,48 @@ export function Sheet({
               : undefined
           }
         >
-          {side === "bottom" ? (
-            <div
-              data-testid="sheet-drag-handle"
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              className="flex touch-none justify-center py-2"
-            >
-              <span aria-hidden className="h-1 w-10 rounded-full bg-[var(--line-strong)]" />
-            </div>
-          ) : null}
+          <SquirclePanel
+            radius={side === "bottom" ? { topLeft: 22, topRight: 22 } : 22}
+            shadow="soft"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            {side === "bottom" ? (
+              <div
+                data-testid="sheet-drag-handle"
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                className="flex touch-none justify-center py-2"
+              >
+                <span aria-hidden className="h-1 w-10 rounded-full bg-[var(--line-strong)]" />
+              </div>
+            ) : null}
 
-          <header className="flex items-start justify-between gap-3 px-4 pt-4">
-            <div>
-              <Dialog.Title className="text-headline-md text-ink">{title}</Dialog.Title>
-              {description ? (
-                <Dialog.Description className="mt-1 text-body-sm text-muted">
-                  {description}
-                </Dialog.Description>
-              ) : null}
-            </div>
-            <Dialog.Close asChild>
-              <IconButton aria-label={`Close ${title}`} size="sm" variant="ghost">
-                <X aria-hidden />
-              </IconButton>
-            </Dialog.Close>
-          </header>
+            <header className="flex items-start justify-between gap-3 px-4 pt-4">
+              <div>
+                <Dialog.Title className="text-headline-md text-ink">{title}</Dialog.Title>
+                {description ? (
+                  <Dialog.Description className="mt-1 text-body-sm text-muted">
+                    {description}
+                  </Dialog.Description>
+                ) : null}
+              </div>
+              <Dialog.Close asChild>
+                <IconButton aria-label={`Close ${title}`} size="sm" variant="ghost">
+                  <X aria-hidden />
+                </IconButton>
+              </Dialog.Close>
+            </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
 
-          {footer ? (
-            <footer className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-3">
-              {footer}
-            </footer>
-          ) : null}
+            {footer ? (
+              <footer className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-3">
+                {footer}
+              </footer>
+            ) : null}
+          </SquirclePanel>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

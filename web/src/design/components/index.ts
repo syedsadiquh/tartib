@@ -22,6 +22,7 @@ export type { SheetProps, SheetSide } from "./Sheet";
 export { Card, Section, Stat } from "./Card";
 export type { CardProps, SectionProps, StatProps } from "./Card";
 export { Squircle, SquirclePanel } from "./Squircle";
+export type { SquircleRadii } from "./Squircle";
 export { Checkbox } from "./Checkbox";
 export type { CheckboxProps } from "./Checkbox";
 export { Chip } from "./Chip";
