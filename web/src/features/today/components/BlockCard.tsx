@@ -49,7 +49,7 @@ export function BlockCard({
         className="w-1 shrink-0 rounded-full"
         style={{ background: `var(${block.pinned ? PINNED_VAR : style.colorVar})` }}
       />
-      <div className="min-w-0 flex-1 py-1 pr-2">
+      <div className="min-w-0 flex-1 overflow-hidden py-1 pr-2">
         <div className="flex items-center gap-1.5">
           <Icon
             aria-hidden
@@ -86,15 +86,13 @@ export function BlockCard({
             <span className="text-label-sm font-semibold text-danger">FLAGGED</span>
           ) : null}
         </div>
-        <p className="text-label-sm text-muted">
+        <p className="truncate text-label-sm text-muted tabular-nums">
           {style.label}
           {block.subtitle ? ` · ${block.subtitle}` : style.subtitle ? ` · ${style.subtitle}` : ""}
           {block.compressed_from
             ? ` · compressed from ${formatDuration(block.compressed_from)}`
-            : ""}
-        </p>
-        <p className="text-label-sm text-muted tabular-nums">
-          {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)} ·{" "}
+            : ""}{" "}
+          · {formatTime(block.start, timeZone)}–{formatTime(block.end, timeZone)} ·{" "}
           {formatDuration(block.minutes, { compact: true })}
         </p>
       </div>

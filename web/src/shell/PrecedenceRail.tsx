@@ -38,7 +38,10 @@ export function PrecedenceRail({ pathname, collapsed = false, className }: Prece
     <section
       aria-label="Precedence"
       data-testid="precedence-rail"
-      className={cn("border-t border-hairline px-3 py-3", className)}
+      className={cn(
+        "max-h-[42vh] min-h-0 overflow-y-auto border-t border-hairline px-3 py-3",
+        className,
+      )}
     >
       {!collapsed && (
         <h2 className="mb-2 px-2 font-mono text-mono-sm uppercase tracking-wide text-faint">

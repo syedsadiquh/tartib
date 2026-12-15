@@ -43,7 +43,7 @@ export function Timeline({
     <div data-testid="timeline" className="flex gap-2">
       <div
         aria-hidden
-        className="relative shrink-0 text-right text-label-sm text-muted tabular-nums"
+        className="relative w-11 shrink-0 text-right text-label-sm text-muted tabular-nums"
         style={{ height: totalMinutes * PX_PER_MIN }}
       >
         {hourMarks.map((t) => (
@@ -58,13 +58,17 @@ export function Timeline({
       </div>
       <div
         className="relative flex-1 border-l border-hairline"
-        style={{ height: totalMinutes * PX_PER_MIN }}
+        style={{
+          height: totalMinutes * PX_PER_MIN,
+          backgroundImage: "linear-gradient(to bottom, var(--hairline) 1px, transparent 1px)",
+          backgroundSize: `100% ${60 * PX_PER_MIN}px`,
+        }}
       >
         {blocks.map((block) => {
           const top =
             Math.round((new Date(block.start).getTime() - rangeStart) / 60_000) * PX_PER_MIN;
           const height = Math.max(
-            28,
+            36,
             Math.round((new Date(block.end).getTime() - new Date(block.start).getTime()) / 60_000) *
               PX_PER_MIN,
           );
