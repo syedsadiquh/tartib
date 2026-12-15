@@ -34,6 +34,7 @@ import {
 import { useCurrentPlan } from "@/api/hooks/usePlanActions";
 import { ReviewPanel } from "@/features/plan/ReviewPanel";
 import { Sheet } from "@/design/components";
+import { useBreakpoint } from "@/shell/useBreakpoint";
 import { BlockCard, type Block } from "@/features/today/components/BlockCard";
 import { BlockDrawer } from "@/features/today/components/BlockDrawer";
 import { BLOCK_STYLES } from "@/design/blockStyles";
@@ -146,6 +147,10 @@ export function WeekScreen() {
   const logHabit = useLogHabit();
   const skipHabit = useSkipHabit();
   const [offsetWeeks, setOffsetWeeks] = useState(0);
+  // The review surface is a layout column at ≥768px (Figma Week frame) and a
+  // bottom sheet below it. Mounting the sheet on desktop too would let Radix
+  // lock body scroll behind a CSS-hidden dialog — the page then cannot scroll.
+  const shellMode = useBreakpoint();
   const [selected, setSelected] = useState<Block | null>(null);
   const [overlayOn, toggleOverlay] = useProposalOverlay();
   const [reviewOpen, setReviewOpen] = useState(
@@ -367,15 +372,8 @@ export function WeekScreen() {
             {overrideNote}
           </p>
         ) : null}
-        {reviewOpen && proposedRun ? (
-          <Sheet
-            open={reviewOpen}
-            onOpenChange={setReviewOpen}
-            side="bottom"
-            title="Plan review"
-            className="md:hidden"
-            overlayClassName="md:hidden"
-          >
+        {reviewOpen && proposedRun && shellMode === "mobile" ? (
+          <Sheet open={reviewOpen} onOpenChange={setReviewOpen} side="bottom" title="Plan review">
             <ReviewPanel
               run={proposedRun}
               timeZone={timeZone}
