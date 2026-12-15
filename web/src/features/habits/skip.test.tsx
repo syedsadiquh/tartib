@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "@/test/msw/server";
 import { ReactivateSheet, SkipUntilSheet } from "./skipFlows";
+import { addDays, todayKey } from "@/lib/time";
 import type { Habit } from "./index";
 
 const habit = {
@@ -85,8 +86,9 @@ beforeEach(() => {
     ),
     http.get("/api/v1/habits/:id/skip-preview", ({ request }) => {
       previewUrls.push(request.url);
+      const until = new URL(request.url).searchParams.get("until") ?? "2026-12-15";
       return HttpResponse.json({
-        until: "2026-12-15",
+        until,
         occurrences_in_span: 3,
         will_end_streak: true,
         ends_on: "2026-12-16",
@@ -113,15 +115,18 @@ beforeEach(() => {
 
 describe("SkipUntilSheet", () => {
   it("shows the server consequence before confirming, then posts the until span", async () => {
+    // The fixture dates are illustrative; "tomorrow" is whatever the
+    // settings timezone says today is — hard-coding it rots daily.
+    const tomorrow = addDays(todayKey("Asia/Kolkata"), 1);
     render(wrap(<SkipUntilSheet habit={habit} open onClose={() => {}} />));
 
     expect(await screen.findByText(/this will end your 14-day streak/)).toBeInTheDocument();
     expect(screen.getByText(/18:30.*21:30 freed/)).toBeInTheDocument();
-    expect(previewUrls.some((u) => u.includes("until=2026-12-15"))).toBe(true);
+    expect(previewUrls.some((u) => u.includes(`until=${tomorrow}`))).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Skip and end streak" }));
 
-    await waitFor(() => expect(skipBodies).toEqual([{ scope: "until", until: "2026-12-15" }]));
+    await waitFor(() => expect(skipBodies).toEqual([{ scope: "until", until: tomorrow }]));
   });
 });
 
