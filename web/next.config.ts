@@ -49,6 +49,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
+  // The dev indicator is a floating button over the rail in local testing;
+  // the app already renders its own version surfaces.
+  devIndicators: false,
   env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   turbopack: {
     rules: {

@@ -38,7 +38,7 @@ export function Rail({ collapsed = false }: { collapsed?: boolean }) {
         {!collapsed && <span className="text-title-sm font-semibold tracking-tight">Tartib</span>}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {RAIL_GROUPS.map((group) => {
           const items = NAV_ITEMS.filter((item) => item.group === group.key);
           if (items.length === 0) return null;
